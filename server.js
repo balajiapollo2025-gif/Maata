@@ -27,8 +27,8 @@ if (!ADMIN_HASH) console.warn('[warn] ADMIN_PASSWORD is not set. Admin panel is 
 // Without it, data goes to data/db.json (fine for testing only).
 const { MongoClient, GridFSBucket } = require('mongodb');
 const MONGODB_URI = process.env.MONGODB_URI || '';
-const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis'];
-const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at' };
+const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff'];
+const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt' };
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 let db = {};
@@ -2458,7 +2458,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 411;
+const MAATA_VERSION = 414;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -4291,7 +4291,7 @@ function gsView(c, who) {
     status: c.status, overdue: gsOver(c), rating: c.rating || null, createdAt: c.createdAt, updatedAt: c.updatedAt || c.createdAt,
     timeline: (c.timeline || []).map((t) => ({ s: t.s, at: t.at, by: t.by && userById(t.by) ? String(userById(t.by).name || '').split(' ')[0] : '' })),
     assigned: a ? { id: a.id, name: a.name } : null,
-    ...(who === 'team' ? { citizen: cu ? { id: cu.id, name: cu.name, phone: cu.phone || '' } : null } : {}), who };
+    ...(who === 'team' ? { citizen: cu ? { id: cu.id, name: cu.name, phone: cu.phone || '' } : null, nudges: (c.nudges || []).slice(-5).map((n) => ({ at: n.at, name: n.name, desig: n.desig, note: n.note || '' })) } : {}), who };
 }
 function gsTeamFor(p, c) { // sarpanch + secretary + the ward member of that ward + whoever it is assigned to
   return (p.members || []).filter((m) => m.status === 'active' && (m.role !== 'ward' || (c.ward && String(m.ward) === String(c.ward)) || m.userId === c.assignedTo)).map((m) => userById(m.userId)).filter(Boolean);
@@ -4638,6 +4638,131 @@ app.get('/api/gs/score/:pid', auth, (req, res) => {
   const ms = new Date(); ms.setDate(1); ms.setHours(0, 0, 0, 0);
   const month = db.gsComplaints.filter((c) => c.pid === p.id && c.createdAt >= ms.getTime()), solved = month.filter((c) => c.status === 'solved');
   res.json({ total: month.length, solved: solved.length, open: month.length - solved.length, allSolved: db.gsComplaints.filter((c) => c.pid === p.id && c.status === 'solved').length });
+});
+// ================= v412 📊 Officer dashboard: a read-only view of Grama Seva for an MPDO / DPO / Collector =================
+// Maata admin makes a private link (+ PIN) for one officer and one area (a district, optionally some mandals). No citizen names or phones are shown.
+const gsNorm = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9ఀ-౿]/g, '');
+const offPinTries = new Map();
+function gsOffArea(o) {
+  const d = gsNorm(o.district), ms = (o.mandals || []).map(gsNorm).filter(Boolean);
+  return db.gsPanch.filter((p) => p.status === 'approved' && (!d || gsNorm(p.district) === d) && (!ms.length || ms.includes(gsNorm(p.mandal))));
+}
+function gsOffData(o, range) {
+  const day = 864e5, t0 = istDayStart(now()); let from, to = t0 + day;
+  const ist = new Date(now() + 5.5 * 3600e3), mStart = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 5.5 * 3600e3;
+  if (range === '7d') from = t0 - 6 * day;
+  else if (range === '30d') from = t0 - 29 * day;
+  else if (range === 'last') { to = mStart; from = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - 1, 1) - 5.5 * 3600e3; }
+  else if (range === 'all') from = 0;
+  else { range = 'month'; from = mStart; }
+  const ps = gsOffArea(o), pids = new Set(ps.map((p) => p.id));
+  const solvedAt = (c) => ((c.timeline || []).filter((t) => t.s === 'solved').pop() || {}).at || 0;
+  const all = db.gsComplaints.filter((c) => pids.has(c.pid));
+  if (!from) from = istDayStart(Math.min(now(), ...ps.map((p) => p.createdAt || now()), ...all.map((c) => c.createdAt)));
+  const inR = all.filter((c) => c.createdAt >= from && c.createdAt < to);
+  const stat = (list) => {
+    const sol = list.filter((c) => c.status === 'solved'), took = sol.map((c) => solvedAt(c) - c.createdAt).filter((x) => x > 0);
+    return { got: list.length, solved: sol.length, open: list.length - sol.length, in48: took.filter((x) => x <= 48 * 3600e3).length,
+      avgHours: took.length ? Math.round(took.reduce((a, b) => a + b, 0) / took.length / 3600e3) : null, happy: sol.filter((c) => c.rating === 'up').length, unhappy: list.filter((c) => c.rating === 'down').length };
+  };
+  const overdueAll = all.filter((c) => c.status !== 'solved' && now() - c.createdAt > 7 * day);
+  const rows = ps.map((p) => {
+    const mine = inR.filter((c) => c.pid === p.id), openAll = all.filter((c) => c.pid === p.id && c.status !== 'solved');
+    const lastAct = Math.max(0, ...all.filter((c) => c.pid === p.id).flatMap((c) => (c.timeline || []).filter((t) => t.s !== 'new').map((t) => t.at || 0)));
+    const js = gsJoinStat(p), st = stat(mine);
+    return { id: p.id, name: p.name, mandal: p.mandal || '', kind: p.kind || 'village', ward: p.kind === 'town' ? p.ward || '' : '', sarpanch: (gsHead(p).sarpanch || {}).name || p.spName || '',
+      joined: js.joined, week: js.week, ...st, rate: st.got ? Math.round((st.solved / st.got) * 100) : null,
+      openNow: openAll.length, overdue: openAll.filter((c) => now() - c.createdAt > 7 * day).length, oldestDays: openAll.length ? Math.floor((now() - Math.min(...openAll.map((c) => c.createdAt))) / day) : 0,
+      lastAction: lastAct || null, bc: db.gsBc.filter((x) => x.pid === p.id && !x.removed && x.createdAt >= from && x.createdAt < to).length, since: p.approvedAt || p.createdAt };
+  }).sort((a, b) => (b.got - a.got) || (b.joined - a.joined));
+  const cats = {}; for (const c of inR) { const k = GS_CATS[c.cat] ? c.cat : 'other'; cats[k] = cats[k] || { cat: k, icon: GS_CATS[k][0], te: GS_CATS[k][1], en: GS_CATS[k][2], got: 0, solved: 0 }; cats[k].got++; if (c.status === 'solved') cats[k].solved++; }
+  const days = []; const span = Math.min(62, Math.round((to - from) / day));
+  for (let i = span - 1; i >= 0; i--) { const a = to - (i + 1) * day; days.push({ day: istDayKey(a), got: 0, solved: 0 }); }
+  const dIx = new Map(days.map((x, i) => [x.day, i]));
+  for (const c of inR) { const i = dIx.get(istDayKey(c.createdAt)); if (i !== undefined) days[i].got++; }
+  for (const c of all) { const sa = c.status === 'solved' && solvedAt(c); if (sa && sa >= from && sa < to) { const i = dIx.get(istDayKey(sa)); if (i !== undefined) days[i].solved++; } }
+  const pName = new Map(ps.map((p) => [p.id, p.name]));
+  const tot = stat(inR);
+  return {
+    officer: { name: o.name, desig: o.desig, district: o.district, mandals: o.mandals || [] }, range, from, to: to - 1, made: now(),
+    total: { ...tot, rate: tot.got ? Math.round((tot.solved / tot.got) * 100) : null, panchayats: ps.length, joined: rows.reduce((a, r) => a + r.joined, 0), week: rows.reduce((a, r) => a + r.week, 0), overdue: overdueAll.length, bc: rows.reduce((a, r) => a + r.bc, 0), mandals: [...new Set(ps.map((p) => p.mandal || ''))].filter(Boolean).length },
+    rows, cats: Object.values(cats).sort((a, b) => b.got - a.got), days,
+    overdue: overdueAll.sort((a, b) => a.createdAt - b.createdAt).slice(0, 100).map((c) => ({ id: c.id, pid: c.pid, ref: c.ref, panch: pName.get(c.pid) || '', cat: GS_CATS[c.cat] ? GS_CATS[c.cat][2] : 'Other', icon: GS_CATS[c.cat] ? GS_CATS[c.cat][0] : '➕', ward: c.ward || '', days: Math.floor((now() - c.createdAt) / day), status: c.status, nudgedAt: ((c.nudges || []).slice(-1)[0] || {}).at || null, nudges: (c.nudges || []).length })),
+    nudgeGap: GS_NUDGE_GAP,
+  };
+}
+const gsOffPub = (o) => ({ id: o.id, name: o.name, desig: o.desig, phone: o.phone || '', district: o.district, mandals: o.mandals || [], key: o.key, pin: !!o.pinHash, until: o.until || null, revoked: !!o.revoked, createdAt: o.createdAt, views: o.views || 0, lastAt: o.lastAt || null, panchayats: gsOffArea(o).length });
+app.get('/admin/api/gs/off', adminAuth, (req, res) => {
+  const areas = {}; for (const p of db.gsPanch) if (p.status === 'approved') { const k = (p.district || '?') + '|' + (p.mandal || ''); areas[k] = (areas[k] || 0) + 1; }
+  res.json({ list: db.gsOff.slice().reverse().map(gsOffPub), areas: Object.entries(areas).map(([k, n]) => ({ district: k.split('|')[0], mandal: k.split('|')[1], n })).sort((a, b) => b.n - a.n) });
+});
+app.post('/admin/api/gs/off', adminAuth, async (req, res) => {
+  const b = req.body || {}, name = String(b.name || '').trim().slice(0, 60), desig = String(b.desig || '').trim().slice(0, 60), district = String(b.district || '').trim().slice(0, 40);
+  if (!name || !desig || !district) return res.status(400).json({ error: 'Enter the officer name, designation and district.' });
+  const mandals = String(b.mandals || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 40), pin = String(b.pin || '').replace(/\D/g, '');
+  if (pin && (pin.length < 4 || pin.length > 8)) return res.status(400).json({ error: 'PIN must be 4–8 digits.' });
+  const days = Math.max(0, Math.min(730, Number(b.days) || 0));
+  const o = { id: newId(), key: crypto.randomBytes(18).toString('base64url'), name, desig, phone: cleanMobile(b.phone) || '', district, mandals, ...(pin ? { pinHash: await bcrypt.hash(pin, 10) } : {}), until: days ? now() + days * 864e5 : null, createdAt: now(), by: req.admin, views: 0 };
+  db.gsOff.push(o); save(); audit(req.admin, 'gs-officer-link', name + ' · ' + desig + ' · ' + district + (mandals.length ? ' / ' + mandals.join(', ') : ''));
+  res.json(gsOffPub(o));
+});
+app.post('/admin/api/gs/off/:id/:act', adminAuth, (req, res) => {
+  const o = db.gsOff.find((x) => x.id === req.params.id); if (!o) return res.status(404).json({ error: 'Not found.' });
+  if (req.params.act === 'revoke') o.revoked = true; else if (req.params.act === 'restore') o.revoked = false;
+  else if (req.params.act === 'delete') db.gsOff = db.gsOff.filter((x) => x !== o); else return res.status(400).json({ error: 'Unknown action.' });
+  save(); audit(req.admin, 'gs-officer-' + req.params.act, o.name); res.json({ ok: true });
+});
+app.get('/admin/api/gs/off/:id/preview', adminAuth, (req, res) => { const o = db.gsOff.find((x) => x.id === req.params.id); if (!o) return res.status(404).json({ error: 'Not found.' }); res.json(gsOffData(o, String(req.query.r || 'month'))); });
+app.get('/o/:key', (req, res) => { res.set('X-Robots-Tag', 'noindex'); res.set('Cache-Control', 'no-cache'); res.sendFile(path.join(PAGES, 'officer.html')); });
+async function gsOffAuth(req, res) { // the link + PIN of an officer dashboard; null = an answer was already sent
+  res.set('Cache-Control', 'no-store'); res.set('X-Robots-Tag', 'noindex');
+  const o = db.gsOff.find((x) => x.key === String(req.params.key));
+  if (!o || o.revoked) { res.status(404).json({ error: 'This dashboard link is not active. Please contact Maata.' }); return null; }
+  if (o.until && now() > o.until) { res.status(410).json({ error: 'This dashboard link has expired. Please contact Maata for a new one.' }); return null; }
+  if (o.pinHash) {
+    const t = offPinTries.get(o.id) || { n: 0, at: 0 }; if (t.n >= 5 && now() - t.at < 15 * 60e3) { res.status(429).json({ error: 'Too many wrong PINs. Try again after 15 minutes.' }); return null; }
+    const pin = String(req.headers['x-pin'] || '');
+    if (!pin) { res.status(401).json({ needPin: true, name: o.name, desig: o.desig }); return null; }
+    if (!(await bcrypt.compare(pin, o.pinHash))) { offPinTries.set(o.id, { n: t.n + 1, at: now() }); res.status(401).json({ needPin: true, wrong: true, error: 'Wrong PIN.', name: o.name, desig: o.desig }); return null; }
+    offPinTries.delete(o.id);
+  }
+  return o;
+}
+app.get('/api/officer/:key', async (req, res) => {
+  const o = await gsOffAuth(req, res); if (!o) return;
+  o.views = (o.views || 0) + 1; o.lastAt = now(); o.lastIp = String(req.ip || ''); save();
+  res.json(gsOffData(o, String(req.query.r || 'month')));
+});
+// v414 🔔 officer reminder: "please look into this complaint soon" → the Sarpanch's phone rings it out (push + spoken alert + badge on the complaint)
+const GS_NUDGE_GAP = 24 * 3600e3;
+app.post('/api/officer/:key/nudge', async (req, res) => {
+  const o = await gsOffAuth(req, res); if (!o) return;
+  const ids = (Array.isArray(req.body?.ids) ? req.body.ids : [req.body?.id]).map(String).filter(Boolean).slice(0, 50);
+  const note = String(req.body?.note || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+  const area = new Set(gsOffArea(o).map((p) => p.id));
+  const today = (o.nudgeLog || []).filter((t) => now() - t < 864e5);
+  if (today.length >= 100) return res.status(429).json({ error: 'Daily reminder limit reached. Try again tomorrow.' });
+  const done = [], skipped = [], byP = new Map();
+  for (const id of ids) {
+    const c = db.gsComplaints.find((x) => x.id === id);
+    if (!c || !area.has(c.pid) || c.status === 'solved') { skipped.push({ id, why: 'not open' }); continue; }
+    const last = (c.nudges || []).slice(-1)[0];
+    if (last && now() - last.at < GS_NUDGE_GAP) { skipped.push({ id, why: 'reminded in last 24 h' }); continue; }
+    (c.nudges = c.nudges || []).push({ at: now(), off: o.id, name: o.name, desig: o.desig, note });
+    done.push(c.id); if (!byP.has(c.pid)) byP.set(c.pid, []); byP.get(c.pid).push(c);
+  }
+  o.nudgeLog = [...today, ...done.map(() => now())];
+  for (const [pid, list] of byP) {
+    const p = gsP(pid); if (!p) continue;
+    const team = new Map(); for (const c of list) for (const u of gsTeamFor(p, c)) team.set(u.id, u);
+    const one = list[0], n = list.length, days = Math.floor((now() - one.createdAt) / 864e5);
+    const say = o.desig + ' గారి నుంచి reminder. ' + (n > 1 ? n + ' పాత ఫిర్యాదులు త్వరగా పరిష్కరించండి.' : gsCatTe(one.cat) + ' ఫిర్యాదు ' + days + ' రోజులుగా పెండింగ్. త్వరగా పరిష్కరించండి.');
+    const sayEn = 'Reminder from the ' + o.desig + '. ' + (n > 1 ? n + ' old complaints need action soon.' : gsCatEn(one.cat) + ' complaint pending for ' + days + ' days. Please act soon.');
+    gsTell([...team.values()], 'gs:nudge', { id: one.id, ref: one.ref, n, say, sayEn, by: o.name + ' · ' + o.desig, note },
+      { title: '⚡ ' + o.desig + ' reminder' + (n > 1 ? ' · ' + n + ' complaints' : ''), body: (n > 1 ? list.map((c) => c.ref).slice(0, 4).join(', ') : one.ref + ' · ' + gsCatEn(one.cat) + ' · ' + days + ' days') + (note ? ' — ' + note : '') });
+  }
+  save(); if (done.length) audit('officer:' + o.name, 'gs-nudge', o.desig + ' · ' + done.length + ' complaints');
+  res.json({ ok: true, done, skipped });
 });
 // Maata admin: check sarpanch registrations
 app.get('/admin/api/gs', adminAuth, (req, res) => {
@@ -7508,6 +7633,7 @@ function deleteAccountData(u, why) {
   db.teamEvents = db.teamEvents.filter((x) => x.userId !== u.id && !myTeams.has(x.teamId));
   db.calls = db.calls.filter((c) => c.from !== u.id && c.to !== u.id);
   db.bmPrefs = db.bmPrefs.filter((x) => !String(x.id).startsWith(u.id + ':'));
+  for (const c of db.gsComplaints) if (c.userId === u.id) { if (c.voice) { try { Promise.resolve(deleteChatFile(c.voice.id)).catch(() => {}); } catch {} delete c.voice; } c.userId = 'deleted'; c.house = ''; c.loc = null; c.anon = true; } // v413: Grama Seva complaints stay only as anonymous Panchayat records
   save();
   for (const w of removedWatchers) io.to('user:' + w).emit('user:removed', { id: u.id });
 }
@@ -7522,26 +7648,101 @@ app.post('/api/me/delete', auth, rateLimit, async (req, res) => {
 const MAATA_ENTITY = process.env.MAATA_ENTITY || 'MAATA TECHNOLOGIES'; /* v275: legal entity name shown on the website (DLT needs it) */
 const ENTITY_FOOT = () => `<hr style="margin-top:36px;border:0;border-top:1px solid #DDE3EA"><small>Maata (maataapp.com) is owned and operated by <b>${MAATA_ENTITY}</b>, India. · <a href="/about">About</a> · <a href="/privacy">Privacy</a> · <a href="/terms">Terms</a></small>`;
 const PAGE_CSS = 'body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;max-width:760px;margin:0 auto;padding:28px 20px 60px;color:#1C2230;line-height:1.65}h1{color:#0F4C5C}h2{color:#0F4C5C;margin-top:28px;font-size:20px}a{color:#11606F}.top{display:flex;align-items:center;gap:12px}.top img{width:56px;height:56px;border-radius:14px}small{color:#5B6474}';
-app.get('/privacy', (req, res) => res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy Policy · Maata</title><style>${PAGE_CSS}</style></head><body>
-<div class="top"><img src="/icons/icon-192.png?v=5" alt=""><h1>Maata Privacy Policy</h1></div><small>Last updated: ${new Date().toISOString().slice(0, 10)} · Contact: ${process.env.PUSH_CONTACT || 'support@maataapp.com'}</small>
-<p>Maata ("we") is owned and operated by <b>${MAATA_ENTITY}</b>, India. Maata provides free voice calls, video calls and messaging. This policy explains what we collect, why, and your choices.</p>
-<h2>What we collect</h2><ul>
-<li><b>Account:</b> your name, mobile number and a securely hashed password. When you create an account, your mobile number is sent to our SMS provider (Fast2SMS or Message Central) only to deliver the one-time verification code.</li>
-<li><b>Contacts:</b> numbers you save in Maata. If you choose to sync or import phone contacts, numbers are only checked against Maata users; the full list stays on your device.</li>
-<li><b>Messages and files:</b> chats, photos, videos, voice messages and documents you send are stored on our servers so they can be delivered and shown on your devices. Maata is not end-to-end encrypted. Disappearing and view-once messages are deleted as described in the app.</li>
-<li><b>Calls:</b> calls connect directly between devices or through our media server; we keep call history (who, when, how long), not call audio or video.</li>
-<li><b>Status, channels, communities, business profile, catalogue and ads</b> you create.</li>
-<li><b>Location:</b> only when you choose to use it: sharing a location in a chat, a GPS photo, Maata Maps, your delivery address, a Local Services booking, a Local Jobs & Daily Labour work place or worker area, or live location while you are ON DUTY in a team / family group (a notification shows the whole time and you can stop it any time). Service providers and delivery persons share their location with the customer only during an active job.</li>
-<li><b>Local Jobs &amp; Daily Labour:</b> if you post a job: the job details and the work place. If you make a worker profile: your name, the work you do, experience, the pay you want and your area (employers see only the distance, not your exact place). Your phone number is shown to an employer only after you apply to their job, and never if you choose “Hide my phone number”. Local Jobs &amp; Daily Labour is only for people 18 years and above.</li>
-<li><b>Shops and Local Services:</b> orders, bills, addresses and booking details you enter. Service providers give a face photo (shown to customers) and an ID photo (seen only by the Maata team for verification).</li>
-<li><b>App lock and Maata Secure:</b> your PIN and face unlock data stay on your phone (face unlock keeps only numbers that describe your face, never a photo). If you switch on intruder photos, the photo of someone who failed to unlock is kept on your Maata account so you can see it on your other devices.</li>
-<li><b>Maata AI:</b> questions you send to Maata AI, text you ask it to rewrite, and (if a business turns on AI auto-reply) customer messages to that business are sent to Google Gemini to create answers.</li>
-<li><b>Device data:</b> login times, approximate device type, and a notification token so we can alert you about messages and calls.</li></ul>
-<h2>How we use it</h2><p>To deliver messages and calls, keep accounts secure, prevent spam and abuse, review reports, and improve Maata. We do not sell your personal data. We do not show ads based on your chats.</p>
-<h2>Who we share it with</h2><p>Service providers that run Maata for us: Render (hosting), MongoDB Atlas (database), Cloudflare (domain and file storage), Google (notifications, translation, speech, Gemini AI), and LiveKit (group call media, if enabled). We may share data when required by Indian law.</p>
-<h2>Your choices</h2><ul><li>Block or report anyone; control who sees your status.</li><li>Delete messages, chats or your status at any time.</li><li><b>Delete your account:</b> in the app go to ⋮ → Settings → Delete my account, or visit <a href="/delete-account">maataapp.com/delete-account</a>. Your account, messages, statuses, products and files are deleted from our active systems.</li></ul>
-<h2>Children</h2><p>Maata is for people aged 18 and over. We do not knowingly allow children to use Maata; if we learn that a child has an account, we delete it.</p>
-<h2>Changes</h2><p>We will update this page when the policy changes.</p>${ENTITY_FOOT()}</body></html>`));
+const PRIVACY_UPDATED = '29 November 2026';
+const GRIEV = () => ({ name: process.env.GRIEVANCE_NAME || 'G. Pavani', email: process.env.GRIEVANCE_EMAIL || process.env.PUSH_CONTACT || 'support@maataapp.com', addr: process.env.GRIEVANCE_ADDRESS || '2-17A, Diguva Mangunta, Srirangarajapuram Mandal, Chittoor District, Andhra Pradesh 517167, India' });
+app.get('/privacy', (req, res) => { const g = GRIEV(); res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Privacy Policy · Maata</title><meta name="description" content="How Maata collects, uses, shares and protects your personal data, and your rights under India's Digital Personal Data Protection Act, 2023."><style>${PAGE_CSS}
+.te{background:#EAF7F2;border-radius:14px;padding:14px 18px;margin:18px 0;font-family:'Noto Sans Telugu',system-ui,sans-serif}.te h2{margin-top:4px}.te li{margin:4px 0}
+table{border-collapse:collapse;width:100%;font-size:14.5px;margin:10px 0}th,td{border:1px solid #DDE3EA;padding:8px 10px;text-align:left;vertical-align:top}th{background:#F1F5F9}
+.toc{background:#F7F9FB;border-radius:12px;padding:10px 18px;font-size:14.5px}.toc ol{margin:6px 0;padding-left:20px}.box{border-left:4px solid #0F7A6E;background:#F7F9FB;padding:10px 14px;border-radius:8px}</style></head><body>
+<div class="top"><img src="/icons/maata-logo.png" alt="Maata"><div><h1 style="margin:0">Maata Privacy Policy</h1><small>Last updated: ${PRIVACY_UPDATED} · Contact: <a href="mailto:${g.email}">${g.email}</a></small></div></div>
+<p>Maata ("Maata", "we", "us") is owned and operated by <b>${MAATA_ENTITY}</b>, a proprietorship firm in India. This policy explains what personal data we collect when you use the Maata app and maataapp.com, why we collect it, who we share it with, how long we keep it, and the rights you have under India's <b>Digital Personal Data Protection Act, 2023</b> ("DPDP Act") and the <b>Information Technology Act, 2000</b> and its rules.</p>
+
+<div class="te"><h2>📌 సంక్షిప్తంగా (తెలుగులో)</h2><ul>
+<li>మీ వివరాలు మేము <b>ఎవరికీ అమ్మము</b>. మీ chats చదివి ads చూపించము.</li>
+<li>మీ పేరు, మొబైల్ నంబర్, మీరు పంపే messages, photos, calls history — Maata పనిచేయడానికి మాత్రమే ఉంచుతాము.</li>
+<li>Location, contacts, camera, mic — <b>మీరు అనుమతిస్తేనే</b>, మీరు వాడినప్పుడే.</li>
+<li><b>గ్రామ సేవ:</b> మీ ఫిర్యాదు మీ పంచాయతీ సర్పంచ్‌కి కనిపిస్తుంది. అధికారుల dashboard లో <b>నంబర్లు మాత్రమే</b> — మీ పేరు, ఫోన్ కనిపించవు.</li>
+<li>⋮ → Logged-in devices లో మీ account ఎక్కడ open గా ఉందో చూసి logout చేయవచ్చు.</li>
+<li>మీ account ఎప్పుడైనా delete చేయవచ్చు: ⋮ → Settings → Delete my account, లేదా <a href="/delete-account">maataapp.com/delete-account</a>.</li>
+<li>ఏదైనా సమస్య ఉంటే మా Grievance Officer కి email చేయండి: <a href="mailto:${g.email}">${g.email}</a>. 24 గంటల్లో జవాబు, 15 రోజుల్లో పరిష్కారం.</li>
+<li>Maata 18 సంవత్సరాలు పైబడిన వారికి మాత్రమే. Maata ప్రభుత్వ app కాదు.</li></ul></div>
+
+<div class="toc"><b>Contents</b><ol><li><a href="#collect">What we collect</a></li><li><a href="#gs">Grama Seva</a></li><li><a href="#perm">Phone permissions</a></li><li><a href="#use">How we use your data</a></li><li><a href="#share">Who we share it with</a></li><li><a href="#where">Where it is stored and how it is protected</a></li><li><a href="#keep">How long we keep it</a></li><li><a href="#rights">Your rights</a></li><li><a href="#kids">Children</a></li><li><a href="#griev">Grievance Officer</a></li><li><a href="#changes">Changes</a></li></ol></div>
+
+<h2 id="collect">1. What we collect</h2>
+<p><b>Account:</b> your name, mobile number, profile photo and about text (if you add them), and a securely hashed password or PIN. To verify your number we send it to our SMS provider (Fast2SMS or Message Central) only to deliver the one-time code.</p>
+<p><b>Logins and devices:</b> each time you log in we record the time, the type of device and browser (for example "Maata app · RMX3741" or "Chrome on Windows"), how you logged in (OTP, password, QR) and the IP address. You can see these under ⋮ → Logged-in devices (IP addresses are partly hidden there) and log out any device. We also keep a notification token for each device so we can alert you about messages and calls.</p>
+<p><b>Contacts:</b> numbers you save in Maata. If you choose to sync phone contacts, the numbers are only checked against Maata users; your full address book stays on your phone.</p>
+<p><b>Messages and files:</b> chats, photos, videos, voice messages and documents you send, including files you share into Maata from other apps, are stored on our servers so they can be delivered to and shown on your devices. <b>Maata is not end-to-end encrypted.</b> Disappearing and view-once messages are deleted as described in the app.</p>
+<p><b>Calls:</b> calls connect directly between devices or through our media servers. We keep call history (who, when, how long), never call audio or video. If you set a caller tune, the tune (a built-in tune or a short audio clip you upload) is played to people who call you.</p>
+<p><b>Status, reels, channels, communities:</b> what you post, and views, likes and comments on it.</p>
+<p><b>Location:</b> only when you choose to use a feature that needs it: sharing a location in a chat, a GPS photo, Maata Maps, a delivery address, a ride, a Local Services booking, a job or worker area, a Grama Seva complaint, or live location while you are ON DUTY in a team or family group (a notification shows the whole time and you can stop it any time). Drivers, service providers and delivery persons share their location with the customer only during an active trip or job.</p>
+<p><b>Shops, billing and catalogue:</b> your shop details, products, prices, stock, bills, orders, customer names and addresses you enter, and barcodes you scan. When you look up a product barcode, only the barcode number is sent to product databases (such as Open Food Facts) to find the product name.</p>
+<p><b>Rides, Local Services and Local Jobs:</b> trip and booking details; for providers and drivers a face photo (shown to customers) and an ID photo (seen only by the Maata team for verification). For Local Jobs, your phone number is shown to an employer only after you apply to their job, and never if you choose "Hide my phone number".</p>
+<p><b>App lock and Maata Secure:</b> your PIN and face unlock data stay on your phone (face unlock keeps only numbers that describe your face, never a photo). If you switch on intruder photos, the photo of someone who failed to unlock is kept on your account so you can see it on your other devices.</p>
+<p><b>Maata AI:</b> questions you send to Maata AI, text you ask it to rewrite or translate, photos you ask it to read, and (if a business turns on AI auto-reply) customer messages to that business are sent to Google Gemini to create the answer.</p>
+<p><b>Coins and invites:</b> who invited whom and the coins earned, to give referral rewards.</p>
+<p><b>Support:</b> messages and emails you send to Maata support, and reports you make about other users.</p>
+
+<h2 id="gs">2. Grama Seva (village and ward service)</h2>
+<div class="box">Grama Seva is a free private service by ${MAATA_ENTITY}. <b>It is not an official Government portal</b> and it does not replace PGRS, Mana Mitra or Grama/Ward Sachivalayam services. In an emergency call 112.</div>
+<p><b>Citizens:</b> when you join your Panchayat or ward, we keep the Panchayat you chose and your house or street detail if you give it. When you make a complaint, we keep its category, text, photo, voice note, ward and location (if you share it), and its status history. <b>Your complaint, name and phone number are visible to the Sarpanch / Councillor of that Panchayat and the helpers they add</b>, so they can solve it. You receive the Sarpanch's announcements; we record whether an announcement was delivered and heard.</p>
+<p><b>Sarpanches and Councillors:</b> when you register, we keep your name, title, Panchayat, photo and the ID document you upload. The ID is seen only by the Maata team for verification and is not shown to the public. Your announcements, complaint replies and "after" photos are shown to the people of your Panchayat.</p>
+<p><b>Government officers:</b> Maata may give an MPDO, District Panchayat Officer or Collector a private read-only dashboard. It shows <b>only numbers</b> for each Panchayat (complaints received and solved, time taken, members joined) and complaint reference numbers, category, ward and days open. <b>It never shows citizens' names, phone numbers, complaint photos or voice notes.</b></p>
+<p>If you delete your account, your complaints are kept only as anonymous records for the Panchayat's statistics: your name, phone, house detail, location and voice notes are removed from them.</p>
+
+<h2 id="perm">3. Phone permissions</h2>
+<table><tr><th>Permission</th><th>Why Maata asks</th></tr>
+<tr><td>Camera</td><td>Photos and videos in chats, status and reels; video calls; scanning QR codes and product barcodes; complaint photos.</td></tr>
+<tr><td>Microphone</td><td>Voice and video calls, voice messages, voice complaints and announcements, caller tunes.</td></tr>
+<tr><td>Contacts</td><td>Only if you tap sync: to show which of your contacts use Maata.</td></tr>
+<tr><td>Location</td><td>Only for the features listed above, when you use them.</td></tr>
+<tr><td>Notifications, phone calls, full-screen alerts</td><td>To ring for incoming calls and show new messages even when Maata is closed.</td></tr>
+<tr><td>Files and media</td><td>To send, save and receive photos, videos and documents, and to share files into Maata from other apps.</td></tr></table>
+<p>You can turn any permission off in your phone's settings. The features that need it will stop working; the rest of Maata keeps working.</p>
+
+<h2 id="use">4. How we use your data</h2>
+<p>We use your data to: create and secure your account; deliver messages, calls and notifications; run the features you choose (shops, rides, services, jobs, Grama Seva, AI); give coins and rewards; prevent spam, fraud and abuse and review reports; answer support requests; keep records the law requires; and fix problems and improve Maata using counts and statistics. <b>We do not sell your personal data, and we do not show you ads based on your chats.</b> We process your data on the basis of the consent you give when you sign up and use each feature, and for legitimate uses allowed by the DPDP Act (such as complying with law).</p>
+
+<h2 id="share">5. Who we share it with</h2>
+<p><b>Other users</b> see what you choose to share with them (messages, status, profile, posts, orders, bookings, complaints to your Sarpanch).</p>
+<p><b>Service providers</b> that run Maata for us, under contract and only for that purpose:</p>
+<table><tr><th>Provider</th><th>What they do</th></tr>
+<tr><td>Render</td><td>Hosting of the Maata servers</td></tr><tr><td>MongoDB Atlas</td><td>Database</td></tr>
+<tr><td>Cloudflare</td><td>Domain, security and file storage (R2)</td></tr>
+<tr><td>Google (Firebase, Gemini, Cloud)</td><td>Push notifications, Maata AI, translation and speech</td></tr>
+<tr><td>Fast2SMS / Message Central</td><td>OTP SMS</td></tr><tr><td>Brevo / Resend</td><td>Emails (password codes, support replies)</td></tr>
+<tr><td>LiveKit (if enabled)</td><td>Media server for group calls</td></tr></table>
+<p><b>Government and law:</b> we share data when required by Indian law, a court order or a lawful request from a Government agency, and to protect the safety of a person. Officer dashboards for Grama Seva carry only the numbers described in section 2.</p>
+
+<h2 id="where">6. Where it is stored and how it is protected</h2>
+<p>Our servers and the data centres of our providers may be in India or outside India (for example in Singapore, Europe or the USA). Data is transferred only as allowed under Indian law. We protect data with HTTPS encryption in transit, hashed passwords and PINs, access controls for the Maata team, login alerts, device log-out and automatic log-out of unused computers. No system is completely secure; if a breach affects your personal data we will inform you and the Data Protection Board of India as the law requires.</p>
+
+<h2 id="keep">7. How long we keep it</h2>
+<table><tr><th>Data</th><th>Kept until</th></tr>
+<tr><td>Account, profile, contacts</td><td>You delete your account</td></tr>
+<tr><td>Messages and files</td><td>You or the other person deletes them, the disappearing timer ends, or you delete your account</td></tr>
+<tr><td>Status</td><td>24 hours</td></tr>
+<tr><td>Call history</td><td>You delete it or your account</td></tr>
+<tr><td>Logins and devices</td><td>You log the device out; computers you do not use are logged out after the time you choose (1–30 days)</td></tr>
+<tr><td>Grama Seva complaints</td><td>Kept for the Panchayat's records; anonymised if you delete your account</td></tr>
+<tr><td>Bills and business records</td><td>You delete them or your account (keep your own copies for tax purposes)</td></tr>
+<tr><td>Records the law requires</td><td>The period the law requires</td></tr></table>
+<p>When you delete your account, your data is removed from our active systems. Backup copies, where they exist, are deleted as they expire.</p>
+
+<h2 id="rights">8. Your rights</h2>
+<p>Under the DPDP Act you can: <b>get a summary</b> of your personal data and how we use it; <b>correct or update</b> it (most of it you can change yourself in the app); <b>erase</b> it by deleting your account (in the app or at <a href="/delete-account">maataapp.com/delete-account</a>); <b>withdraw consent</b> at any time by turning off a feature, a permission, or deleting your account; <b>nominate</b> a person to act for you in case of death or incapacity; and <b>complain</b> to our Grievance Officer. If you are not satisfied with our reply, you may complain to the Data Protection Board of India. To use any right, email <a href="mailto:${g.email}">${g.email}</a> from your registered details or write to Maata support from the app.</p>
+
+<h2 id="kids">9. Children</h2>
+<p>Maata is for people aged 18 and over. We do not knowingly allow children to use Maata; if we learn that a child has an account, we delete it.</p>
+
+<h2 id="griev">10. Grievance Officer</h2>
+<p><b>${g.name}</b>, Grievance Officer, ${MAATA_ENTITY}<br>${g.addr}<br>Email: <a href="mailto:${g.email}">${g.email}</a></p>
+<p>We acknowledge complaints within 24 hours and resolve them within 15 days.</p>
+
+<h2 id="changes">11. Changes</h2>
+<p>We will update this page when the policy changes and change the date at the top. For important changes we will tell you in the app.</p>
+${ENTITY_FOOT()}</body></html>`); });
 // ---------- 📧 Support mail (v278): support@maataapp.com in the admin panel ----------
 // IN : Cloudflare Email Routing → Email Worker → POST /api/mail/inbound (raw email, header X-Maata-Key = MAIL_INBOUND_KEY on Render)
 // OUT: replies go through the same email API as password codes (Brevo / Resend / SMTP), from SUPPORT_FROM

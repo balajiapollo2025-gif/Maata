@@ -384,6 +384,24 @@ textarea.input{min-height:110px;resize:vertical}
       </style>
       <p style="margin:0 0 12px;color:var(--muted,#475569)">Before you approve: call the panchayat office or the sarpanch, and check the name and photo. Only approved villages are shown to people. The app never asks for Aadhaar / Voter ID.</p>
       <div class="gsS" id="gsStats"></div><div class="gsA" id="gsList"></div>
+      <h3 style="margin:22px 0 6px">📊 Officer dashboard links <span class="hint" style="font-weight:500;color:#64748B;font-size:13px">read-only view for MPDO / DPO / Collector · no citizen names or phones</span></h3>
+      <style>.offF{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;background:var(--panel,#fff);border:1px solid var(--line,#E2E8F0);border-radius:16px;padding:14px;margin-bottom:12px}
+      .offF input{width:100%;min-width:0;padding:10px 12px;border-radius:10px;border:1.5px solid var(--line,#CBD5E1);background:var(--panel,#fff);color:var(--ink,#111);font:inherit}.offF label{font-size:12px;font-weight:700;color:var(--muted,#64748B);display:flex;flex-direction:column;gap:4px}
+      .offF button{align-self:end;padding:11px 14px;border-radius:10px;border:0;background:#0F7A6E;color:#fff;font-weight:800;cursor:pointer}
+      .offC{background:var(--panel,#fff);color:var(--ink,#1B2A33);border:1px solid var(--line,#E2E8F0);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;border-left:5px solid #0F7A6E}.offC.off{border-left-color:#94A3B8;opacity:.75}
+      .offC small{color:var(--muted,#64748B)}.offC .act{display:flex;gap:6px;flex-wrap:wrap}.offC .act button,.offC .act a{padding:7px 11px;border-radius:10px;border:0;font:inherit;font-size:13px;font-weight:700;cursor:pointer;text-decoration:none}
+      .offC code{font-size:12px;background:#F1F5F9;color:#0F172A;padding:4px 6px;border-radius:6px;word-break:break-all}</style>
+      <div class="offF" id="offForm">
+        <label>Officer name<input id="ofName" placeholder="e.g. Sri K. Ramesh"></label>
+        <label>Designation<input id="ofDesig" placeholder="MPDO / DPO / Collector"></label>
+        <label>Officer phone (optional)<input id="ofPhone" inputmode="tel"></label>
+        <label>District<input id="ofDist" list="ofDistL" placeholder="Chittoor"><datalist id="ofDistL"></datalist></label>
+        <label>Mandals (comma; empty = whole district)<input id="ofMand" list="ofMandL" placeholder="Srirangarajapuram"><datalist id="ofMandL"></datalist></label>
+        <label>PIN (4–8 digits, recommended)<input id="ofPin" inputmode="numeric" maxlength="8"></label>
+        <label>Valid for days (0 = no end)<input id="ofDays" inputmode="numeric" value="180"></label>
+        <button id="ofAdd">➕ Make link</button>
+      </div>
+      <div class="gsA" id="offList"></div>
       <h3 style="margin:22px 0 6px">📢 Sarpanch voice announcements <span class="hint" style="font-weight:500;color:#64748B;font-size:13px">reported ones first · rules: no vote-asking, no party campaign, no abuse</span></h3>
       <div class="gsA" id="gsBcList"></div>
     </section>
@@ -587,7 +605,29 @@ function boot() {
 const loaders = { tunes: loadTunes, mcat: loadMcat, gs: loadGsAdmin, plans: loadPlans, sms: loadSms, smail: loadSupportMail, mr: loadMr, ls: loadLs, files: loadFiles, bm: loadBmAdmin, coins: loadReferrals, features: loadFeaturesAdmin, helpdesk: loadHelpdesk, reels: loadReelsAdmin, channels: loadChannelsAdmin, ads: loadAds, dash: loadDash, customers: loadCustomers, calls: loadCalls, messages: loadMessages, logins: loadLogins, reports: loadReports, announce: loadAnnouncements, audit: loadAudit };
 
 // ---------- 🏛️ v358 Grama Seva: check sarpanch sign-ups ----------
+async function loadGsOff() { // 📊 v412 officer dashboard links
+  const d = await api('/admin/api/gs/off').catch(() => null); if (!d) return;
+  const ds = [...new Set(d.areas.map((a) => a.district))]; $('#ofDistL').innerHTML = ds.map((x) => `<option value="${esc(x)}">`).join('');
+  $('#ofMandL').innerHTML = d.areas.filter((a) => a.mandal).map((a) => `<option value="${esc(a.mandal)}">${esc(a.district)} · ${a.n} live</option>`).join('');
+  const link = (o) => location.origin + '/o/' + o.key;
+  $('#offList').innerHTML = d.list.length ? d.list.map((o) => { const exp = o.until && Date.now() > o.until; return `<div class="offC ${o.revoked || exp ? 'off' : ''}"><b>${esc(o.name)} · ${esc(o.desig)}</b>
+    <small>📍 ${esc(o.mandals.length ? o.mandals.join(', ') + ' · ' : 'Whole district · ')}${esc(o.district)} · ${o.panchayats} live panchayats ${o.pin ? '· 🔐 PIN' : '· ⚠️ no PIN'}${o.phone ? ' · 📞 ' + esc(o.phone) : ''}</small>
+    <small>${o.revoked ? '⛔ Stopped' : exp ? '⌛ Expired' : '🟢 Active'}${o.until ? ' · till ' + new Date(o.until).toLocaleDateString('en-IN') : ''} · 👁 ${o.views} views${o.lastAt ? ' · last ' + new Date(o.lastAt).toLocaleString('en-IN') : ''}</small>
+    <code>${esc(link(o))}</code>
+    <div class="act"><button data-ofc="${esc(link(o))}" style="background:#0F7A6E;color:#fff">📋 Copy link</button><a href="${esc(link(o))}" target="_blank" rel="noopener" style="background:#DBEAFE;color:#1E3A8A">↗ Open</a>
+    <button data-ofw="${esc(link(o))}" data-n="${esc(o.name)}" style="background:#DCFCE7;color:#166534">💬 WhatsApp text</button>
+    ${o.revoked ? `<button data-ofa="restore" data-id="${o.id}" style="background:#FEF3C7;color:#78350F">↩️ Restart</button>` : `<button data-ofa="revoke" data-id="${o.id}" style="background:#FFE4E6;color:#9F1239">⛔ Stop link</button>`}
+    <button data-ofa="delete" data-id="${o.id}" style="background:#1F2937;color:#fff">🗑</button></div></div>`; }).join('') : '<p>No officer links yet. Fill the form above to make one.</p>';
+  $$('[data-ofc]').forEach((b) => b.onclick = () => { navigator.clipboard.writeText(b.dataset.ofc).then(() => toast('Link copied')).catch(() => prompt('Copy this link', b.dataset.ofc)); });
+  $$('[data-ofw]').forEach((b) => b.onclick = () => { const t = `నమస్కారం ${b.dataset.n} గారు,\n\nMaata Grama Seva – మీ ప్రాంతం పంచాయతీల ఫిర్యాదుల dashboard (read-only):\n${b.dataset.ofw}\n\nPIN వేరే message లో పంపుతాము.\n– MAATA TECHNOLOGIES`; navigator.clipboard.writeText(t).then(() => toast('Message copied — paste in WhatsApp. Send the PIN separately.')).catch(() => prompt('Copy', t)); });
+  $$('[data-ofa]').forEach((b) => b.onclick = async () => { const a = b.dataset.ofa; if (a !== 'restore' && !confirm(a === 'delete' ? 'Delete this link for ever?' : 'Stop this link? The officer cannot open the dashboard any more.')) return; try { await api('/admin/api/gs/off/' + b.dataset.id + '/' + a, { method: 'POST' }); loadGsOff(); } catch (e) { toast(e.message); } });
+}
+$('#ofAdd').onclick = async () => {
+  const body = { name: $('#ofName').value, desig: $('#ofDesig').value, phone: $('#ofPhone').value, district: $('#ofDist').value, mandals: $('#ofMand').value, pin: $('#ofPin').value, days: $('#ofDays').value };
+  try { const o = await api('/admin/api/gs/off', { method: 'POST', body: JSON.stringify(body) }); toast('Link ready for ' + o.name + (o.pin ? ' · remember to share the PIN separately' : '')); ['#ofName', '#ofDesig', '#ofPhone', '#ofPin'].forEach((x) => { $(x).value = ''; }); loadGsOff(); } catch (e) { toast(e.message); }
+};
 async function loadGsAdmin() {
+  loadGsOff();
   const d = await api('/admin/api/gs');
   $('#gsStats').innerHTML = `<div><b>${d.stats.pending}</b>Waiting for check</div><div><b>${d.stats.live}</b>Live villages</div><div><b>${d.stats.complaints}</b>Complaints</div>`;
   $('#gsCount').textContent = d.stats.pending; $('#gsCount').hidden = !d.stats.pending; loadGsBcAdmin();
