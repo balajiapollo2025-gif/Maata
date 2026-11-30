@@ -221,7 +221,14 @@ class MainActivity : Activity() {
         startTts()
         FirebaseMessaging.getInstance().token.addOnSuccessListener { Notifier.saveToken(this, it) }
 
-        web = WebView(this)
+        // v418: 📋 the keyboard's clipboard / GIF / sticker images can be pasted into Maata (Gboard said "Maata does not support image pasting here")
+        web = object : WebView(this) {
+            override fun onCreateInputConnection(outAttrs: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
+                val ic = super.onCreateInputConnection(outAttrs) ?: return null
+                androidx.core.view.inputmethod.EditorInfoCompat.setContentMimeTypes(outAttrs, arrayOf("image/*", "image/png", "image/gif", "image/jpeg", "image/webp", "video/*"))
+                return androidx.core.view.inputmethod.InputConnectionCompat.createWrapper(ic, outAttrs) { info, flags, _ -> takeKeyboardContent(info, flags) }
+            }
+        }
         // v386 — like WhatsApp: Maata sits between the phone's top bar (time, signal, battery) and the keyboard / bottom bar.
         // Newer Android draws apps under those bars and no longer shrinks the app for the keyboard by itself, so the chat
         // header slid away when typing and the white top-bar icons were lost on a white page. Here the space is made for them.
@@ -295,6 +302,7 @@ class MainActivity : Activity() {
         }
 
         if ((intent.getStringExtra(EXTRA_URL) ?: "").contains("#answer=")) overLockScreen(true) // 📞 answered from the lock screen: show the call without unlocking the phone
+        takeShare(intent) // 📤 v409 opened from another app's Share menu
         web.loadUrl(BuildConfig.APP_URL + (intent.getStringExtra(EXTRA_URL) ?: intent.data?.let { it.encodedPath + (it.encodedFragment?.let { f -> "#$f" } ?: "") } ?: "/"))
         if (intent.getBooleanExtra(EXTRA_STOP_RING, false)) Notifier.stopRinging(this)
         // Back: go back inside Maata; on the first screen keep Maata running in the background (Android 13+ way)
@@ -306,6 +314,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (takeShare(intent)) return // the page is told when the files are copied
         if (intent.getBooleanExtra(EXTRA_STOP_RING, false)) Notifier.stopRinging(this)
         if (intent.getBooleanExtra(EXTRA_HANGUP, false)) { // "Hang up" from the ongoing-call notification
             web.evaluateJavascript("window.maataHangup && maataHangup()", null); CallService.stop(this); return
@@ -316,6 +325,71 @@ class MainActivity : Activity() {
         // the page is already open: tell it what to show (chat, or answer a call) without reloading
         if (pageReady) web.evaluateJavascript("window.handleAppLink ? handleAppLink(${org.json.JSONObject.quote(full)}) : location.assign(${org.json.JSONObject.quote(full)})", null)
         else web.loadUrl(full)
+    }
+
+    // ================= 📤 v409 Share INTO Maata (photos, videos, PDFs, any file, text) =================
+    @Volatile private var sharePaste = false
+    /** v418: an image pasted from the keyboard (clipboard, GIF, sticker) → the open chat's "Send" preview */
+    private fun takeKeyboardContent(info: androidx.core.view.inputmethod.InputContentInfoCompat, flags: Int): Boolean {
+        try {
+            if (Build.VERSION.SDK_INT >= 25 && (flags and androidx.core.view.inputmethod.InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION) != 0) info.requestPermission()
+        } catch (_: Exception) { return false }
+        val u = info.contentUri; val type = if (info.description.mimeTypeCount > 0) info.description.getMimeType(0) else "image/png"
+        val i = Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, u)
+        sharePaste = true
+        val ok = takeShare(i) { try { info.releasePermission() } catch (_: Exception) { } }
+        if (!ok) sharePaste = false
+        return ok
+    }
+    private val shareFiles = mutableListOf<java.io.File>()
+    private val shareMimes = mutableListOf<String>()
+    private var shareText = ""
+    @Volatile private var shareBusy = false
+    /** Copies what another app shared into Maata's own cache (max 10 files, 100 MB each) so the page can read it.
+     *  The copy runs in the background (big videos must not freeze the app); the page is told when it is ready. */
+    @Suppress("DEPRECATION")
+    private fun takeShare(i: Intent?, after: (() -> Unit)? = null): Boolean {
+        if (i == null || (i.action != Intent.ACTION_SEND && i.action != Intent.ACTION_SEND_MULTIPLE)) return false
+        if (after == null) sharePaste = false // a real Share from another app (not a keyboard paste)
+        val uris = mutableListOf<Uri>()
+        try {
+            if (i.action == Intent.ACTION_SEND) (i.getParcelableExtra<android.os.Parcelable>(Intent.EXTRA_STREAM) as? Uri)?.let { uris.add(it) }
+            else i.getParcelableArrayListExtra<android.os.Parcelable>(Intent.EXTRA_STREAM)?.forEach { p -> (p as? Uri)?.let { uris.add(it) } }
+        } catch (_: Exception) { }
+        val text = (i.getCharSequenceExtra(Intent.EXTRA_TEXT) ?: "").toString().take(60000)
+        if (uris.isEmpty() && text.isEmpty()) return false
+        val type = i.type
+        shareBusy = true; shareFiles.clear(); shareMimes.clear(); shareText = text
+        Thread {
+            val files = mutableListOf<java.io.File>(); val mimes = mutableListOf<String>()
+            try {
+                val dir = java.io.File(cacheDir, "sharein"); dir.deleteRecursively(); dir.mkdirs()
+                for ((n, u) in uris.take(10).withIndex()) {
+                    try {
+                        var name = "file$n"; var size = -1L
+                        contentResolver.query(u, null, null, null, null)?.use { c ->
+                            if (c.moveToFirst()) {
+                                val ni = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME); if (ni >= 0) c.getString(ni)?.let { name = it }
+                                val si = c.getColumnIndex(android.provider.OpenableColumns.SIZE); if (si >= 0 && !c.isNull(si)) size = c.getLong(si)
+                            }
+                        }
+                        if (size > 100L * 1024 * 1024) continue
+                        val mime = contentResolver.getType(u) ?: type ?: "application/octet-stream"
+                        val f = java.io.File(dir, "$n-" + name.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(120))
+                        val ok = contentResolver.openInputStream(u)?.use { inp -> f.outputStream().use { out -> inp.copyTo(out) }; true } ?: false
+                        if (!ok || f.length() > 100L * 1024 * 1024) { f.delete(); continue }
+                        files.add(f); mimes.add(mime)
+                    } catch (_: Exception) { }
+                }
+            } catch (_: Exception) { }
+            try { after?.invoke() } catch (_: Exception) { }
+            runOnUiThread {
+                shareFiles.clear(); shareFiles.addAll(files); shareMimes.clear(); shareMimes.addAll(mimes); shareBusy = false
+                if (uris.isNotEmpty() && files.isEmpty() && shareText.isEmpty()) Toast.makeText(this, "Could not open this file (max 100 MB).", Toast.LENGTH_LONG).show()
+                else if (pageReady) web.evaluateJavascript("window.maataSharedIn && maataSharedIn()", null)
+            }
+        }.start()
+        return true
     }
 
     /** v264: like WhatsApp — an answered call shows over the phone's lock screen (no phone PIN needed). Turned off when the call ends. */
@@ -567,6 +641,17 @@ class MainActivity : Activity() {
 
     /** Functions the Maata web app can call: window.MaataAndroid.getFcmToken() and so on. */
     inner class Bridge {
+        /** 📤 v409 what another app shared into Maata: {"text":"…","files":[{"name","mime","size"}]} (empty files = nothing). */
+        @JavascriptInterface fun sharedInInfo(): String {
+            val a = org.json.JSONArray()
+            for ((k, f) in shareFiles.withIndex()) a.put(org.json.JSONObject().put("name", f.name.substringAfter('-')).put("mime", shareMimes.getOrElse(k) { "application/octet-stream" }).put("size", f.length()))
+            return org.json.JSONObject().put("busy", shareBusy).put("paste", sharePaste).put("text", shareText).put("files", a).toString()
+        }
+        /** a piece of shared file k as base64 (the page asks piece by piece) */
+        @JavascriptInterface fun sharedInChunk(k: Int, offset: Long, len: Int): String = try {
+            java.io.RandomAccessFile(shareFiles[k], "r").use { r -> r.seek(offset); val b = ByteArray(minOf(len, 1_048_576).coerceAtMost((r.length() - offset).toInt().coerceAtLeast(0))); r.readFully(b); android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP) }
+        } catch (_: Exception) { "" }
+        @JavascriptInterface fun sharedInClear() { shareFiles.forEach { it.delete() }; shareFiles.clear(); shareMimes.clear(); shareText = ""; sharePaste = false }
         /** v386: the page's header colour → the phone's top / bottom bars (dark = light icons). */
         @JavascriptInterface
         fun setBarColors(color: String, dark: Boolean) { runOnUiThread { try { setBars(android.graphics.Color.parseColor(color.trim()), dark) } catch (_: Exception) { } } }
