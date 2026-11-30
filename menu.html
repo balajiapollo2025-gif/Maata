@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0B5E44">
+<title>Menu · Order from your table</title>
+<link rel="icon" href="/icon-192.png">
+<style>
+:root{--g:#0F8A5F;--gd:#0B5E44;--ink:#14261F;--mut:#5B6B66;--bg:#F4F7F5;--card:#fff;--line:#E3EAE6;--y:#FFD166;--r:#D64545;--b:#1D4ED8}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Noto Sans Telugu',sans-serif;font-size:16px}
+button,input,textarea{font:inherit}
+.hd{background:linear-gradient(150deg,var(--gd),var(--g) 60%,#14796A);color:#fff;padding:18px 16px 16px;padding-top:calc(18px + env(safe-area-inset-top))}
+.hd h1{margin:0;font-size:24px;line-height:1.2;font-weight:900}
+.hd p{margin:4px 0 0;opacity:.88;font-size:13.5px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 12px;font-weight:800;font-size:14px}
+.chip.y{background:var(--y);color:#3B2A00;border-color:var(--y)}
+.wrap{max-width:640px;margin:0 auto;padding:0 12px 120px}
+.flow{margin:12px 0 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px;display:flex;gap:10px;align-items:center}
+.flow b{display:block}.flow small{color:var(--mut)}
+.flow .ic{font-size:26px}
+.modes{display:flex;gap:8px;margin-top:12px}
+.modes button{flex:1;border:2px solid var(--line);background:#fff;border-radius:14px;padding:10px 8px;font-weight:800;font-size:15px;color:var(--ink)}
+.modes button[aria-pressed=true]{border-color:var(--g);background:#E8F6EF;color:var(--gd)}
+.modes small{display:block;font-weight:600;color:var(--mut);font-size:12px}
+.sticky{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0 6px}
+.srch{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff;font-size:15px}
+.cats{display:flex;gap:6px;overflow-x:auto;padding-top:8px;scrollbar-width:none}.cats::-webkit-scrollbar{display:none}
+.cats button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font-weight:700;font-size:13.5px;color:var(--ink)}
+.cats button[aria-pressed=true]{background:var(--gd);color:#fff;border-color:var(--gd)}
+h2.cat{font-size:16px;margin:16px 2px 8px;color:var(--gd)}
+.it{display:flex;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:8px;align-items:center}
+.it .ph{width:76px;height:76px;border-radius:12px;flex:none;background:#EEF3F0 center/cover no-repeat;display:grid;place-items:center;font-size:32px}
+.it .tx{flex:1;min-width:0}.it .nm{font-weight:800;font-size:15.5px;line-height:1.25}
+.it .ds{color:var(--mut);font-size:12.5px;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.it .pr{font-weight:900;margin-top:4px}
+.it.out{opacity:.5}
+.add{border:2px solid var(--g);color:var(--g);background:#fff;border-radius:12px;padding:8px 16px;font-weight:900;font-size:15px;min-width:84px}
+.stp{display:flex;align-items:center;border-radius:12px;background:var(--g);color:#fff;min-width:96px;justify-content:space-between}
+.stp button{background:none;border:0;color:#fff;font-weight:900;font-size:20px;width:34px;height:38px}
+.stp b{min-width:20px;text-align:center}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:20;pointer-events:none}
+.bar button{pointer-events:auto;display:flex;justify-content:space-between;align-items:center;width:100%;max-width:616px;margin:0 auto;background:var(--gd);color:#fff;border:0;border-radius:16px;padding:15px 18px;font-weight:900;font-size:16px;box-shadow:0 8px 24px rgba(11,94,68,.35)}
+.mine{display:flex;gap:8px;overflow-x:auto;margin-top:12px}
+.mine button{flex:none;border:0;border-radius:12px;padding:9px 12px;font-weight:800;background:#FFF4D6;color:#5A4300;font-size:14px}
+.mine button.rd{background:#DCFCE7;color:#14532D;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{box-shadow:0 0 0 4px rgba(34,197,94,.35)}}
+.ov{position:fixed;inset:0;background:rgba(10,20,16,.5);z-index:30;display:flex;align-items:flex-end;justify-content:center}
+.sh{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+.sh h3{margin:0 0 10px;font-size:19px;display:flex;justify-content:space-between;align-items:center}
+.x{border:0;background:#EEF3F0;border-radius:50%;width:36px;height:36px;font-size:18px}
+.cl{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.cl .n{flex:1;font-weight:700}.cl .t{font-weight:900;min-width:70px;text-align:right}
+.tot{display:flex;justify-content:space-between;font-weight:900;font-size:18px;padding:12px 0}
+label.f{display:block;margin:8px 0}label.f span{display:block;font-size:13px;font-weight:700;color:var(--mut);margin-bottom:4px}
+label.f input,label.f textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:15px;background:#FBFCFB}
+.big{width:100%;border:0;border-radius:14px;padding:15px;font-weight:900;font-size:17px;background:var(--g);color:#fff;margin-top:10px}
+.big.sec{background:#EEF3F0;color:var(--ink)}.big.red{background:#FDECEC;color:var(--r)}.big.blue{background:var(--b)}
+.big:disabled{opacity:.55}
+.note{font-size:13px;color:var(--mut);margin:8px 0 0;line-height:1.45}
+.err{background:#FDECEC;color:#8A1F1F;border-radius:12px;padding:10px 12px;font-weight:700;margin-top:10px;font-size:14px}
+.tk{text-align:center;padding:6px 0 4px}
+.tk .num{width:132px;height:132px;border-radius:50%;margin:4px auto 8px;display:grid;place-items:center;background:linear-gradient(150deg,var(--gd),var(--g));color:#fff;font-size:54px;font-weight:900;box-shadow:0 10px 28px rgba(11,94,68,.35)}
+.tk .num.ready{background:linear-gradient(150deg,#16A34A,#22C55E);animation:pulse 0.8s infinite alternate}
+.tk small{display:block;color:var(--mut);font-weight:700}
+.st{font-size:19px;font-weight:900;margin:6px 0 2px}
+.steps{display:flex;margin:14px 0 6px}
+.steps div{flex:1;text-align:center;font-size:11.5px;font-weight:700;color:var(--mut);position:relative;padding-top:30px}
+.steps div:before{content:attr(data-i);position:absolute;top:0;left:50%;transform:translateX(-50%);width:26px;height:26px;border-radius:50%;background:#E3EAE6;color:var(--mut);display:grid;place-items:center;font-size:13px;font-weight:900}
+.steps div.on{color:var(--gd)}.steps div.on:before{background:var(--g);color:#fff;content:'✓'}
+.steps div.now{color:var(--ink)}.steps div.now:before{background:var(--y);color:#3B2A00}
+.box{background:#F7FAF8;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+.ready-bn{position:fixed;top:0;left:0;right:0;z-index:50;background:#16A34A;color:#fff;text-align:center;padding:16px;padding-top:calc(16px + env(safe-area-inset-top));font-weight:900;font-size:18px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.ft{text-align:center;color:var(--mut);font-size:12.5px;margin:28px 0 8px}.ft a{color:var(--gd);font-weight:800}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.load{padding:60px 16px;text-align:center;color:var(--mut)}
+</style>
+</head>
+<body>
+<div id="app"><div class="load">⏳ Loading the menu… / మెనూ వస్తోంది…</div></div>
+<script>
+(function () {
+  'use strict';
+  const code = (location.pathname.split('/')[2] || '').replace(/[^A-Za-z0-9]/g, '');
+  const qp = new URLSearchParams(location.search), spot = (qp.get('t') || '').slice(0, 30);
+  const LS = 'maata_kot_' + code, CK = 'maata_cart_' + code;
+  const S = { menu: null, cart: {}, mode: 'dine', cat: '', q: '', mine: [], kots: {}, viewing: null };
+  const $ = (s) => document.querySelector(s);
+  function h(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  const rs = (p) => '₹' + (Math.round(p) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+  try { S.mine = JSON.parse(store.get(LS) || '[]').filter((x) => x && x.id && x.key && Date.now() - (x.at || 0) < 12 * 3600000); } catch { S.mine = []; }
+  try { S.cart = JSON.parse(store.get(CK) || '{}') || {}; } catch { S.cart = {}; }
+  const saveMine = () => store.set(LS, JSON.stringify(S.mine.slice(-10)));
+  const saveCart = () => store.set(CK, JSON.stringify(S.cart));
+  async function call(url, body) {
+    const r = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+    let d = {}; try { d = await r.json(); } catch {}
+    if (!r.ok) { const e = new Error(d.error || 'Something went wrong. Please try again.'); e.data = d; throw e; }
+    return d;
+  }
+  // 🔔 sound + vibration when the food is ready (audio unlocks on the first tap)
+  let AC = null; const unlock = () => { try { if (!AC) { const C = window.AudioContext || window.webkitAudioContext; if (C) AC = new C(); } if (AC && AC.state === 'suspended') AC.resume(); } catch {} };
+  document.addEventListener('click', unlock, { capture: true });
+  function ring() {
+    try { navigator.vibrate && navigator.vibrate([500, 200, 500, 200, 900]); } catch {}
+    if (!AC) return; const t0 = AC.currentTime;
+    for (let r = 0; r < 3; r++) [[988, 0], [1319, .16], [1568, .32]].forEach(([f, t]) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; const s = t0 + r * .9 + t; g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(.4, s + .02); g.gain.exponentialRampToValueAtTime(.0001, s + .3); o.connect(g); g.connect(AC.destination); o.start(s); o.stop(s + .32); });
+  }
+  const flowOf = () => { const f = S.menu.flow; return f === 'first' ? 'first' : f === 'later' ? 'later' : S.mode === 'parcel' ? 'first' : 'later'; };
+  const FLOW_TXT = { first: ['💵', 'Order → pay at the counter → we prepare it', 'ఆర్డర్ → కౌంటర్ లో పేమెంట్ → వెంటనే తయారు చేస్తాం'], later: ['🍽️', 'Order → we prepare & serve → pay after eating', 'ఆర్డర్ → టేబుల్ కి వస్తుంది → తిన్నాక పేమెంట్'] };
+  const ST = { NEW: { first: ['💵 Please pay at the counter', 'కౌంటర్ లో పేమెంట్ చేయండి'], later: ['📨 Order sent to the kitchen', 'కిచెన్ కి ఆర్డర్ వెళ్ళింది'] },
+    PAID: ['✅ Paid · sent to the kitchen', 'పేమెంట్ అయింది · కిచెన్ కి వెళ్ళింది'], COOKING: ['👨‍🍳 Being prepared', 'తయారవుతోంది'],
+    READY: { first: ['🔔 Ready! Collect at the counter', 'రెడీ! కౌంటర్ దగ్గర తీసుకోండి'], later: ['🔔 Ready! Coming to your table', 'రెడీ! మీ టేబుల్ కి వస్తోంది'] },
+    SERVED: ['🍽️ Served · enjoy your food', 'సర్వ్ అయింది · ఆనందించండి'], DONE: ['🙏 Thank you! Visit again', 'ధన్యవాదాలు! మళ్ళీ రండి'], CANCELLED: ['❌ Cancelled', 'క్యాన్సిల్ అయింది'] };
+  const stTxt = (k) => { const x = ST[k.status]; return Array.isArray(x) ? x : x[k.flow]; };
+
+  async function boot() {
+    try { S.menu = await call('/api/pub/menu/' + code); }
+    catch (e) { const a = $('#app'); a.innerHTML = ''; const w = h('div', 'load'); w.append(h('div', null, '🍽️'), h('p', null, e.message)); w.firstChild.style.fontSize = '48px'; a.append(w); if (S.mine.length) { pollAll(); } return; }
+    if (!S.menu.dine) S.mode = 'parcel'; else if (!S.menu.parcel) S.mode = 'dine'; else if (!spot) S.mode = 'parcel';
+    document.title = S.menu.shop.name + ' · Menu';
+    const ok = new Set(S.menu.items.map((i) => i.id)); for (const id of Object.keys(S.cart)) if (!ok.has(id)) delete S.cart[id];
+    draw(); pollAll(); setInterval(pollAll, 4000);
+  }
+  function draw() {
+    const a = $('#app'); a.innerHTML = ''; const m = S.menu;
+    const hd = h('header', 'hd'); hd.append(h('h1', null, m.shop.name)); if (m.shop.address) hd.append(h('p', null, m.shop.address));
+    const ch = h('div', 'chips'); if (spot) ch.append(h('span', 'chip y', '🍽️ ' + spot)); ch.append(h('span', 'chip', m.upi ? '📲 UPI / 💵 Cash' : '💵 Cash')); hd.append(ch); a.append(hd);
+    const w = h('main', 'wrap'); a.append(w);
+    const mineBox = h('div', 'mine'); mineBox.id = 'mine'; w.append(mineBox); drawMine();
+    if (m.dine && m.parcel) {
+      const md = h('div', 'modes');
+      for (const [k, t, te] of [['dine', '🍽️ Eat here', 'ఇక్కడే తింటాం'], ['parcel', '🥡 Parcel', 'పార్సిల్']]) { const b = h('button', null, t); b.append(h('small', null, te)); b.setAttribute('aria-pressed', String(S.mode === k)); b.onclick = () => { S.mode = k; draw(); }; md.append(b); }
+      w.append(md);
+    }
+    const f = FLOW_TXT[flowOf()], fl = h('div', 'flow'); const tx = h('div'); tx.append(h('b', null, f[1]), h('small', null, f[2])); fl.append(h('span', 'ic', f[0]), tx); w.append(fl);
+    if (m.note) w.append(h('p', 'note', 'ℹ️ ' + m.note));
+    const st = h('div', 'sticky'); const s = h('input', 'srch'); s.type = 'search'; s.placeholder = '🔍 Search the menu / వెతకండి'; s.value = S.q; s.setAttribute('aria-label', 'Search the menu');
+    s.oninput = () => { S.q = s.value; drawList(); }; st.append(s);
+    const cats = [...new Set(m.items.map((i) => i.category || 'Menu'))];
+    if (cats.length > 1) { const c = h('div', 'cats'); for (const k of ['', ...cats]) { const b = h('button', null, k || 'All'); b.setAttribute('aria-pressed', String(S.cat === k)); b.onclick = () => { S.cat = k; [...c.children].forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawList(); }; c.append(b); } st.append(c); }
+    w.append(st); const L = h('div'); L.id = 'list'; w.append(L); drawList();
+    const ft = h('p', 'ft'); ft.append('Powered by '); const ln = h('a', null, '🦜 Maata'); ln.href = '/'; ft.append(ln, ' · maataapp.com'); w.append(ft);
+    const bar = h('div', 'bar'); bar.id = 'bar'; a.append(bar); drawBar();
+  }
+  function drawList() {
+    const L = $('#list'); if (!L) return; L.innerHTML = ''; const q = S.q.trim().toLowerCase();
+    const items = S.menu.items.filter((i) => (!S.cat || (i.category || 'Menu') === S.cat) && (!q || (i.name + ' ' + i.description + ' ' + i.category).toLowerCase().includes(q)));
+    if (!items.length) { L.append(h('p', 'empty', 'Nothing found / ఏమీ దొరకలేదు')); return; }
+    let last = null;
+    for (const i of items) {
+      const c = i.category || 'Menu'; if (c !== last && !S.cat) { L.append(h('h2', 'cat', c)); last = c; }
+      const r = h('div', 'it' + (i.inStock ? '' : ' out')); const ph = h('div', 'ph', i.photo ? '' : '🍲'); if (i.photo) ph.style.backgroundImage = 'url("' + i.photo + '")';
+      const tx = h('div', 'tx'); tx.append(h('div', 'nm', i.name)); if (i.description) tx.append(h('div', 'ds', i.description)); tx.append(h('div', 'pr', '₹' + Number(i.price).toLocaleString('en-IN') + (i.unit && !['pcs', 'plate'].includes(i.unit) ? ' / ' + i.unit : '')));
+      r.append(ph, tx, i.inStock ? stepper(i.id) : h('small', null, 'Sold out'));
+      L.append(r);
+    }
+  }
+  function stepper(id, redraw) {
+    const n = S.cart[id] || 0, box = h('div');
+    const set = (v) => { if (v > 0) S.cart[id] = Math.min(50, v); else delete S.cart[id]; saveCart(); box.replaceWith(stepper(id, redraw)); drawBar(); if (redraw) redraw(); };
+    if (!n) { const b = h('button', 'add', 'ADD'); b.setAttribute('aria-label', 'Add'); b.onclick = () => set(1); box.append(b); return box; }
+    const s = h('div', 'stp'); const mi = h('button', null, '−'), pl = h('button', null, '+'); mi.setAttribute('aria-label', 'One less'); pl.setAttribute('aria-label', 'One more');
+    mi.onclick = () => set(n - 1); pl.onclick = () => set(n + 1); s.append(mi, h('b', null, String(n)), pl); box.append(s); return box;
+  }
+  const cartLines = () => Object.entries(S.cart).map(([id, q]) => ({ it: S.menu.items.find((i) => i.id === id), q })).filter((x) => x.it);
+  const cartTotal = () => cartLines().reduce((s, x) => s + Math.round(x.it.price * 100) * x.q, 0);
+  function drawBar() {
+    const bar = $('#bar'); if (!bar) return; bar.innerHTML = ''; const n = cartLines().reduce((s, x) => s + x.q, 0); if (!n) return;
+    const b = h('button'); b.append(h('span', null, '🛒 ' + n + ' item' + (n > 1 ? 's' : '') + ' · ' + rs(cartTotal())), h('span', null, 'View order →')); b.onclick = openCart; bar.append(b);
+  }
+  function sheet(title, fill) {
+    $('#ov')?.remove(); const ov = h('div', 'ov'); ov.id = 'ov'; const sh = h('div', 'sh'); sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', title);
+    const t = h('h3', null, title); const x = h('button', 'x', '✕'); x.setAttribute('aria-label', 'Close'); x.onclick = () => { ov.remove(); S.viewing = null; }; t.append(x); sh.append(t);
+    ov.onclick = (e) => { if (e.target === ov) { ov.remove(); S.viewing = null; } }; ov.append(sh); document.body.append(ov); fill(sh); return sh;
+  }
+  function openCart() {
+    sheet('🧾 Your order · మీ ఆర్డర్', (sh) => {
+      const body = h('div'); sh.append(body);
+      const fillList = () => {
+        body.innerHTML = ''; const lines = cartLines(); if (!lines.length) { $('#ov')?.remove(); return; }
+        for (const x of lines) { const r = h('div', 'cl'); r.append(h('span', 'n', x.it.name), stepper(x.it.id, fillList), h('span', 't', rs(Math.round(x.it.price * 100) * x.q))); body.append(r); }
+        const t = h('div', 'tot'); t.append(h('span', null, 'Total'), h('span', null, rs(cartTotal()))); body.append(t);
+      };
+      fillList();
+      const where = h('div', 'box'); where.append(h('b', null, (S.mode === 'parcel' ? '🥡 Parcel' : '🍽️ Eat here') + (spot ? ' · ' + spot : '')), h('div', 'note', FLOW_TXT[flowOf()][1] + ' · ' + FLOW_TXT[flowOf()][2])); sh.append(where);
+      const nm = h('label', 'f'); nm.append(h('span', null, 'Your name (optional) · మీ పేరు')); const ni = h('input'); ni.maxLength = 40; ni.autocomplete = 'name'; ni.value = store.get('maata_guest_name') || ''; nm.append(ni);
+      const pn = h('label', 'f'); pn.append(h('span', null, 'Mobile (optional) · మొబైల్')); const pi = h('input'); pi.type = 'tel'; pi.inputMode = 'numeric'; pi.maxLength = 14; pi.autocomplete = 'tel'; pi.value = store.get('maata_guest_phone') || ''; pn.append(pi);
+      const nt = h('label', 'f'); nt.append(h('span', null, 'Note for the kitchen (optional) · ఉదా: less spicy')); const ti = h('input'); ti.maxLength = 160; ti.placeholder = 'Less spicy, no onion…'; nt.append(ti);
+      sh.append(nm, pn, nt);
+      const err = h('div'); const go = h('button', 'big', '✅ Place order · ఆర్డర్ పెట్టండి');
+      const idem = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+      go.onclick = async () => {
+        unlock(); err.className = ''; err.textContent = ''; go.disabled = true; go.textContent = '⏳ Sending…';
+        try {
+          const k = await call('/api/pub/menu/' + code + '/order', { items: cartLines().map((x) => ({ id: x.it.id, qty: x.q })), mode: S.mode, spot, name: ni.value.trim(), phone: pi.value.trim(), note: ti.value.trim(), idem });
+          store.set('maata_guest_name', ni.value.trim()); store.set('maata_guest_phone', pi.value.trim());
+          S.mine = S.mine.filter((x) => x.id !== k.id); S.mine.push({ id: k.id, key: k.key, at: Date.now() }); saveMine(); S.kots[k.id] = k; S.cart = {}; saveCart();
+          draw(); openKot(k.id);
+          try { const r = await call('/api/pub/kot/' + k.id + '?k=' + encodeURIComponent(k.key)); S.kots[k.id] = r; if (S.viewing === k.id) openKot(k.id); } catch {}
+        } catch (e) { err.className = 'err'; err.textContent = e.message; go.disabled = false; go.textContent = '✅ Place order · ఆర్డర్ పెట్టండి'; }
+      };
+      sh.append(err, go, h('p', 'note', 'No login or app needed. Prices are the shop\'s menu prices' + (S.menu.taxMode === 'excl' ? ' + GST' : '') + '.'));
+    });
+  }
+  function drawMine() {
+    const box = $('#mine'); if (!box) return; box.innerHTML = '';
+    for (const x of S.mine.slice().reverse()) {
+      const k = S.kots[x.id]; if (!k || ['DONE', 'CANCELLED'].includes(k.status) && Date.now() - (k.doneAt || k.createdAt) > 20 * 60000) continue;
+      const b = h('button', k.status === 'READY' ? 'rd' : '', '🎫 Token ' + k.token + ' · ' + stTxt(k)[0]); b.onclick = () => openKot(k.id); box.append(b);
+    }
+  }
+  function openKot(id) {
+    const k = S.kots[id], x = S.mine.find((m) => m.id === id); if (!k || !x) return; S.viewing = id;
+    const keepScroll = $('#ov .sh')?.scrollTop || 0;
+    const sh = sheet('🎫 Order ' + k.number, (sh) => {
+      const tk = h('div', 'tk'); tk.append(h('small', null, 'Your token · మీ టోకెన్'), h('div', 'num' + (k.status === 'READY' ? ' ready' : ''), String(k.token)));
+      const s = stTxt(k); tk.append(h('div', 'st', s[0]), h('small', null, s[1])); sh.append(tk);
+      if (k.status !== 'CANCELLED') {
+        const steps = k.flow === 'first' ? [['NEW', 'Order'], ['PAID', 'Paid'], ['COOKING', 'Cooking'], ['READY', 'Ready'], ['DONE', 'Collected']] : [['NEW', 'Order'], ['COOKING', 'Cooking'], ['READY', 'Ready'], ['SERVED', 'Served'], ['DONE', 'Paid']];
+        const order = steps.map((z) => z[0]); let at = order.indexOf(k.status); if (at < 0) at = 0; if (k.status === 'PAID' && k.flow === 'first') at = 1;
+        const sp = h('div', 'steps'); steps.forEach(([, l], n) => { const d = h('div', n < at || (n === at && k.status === 'DONE') ? 'on' : n === at ? 'now' : '', l); d.dataset.i = String(n + 1); sp.append(d); }); sh.append(sp);
+      }
+      const bx = h('div', 'box'); bx.append(h('b', null, (k.mode === 'parcel' ? '🥡 Parcel' : '🍽️ Eat here') + (k.spot ? ' · ' + k.spot : '')));
+      for (const l of k.items) { const r = h('div', 'cl'); r.append(h('span', 'n', l.qty + ' × ' + l.name), h('span', 't', rs(l.total))); bx.append(r); }
+      const t = h('div', 'tot'); t.append(h('span', null, k.paid ? 'Paid ✅' : 'To pay'), h('span', null, rs(k.grand))); bx.append(t);
+      if (k.note) bx.append(h('p', 'note', '📝 ' + k.note)); sh.append(bx);
+      const err = h('div'); sh.append(err);
+      const act = async (a, body, btn) => { err.className = ''; err.textContent = ''; if (btn) btn.disabled = true; try { const r = await call('/api/pub/kot/' + id + '/act', { k: x.key, act: a, ...(body || {}) }); S.kots[id] = r; openKot(id); toast(a === 'call' ? '🙋 The waiter is called' : a === 'bill' ? '🧾 The counter is told' : a === 'upi' ? '📲 The counter will check your UPI payment' : 'Done'); } catch (e) { err.className = 'err'; err.textContent = e.message; if (btn) btn.disabled = false; } };
+      const due = !k.paid && k.status !== 'CANCELLED' && (k.flow === 'later' || k.status === 'NEW');
+      if (due) {
+        if (k.upi) { const u = h('a', 'big blue', '📲 Pay ' + rs(k.grand) + ' by UPI (GPay / PhonePe / Paytm)'); u.href = k.upi; u.style.display = 'block'; u.style.textAlign = 'center'; u.style.textDecoration = 'none'; sh.append(u); }
+        if (k.custPaid) sh.append(h('p', 'note', '📲 You told the counter you paid by UPI. They will confirm in a moment.'));
+        else if (k.upi) { const b = h('button', 'big sec', '✅ I have paid by UPI'); b.onclick = () => { const ref = prompt('UPI reference / last 4 digits (optional)') || ''; act('upi', { ref }, b); }; sh.append(b); }
+        if (k.flow === 'first') sh.append(h('p', 'note', '💵 Or pay ' + rs(k.grand) + ' in cash at the counter. Say token ' + k.token + '. · కౌంటర్ లో టోకెన్ ' + k.token + ' చెప్పి పేమెంట్ చేయండి.'));
+        if (k.flow === 'later' && ['READY', 'SERVED', 'COOKING', 'NEW'].includes(k.status)) { const b = h('button', 'big sec', k.billAsk ? '🧾 Bill asked ✓ (ask again)' : '🧾 Ask for the bill · బిల్ అడగండి'); b.onclick = () => act('bill', null, b); sh.append(b); }
+      }
+      if (k.mode === 'dine' && !['DONE', 'CANCELLED'].includes(k.status)) { const b = h('button', 'big sec', '🙋 Call the waiter · వెయిటర్ ని పిలవండి'); b.onclick = () => act('call', null, b); sh.append(b); }
+      if (k.status === 'NEW' && !k.paid) { const b = h('button', 'big red', '❌ Cancel this order'); b.onclick = () => { if (confirm('Cancel token ' + k.token + '?')) act('cancel', null, b); }; sh.append(b); }
+      if (k.billUrl) { const a = h('a', 'big sec', '🧾 See your bill'); a.href = k.billUrl; a.target = '_blank'; a.rel = 'noopener'; a.style.display = 'block'; a.style.textAlign = 'center'; a.style.textDecoration = 'none'; a.style.color = 'inherit'; sh.append(a); }
+      const more = h('button', 'big', '➕ Order more · ఇంకా ఆర్డర్'); more.onclick = () => { $('#ov')?.remove(); S.viewing = null; }; sh.append(more);
+      sh.append(h('p', 'note', '🔔 Keep this page open — your phone rings when the food is ready.'));
+    });
+    sh.scrollTop = keepScroll;
+  }
+  function toast(t) { const d = h('div', 'ready-bn', t); d.style.background = '#0B5E44'; d.style.fontSize = '15px'; document.body.append(d); setTimeout(() => d.remove(), 2600); }
+  async function pollAll() {
+    for (const x of S.mine) {
+      const old = S.kots[x.id]; if (old && ['DONE', 'CANCELLED'].includes(old.status)) continue;
+      try {
+        const k = await call('/api/pub/kot/' + x.id + '?k=' + encodeURIComponent(x.key)); S.kots[x.id] = k;
+        const changed = !old || old.status !== k.status || old.paid !== k.paid || !!old.custPaid !== !!k.custPaid || !!old.billAsk !== !!k.billAsk;
+        if (old && old.status !== 'READY' && k.status === 'READY') { ring(); const bn = h('div', 'ready-bn', '🔔 Token ' + k.token + ' is READY! · టోకెన్ ' + k.token + ' రెడీ!'); bn.onclick = () => { bn.remove(); openKot(k.id); }; document.body.append(bn); setTimeout(() => bn.remove(), 15000); }
+        else if (old && !old.paid && k.paid) { try { navigator.vibrate && navigator.vibrate(200); } catch {} }
+        if (changed && S.viewing === x.id) openKot(x.id);
+      } catch (e) { if (/not found/i.test(e.message)) { S.mine = S.mine.filter((m) => m.id !== x.id); saveMine(); } }
+    }
+    drawMine();
+  }
+  boot();
+})();
+</script>
+</body>

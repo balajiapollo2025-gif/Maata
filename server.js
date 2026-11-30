@@ -27,8 +27,8 @@ if (!ADMIN_HASH) console.warn('[warn] ADMIN_PASSWORD is not set. Admin panel is 
 // Without it, data goes to data/db.json (fine for testing only).
 const { MongoClient, GridFSBucket } = require('mongodb');
 const MONGODB_URI = process.env.MONGODB_URI || '';
-const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff'];
-const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt' };
+const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot'];
+const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt', kot: 'createdAt' };
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 let db = {};
@@ -1785,14 +1785,15 @@ app.post('/api/translate', auth, async (req, res) => {
   const text = String(req.body?.text || '').trim().slice(0, 1500);
   if (!text) return res.status(400).json({ error: 'Nothing to translate.' });
   const mode = String(req.body?.mode || ''), ctx = req.body?.ctx;
+  if (!text.replace(/https?:\/\/\S+/gi, '').replace(/[\s\p{P}\p{S}\d]+/gu, '')) return res.json({ translated: text, same: true }); // v415: only a link / emoji / numbers — nothing to translate
   // v246: chat messages go to Maata AI first (it understands mixed and romanised Indian languages and keeps the tone);
   // the plain translator is the backup when AI is not set up or busy
-  if ((mode === 'chat' || mode === 'send') && GEMINI_KEY) { const ai = await aiTranslate(text, to, ctx); if (ai) return res.json({ translated: ai, by: 'ai' }); }
+  if ((mode === 'chat' || mode === 'send') && GEMINI_KEY && now() >= aiLimitUntil) { const ai = await aiTranslate(text, to, ctx); if (ai) return res.json({ translated: ai, by: 'ai' }); }
   let out = LANGS.includes(to) ? await translate(text, from, to) : null;
   // The free/Google translators fail on Indian languages typed in English letters ("eppudu vastharu") or when their
   // daily limit is over — then Maata AI (Gemini) translates. It understands mixed and romanised Telugu, Hindi, Tamil…
   const unchanged = out && out.trim().toLowerCase() === text.toLowerCase();
-  if ((!out || unchanged) && GEMINI_KEY) out = await aiTranslate(text, to) || out;
+  if ((!out || unchanged) && GEMINI_KEY && now() >= aiLimitUntil) out = await aiTranslate(text, to) || out;
   if (!out) return res.status(502).json({ error: 'Translation is not available right now. Try again in a minute.' });
   res.json({ translated: out });
 });
@@ -2458,7 +2459,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 414;
+const MAATA_VERSION = 417;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -3360,8 +3361,10 @@ async function discoverModels() {
 const GEMINI_SPARES = ['gemini-flash-lite-latest', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-2.0-flash-lite'];
 const busyUntil = new Map(); // model -> time; skip a model for a minute after it says "busy"
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let aiLimitUntil = 0, aiLimitHits = 0, aiLimitLastAt = 0; // v415: when Google's free limit is used up on every model, rest 10 min instead of retrying 6 models per request
 async function gemini(system, contents, { json = false, maxTokens = 600, temperature = 0.7, fast = false } = {}) {
   if (!GEMINI_KEY) return { error: 'not-configured' };
+  if (now() < aiLimitUntil) return { error: 'limit' };
   await discoverModels();
   // fast: no "thinking" (live call interpreter must answer in 1–2 s, and thinking can use up the whole answer)
   const bodyFor = (model) => JSON.stringify({ system_instruction: { parts: [{ text: system }] }, contents,
@@ -3404,9 +3407,10 @@ async function gemini(system, contents, { json = false, maxTokens = 600, tempera
       return { text };
     }
   }
+  if (last.error === 'limit' && !sawBusy) { aiLimitUntil = now() + 10 * 60e3; aiLimitHits++; aiLimitLastAt = now(); console.error('[ai] free limit reached on all models — resting 10 min'); }
   return sawBusy && last.error === 'service' ? { error: 'busy' } : last;
 }
-const AI_ERR = { busy: 'Maata AI is very busy right now (Google servers are crowded). Please try again in a minute. 🙏', badkey: 'The Gemini API key is not valid. Please copy the key again from aistudio.google.com and update GEMINI_API_KEY on Render.', disabled: 'The Gemini API is not enabled for this key. Create the key at aistudio.google.com (it switches the API on automatically).', region: 'Gemini is not available for this server location right now.', 'not-configured': 'Maata AI is not switched on yet. The admin needs to add GEMINI_API_KEY.', limit: 'Maata AI is busy (free limit reached). Please try again later.', service: 'Maata AI is not available right now. Try again.', blocked: 'Maata AI cannot answer that.', empty: 'Maata AI had no answer. Try asking differently.', quota: 'You have used your Maata AI requests for today. Try again tomorrow.' };
+const AI_ERR = { busy: 'Maata AI is very busy right now (Google servers are crowded). Please try again in a minute. 🙏', badkey: 'The Gemini API key is not valid. Please copy the key again from aistudio.google.com and update GEMINI_API_KEY on Render.', disabled: 'The Gemini API is not enabled for this key. Create the key at aistudio.google.com (it switches the API on automatically).', region: 'Gemini is not available for this server location right now.', 'not-configured': 'Maata AI is not switched on yet. The admin needs to add GEMINI_API_KEY.', limit: 'Maata AI ఇప్పుడు చాలా బిజీగా ఉంది, కొద్దిసేపటి తర్వాత మళ్ళీ ప్రయత్నించండి 🙏 · Maata AI is very busy right now. Please try again in a little while.', service: 'Maata AI is not available right now. Try again.', blocked: 'Maata AI cannot answer that.', empty: 'Maata AI had no answer. Try asking differently.', quota: 'You have used your Maata AI requests for today. Try again tomorrow.' };
 const aiUse = new Map();
 function aiQuota(u, n = 1) {
   const day = dayKey(now()), q = aiUse.get(u.id);
@@ -3883,7 +3887,7 @@ app.get('/api/catalogue/photo/:id', (req, res) => streamPhoto(db.products.find((
 // ==================== 🏪 MAATA BUSINESS: staff, stock, billing (POS), reports, AI ====================
 // A business is the owner's account (bizId = owner user id). Staff are other Maata users with a role.
 // Every request checks membership and permission on the server; money is kept in paise (whole numbers).
-const BIZ_ROLES = { manager: ['bill', 'stock', 'reports', 'void'], cashier: ['bill'], stock: ['stock'], delivery: ['deliver'] };
+const BIZ_ROLES = { manager: ['bill', 'stock', 'reports', 'void', 'kitchen', 'serve'], cashier: ['bill', 'serve'], stock: ['stock'], delivery: ['deliver'], kitchen: ['kitchen'], waiter: ['serve'] }; /* v416: 👨‍🍳 kitchen / parcel counter, 🍽️ waiter */
 const BIZ_UNITS = ['pcs', 'kg', 'g', 'l', 'ml', 'box', 'pack', 'dozen', 'm', 'pair', 'set', 'plate'];
 const BIZ_TAX = [0, 0.25, 3, 5, 12, 18, 28, 40];
 const istNow = () => new Date(now() + 5.5 * 3600000);
@@ -3900,7 +3904,7 @@ function bizCtx(req, res, need) {
   const bizId = String(req.params.bizId || ''), owner = userById(bizId);
   if (!owner || !owner.business || owner.status === 'blocked') { res.status(404).json({ error: 'Business not found.' }); return null; }
   let role = null, perms = [];
-  if (owner.id === req.user.id) { role = 'owner'; perms = ['bill', 'stock', 'reports', 'void', 'settings', 'staff']; }
+  if (owner.id === req.user.id) { role = 'owner'; perms = ['bill', 'stock', 'reports', 'void', 'settings', 'staff', 'kitchen', 'serve']; }
   else { const m = (owner.business.members || []).find((x) => x.userId === req.user.id && x.status !== 'removed'); if (m) { role = m.role; perms = BIZ_ROLES[m.role] || []; } }
   if (!role) { res.status(403).json({ error: 'You are not part of this business.' }); return null; }
   if (need && !perms.includes(need)) { res.status(403).json({ error: 'Your role (' + role + ') cannot do this. Ask the shop owner.' }); return null; }
@@ -3945,7 +3949,7 @@ app.get('/api/biz/me', auth, (req, res) => {
 });
 app.get('/api/biz/:bizId', auth, (req, res) => {
   const c = bizCtx(req, res); if (!c) return;
-  res.json({ bizId: c.bizId, name: c.biz.name, category: c.biz.category, address: c.biz.address || '', phone: c.owner.phone, role: c.role, perms: c.perms, settings: c.biz.settings, units: BIZ_UNITS, taxRates: BIZ_TAX,
+  res.json({ bizId: c.bizId, name: c.biz.name, category: c.biz.category, address: c.biz.address || '', phone: c.owner.phone, role: c.role, perms: c.perms, settings: c.biz.settings, hotel: { on: !!hotelOf(c.biz).on, flow: hotelOf(c.biz).flow }, units: BIZ_UNITS, taxRates: BIZ_TAX,
     staff: c.perms.includes('staff') ? (c.biz.members || []).filter((m) => m.status !== 'removed').map((m) => { const u = userById(m.userId); return { userId: m.userId, name: u ? u.name : 'Removed user', phone: u ? u.phone : '', role: m.role, addedAt: m.addedAt }; }) : [] });
 });
 // ---- dashboard ----
@@ -4014,6 +4018,7 @@ app.get('/api/shop-code/:code', auth, (req, res) => { const o = shopByQr(req.par
 app.get('/s/:code', (req, res) => { // a phone camera opened the link
   const o = shopByQr(req.params.code); if (!o) return res.redirect(302, '/');
   qrScan(o); const t = clip(req.query.t, 30);
+  if (hotelOf(o.business).on) return res.redirect(302, '/m/' + o.business.shopQr.code + (t ? '?t=' + encodeURIComponent(t) : '')); /* v416: 🍽️ hotel mode → menu in any browser, no login */
   res.redirect(302, '/?shop=' + encodeURIComponent(o.id) + '&via=qr' + (t ? '&spot=' + encodeURIComponent(t) : ''));
 });
 app.get('/s/:code/poster', async (req, res) => { // printable A4 poster for the counter
@@ -4028,9 +4033,196 @@ app.get('/s/:code/poster', async (req, res) => { // printable A4 poster for the 
 .spot{background:#fff;color:#0B5E44;border-radius:4mm;padding:2mm 6mm;font-weight:900;font-size:18pt;margin-top:3mm}.pb{position:fixed;right:12px;top:12px;padding:12px 18px;border-radius:12px;border:0;background:#0F8A5F;color:#fff;font-weight:800;font-size:16px;box-shadow:0 4px 14px rgba(0,0,0,.25)}@media print{body{background:#fff}.pb{display:none}}</style></head><body>
 <button class="pb" onclick="print()">🖨️ Print / Save PDF</button><div class="p"><span class="k">📱 SCAN &amp; ORDER</span><h1>${e(o.business.name)}</h1><p class="a">${e(o.business.address)}</p>${t ? `<div class="spot">${e(t)}</div>` : ''}
 <div class="q">${svg}</div><p class="big">Scan with your phone camera</p><p class="te">మీ ఫోన్ కెమెరాతో స్కాన్ చేసి ఆర్డర్ చేయండి</p>
-<div class="st"><div><b>1</b>Scan the QR</div><div><b>2</b>Choose items</div><div><b>3</b>${upi ? 'Pay by UPI' : 'Pay at counter'}</div><div><b>4</b>Collect at counter</div></div>
+<div class="st"><div><b>1</b>Scan the QR</div><div><b>2</b>Choose items</div><div><b>3</b>${upi ? 'Pay by UPI' : 'Pay at counter'}</div><div><b>4</b>${hotelOf(o.business).on ? 'Enjoy your food' : 'Collect at counter'}</div></div>
 <div class="f">🦜 Order on Maata · maataapp.com<small>No queue · See prices & photos · ${upi ? 'UPI or cash' : 'Cash'} · Made in India 🇮🇳</small></div></div></body></html>`);
 });
+// 🍽️ v416 Hotel mode: a QR on every table → the menu opens in any phone browser (no login, no app) → the guest orders →
+// 💵 the cash counter hears it → "payment received" → 👨‍🍳 the kitchen / parcel counter hears it → "ready" → the guest's phone rings.
+// Two ways to run it (shop's choice): pay first (tiffin centre / fast food) or eat first, pay after (dine-in), or let the guest choose.
+const HOTEL_CAT = /food|restaurant|hotel|tiffin|bakery|cafe|caf\u00e9|juice|tea|coffee|sweet|mess|dhaba|biryani|canteen/i; // v417: hotel mode only for food businesses
+function hotelOf(b) { b.hotel = { on: false, flow: 'choose', dine: true, parcel: true, ...(b.hotel || {}) }; return b.hotel; }
+const KOT_ACTIVE = ['NEW', 'PAID', 'COOKING', 'READY', 'SERVED'];
+const bizMembersWith = (owner, perm) => (owner.business.members || []).filter((m) => m.status !== 'removed' && (BIZ_ROLES[m.role] || []).includes(perm)).map((m) => m.userId);
+const kotCashIds = (owner) => shopStaffIds(owner);
+const kotKitchenIds = (owner) => { const k = bizMembersWith(owner, 'kitchen'); return k.length ? k : [owner.id]; };
+const kotServeIds = (owner) => { const w = bizMembersWith(owner, 'serve'); return w.length ? w : kotCashIds(owner); };
+const kotAllIds = (owner) => [...new Set([...kotCashIds(owner), ...kotKitchenIds(owner), ...kotServeIds(owner), ...bizMembersWith(owner, 'kitchen'), ...bizMembersWith(owner, 'serve')])];
+const kotWhere = (k) => k.spot || (k.mode === 'parcel' ? 'Parcel' : 'Counter');
+const kotWhereTe = (k) => k.spot ? k.spot.replace(/^table\s*/i, 'టేబుల్ ') : (k.mode === 'parcel' ? 'పార్సిల్' : 'కౌంటర్');
+const kotItemsSay = (k) => k.items.slice(0, 6).map((l) => (l.qty % 1 ? l.qty : Math.round(l.qty)) + ' ' + l.name).join(', ') + (k.items.length > 6 ? ' and more' : '');
+const KVA = {
+  kot_pay: { en: (k) => `${kotWhere(k)} order. Token ${k.token}. ${k.items.length} item${k.items.length > 1 ? 's' : ''}, ${Math.round(k.grand / 100)} rupees. ${k.mode === 'parcel' ? 'Parcel. ' : ''}Please collect the payment.`,
+             te: (k) => `${kotWhereTe(k)} నుండి ఆర్డర్. టోకెన్ ${k.token}. ${k.items.length} ఐటమ్స్, ${Math.round(k.grand / 100)} రూపాయలు. ${k.mode === 'parcel' ? 'పార్సిల్. ' : ''}దయచేసి పేమెంట్ తీసుకోండి.`,
+             hi: (k) => `${kotWhere(k)} से ऑर्डर. टोकन ${k.token}. ${k.items.length} आइटम, ${Math.round(k.grand / 100)} रुपये. कृपया पेमेंट लें.` },
+  kot_cook: { en: (k) => `Kitchen order. Token ${k.token}, ${kotWhere(k)}. ${k.mode === 'parcel' ? 'Parcel. ' : ''}${kotItemsSay(k)}.`,
+              te: (k) => `కిచెన్ ఆర్డర్. టోకెన్ ${k.token}, ${kotWhereTe(k)}. ${k.mode === 'parcel' ? 'పార్సిల్. ' : ''}${kotItemsSay(k)}.`,
+              hi: (k) => `किचन ऑर्डर. टोकन ${k.token}, ${kotWhere(k)}. ${k.mode === 'parcel' ? 'पार्सल. ' : ''}${kotItemsSay(k)}.` },
+  kot_ready: { en: (k) => `Token ${k.token} is ready. Please serve ${kotWhere(k)}.`,
+               te: (k) => `టోకెన్ ${k.token} రెడీ. ${kotWhereTe(k)} కి సర్వ్ చేయండి.`,
+               hi: (k) => `टोकन ${k.token} तैयार है. ${kotWhere(k)} पर सर्व करें.` },
+  kot_upi: { en: (k) => `${kotWhere(k)}, token ${k.token}, says they paid ${Math.round(k.grand / 100)} rupees by U P I. Please check your U P I app.`,
+             te: (k) => `${kotWhereTe(k)}, టోకెన్ ${k.token}, ${Math.round(k.grand / 100)} రూపాయలు యూపీఐ లో కట్టారు. దయచేసి మీ యూపీఐ యాప్ చూడండి.`,
+             hi: (k) => `${kotWhere(k)}, टोकन ${k.token}, ने ${Math.round(k.grand / 100)} रुपये यूपीआई से भेजे हैं. कृपया जांच करें.` },
+  kot_bill: { en: (k) => `${kotWhere(k)} is asking for the bill. ${Math.round(k.grand / 100)} rupees.`,
+              te: (k) => `${kotWhereTe(k)} బిల్ అడుగుతున్నారు. ${Math.round(k.grand / 100)} రూపాయలు.`,
+              hi: (k) => `${kotWhere(k)} बिल मांग रहे हैं. ${Math.round(k.grand / 100)} रुपये.` },
+  kot_call: { en: (k) => `${kotWhere(k)} is calling the waiter.`, te: (k) => `${kotWhereTe(k)} వెయిటర్ ని పిలుస్తున్నారు.`, hi: (k) => `${kotWhere(k)} वेटर को बुला रहे हैं.` },
+  kot_cancel: { en: (k) => `Token ${k.token} was cancelled by the customer.`, te: (k) => `టోకెన్ ${k.token} కస్టమర్ క్యాన్సిల్ చేశారు.`, hi: (k) => `टोकन ${k.token} ग्राहक ने रद्द किया.` },
+  kot_wait: { en: (k) => `Reminder. Token ${k.token}, ${kotWhere(k)}, is still waiting for payment.`, te: (k) => `గుర్తు చేస్తున్నాను. టోకెన్ ${k.token}, ${kotWhereTe(k)}, ఇంకా పేమెంట్ కోసం వేచి ఉంది.`, hi: (k) => `याद दिला रहे हैं. टोकन ${k.token}, ${kotWhere(k)}, अभी भी पेमेंट का इंतज़ार कर रहा है.` },
+};
+const KVA_TITLE = { kot_pay: (k) => '💵 Token ' + k.token + ' · ' + kotWhere(k) + ' · collect ' + rupees(k.grand), kot_cook: (k) => '👨‍🍳 Kitchen · Token ' + k.token + ' · ' + kotWhere(k), kot_ready: (k) => '🔔 Token ' + k.token + ' ready · ' + kotWhere(k),
+  kot_upi: (k) => '📲 Token ' + k.token + ' · UPI paid?', kot_bill: (k) => '🧾 ' + kotWhere(k) + ' asks for the bill', kot_call: (k) => '🙋 ' + kotWhere(k) + ' calls the waiter', kot_cancel: (k) => '❌ Token ' + k.token + ' cancelled', kot_wait: (k) => '⏰ Token ' + k.token + ' waiting for payment' };
+function kotAlert(ids, kind, k) {
+  for (const id of new Set(ids)) {
+    const u = userById(id); if (!u || !KVA[kind]) continue;
+    const lang = KVA[kind][u.lang] ? u.lang : 'en', say = u.voiceAlerts === false ? '' : KVA[kind][lang](k), sayEn = u.voiceAlerts === false ? '' : KVA[kind].en(k);
+    const title = KVA_TITLE[kind](k), body = kotItemsSay(k) + ' · ' + rupees(k.grand), url = '/?kot=' + k.bizId;
+    io.to('user:' + u.id).emit('voice:alert', { kind, say, sayEn, lang, title, body, url, kotId: k.id, bizId: k.bizId });
+    pushTo(u, { type: 'order_alert', title, body, tag: 'kot-' + k.id + '-' + kind, url, say, sayEn, lang }, { urgency: 'high' }).catch(() => {});
+  }
+}
+function kotOut(k, forShop) {
+  return { id: k.id, number: k.number, token: k.token, bizId: k.bizId, spot: k.spot, mode: k.mode, flow: k.flow, items: k.items.map((l) => ({ name: l.name, qty: l.qty, unit: l.unit, price: l.price, total: l.total })),
+    subtotal: k.subtotal, tax: k.tax, grand: k.grand, note: k.note, status: k.status, paid: !!k.paid, payMethod: k.payMethod || '', custPaid: k.custPaid || null, billAsk: k.billAsk || null, callAt: k.callAt || null,
+    guest: forShop ? k.guest : { name: k.guest.name }, createdAt: k.createdAt, paidAt: k.paidAt || null, readyAt: k.readyAt || null, doneAt: k.doneAt || null, reason: k.reason || '', invoiceKey: k.invoiceKey || null, invoiceId: forShop ? k.invoiceId || null : undefined, history: forShop ? k.history : undefined };
+}
+function kotTell(owner, k) { const out = kotOut(k, true); for (const id of kotAllIds(owner)) io.to('user:' + id).emit('kot:update', { bizId: owner.id, kot: out }); }
+function kotStep(k, status, who) { k.status = status; k.history.push({ at: now(), status, by: who }); }
+function kotToInvoice(k, owner, actor, method) { // payment taken = a normal bill (sales, GST, stock all count)
+  const b = owner.business, s = bizSettings(b); b.invSeq = b.invSeq || {}; const fy = finYear(); b.invSeq[fy] = (b.invSeq[fy] || 0) + 1;
+  const items = k.items.map((l) => ({ productId: l.productId, name: l.name, unit: l.unit, qty: l.qty, price: l.price, taxRate: l.taxRate, hsn: '', disc: 0, taxable: l.taxable, tax: l.tax, total: l.total }));
+  const inv = { id: newId(), bizId: owner.id, idem: 'kot-' + k.id, key: crypto.randomBytes(12).toString('hex'), number: (s.prefix || 'INV') + '/' + fy + '/' + String(b.invSeq[fy]).padStart(4, '0'), createdAt: now(), by: actor.id, byName: actor.name,
+    customer: { name: k.guest.name || kotWhere(k), phone: k.guest.phone || '' }, taxMode: k.taxMode, items, subtotal: k.subtotal, discount: 0, taxable: items.reduce((x, l) => x + l.taxable, 0), tax: k.tax, roundOff: 0, grand: k.grand,
+    payment: { method, status: 'paid', paidAt: now() }, status: 'final', kotId: k.id, history: [{ at: now(), by: actor.id, what: 'hotel order ' + k.number + ' · token ' + k.token + ' · ' + kotWhere(k) }],
+    shop: { name: b.name, address: b.address || '', phone: owner.phone, gstin: s.gstin || '', upi: s.upi || '', footer: s.footer || '' } };
+  db.invoices.push(inv); k.invoiceId = inv.id; k.invoiceKey = inv.key;
+  const ctx = { bizId: owner.id, actor }; for (const l of k.items) { const p = db.products.find((x) => x.id === l.productId && x.ownerId === owner.id); if (p) stockMove(ctx, p, -l.qty, 'sale', inv.id); }
+  const q = shopQrOf(owner); q.orders = (q.orders || 0) + 1; q.sales = (q.sales || 0) + k.grand;
+  return inv;
+}
+const hotelShop = (code) => { const o = shopByQr(code); return o && hotelOf(o.business).on ? o : null; };
+const kotHits = new Map();
+const kotRate = (key, max, ms) => { const l = (kotHits.get(key) || []).filter((t) => now() - t < ms); if (l.length >= max) return false; l.push(now()); kotHits.set(key, l); return true; };
+setInterval(() => { const t = now(); for (const [k, l] of kotHits) if (!l.some((x) => t - x < 3600000)) kotHits.delete(k); }, 600000);
+app.get('/m/:code', (req, res) => { res.set('Cache-Control', 'no-cache'); res.set('X-Robots-Tag', 'noindex'); res.sendFile(path.join(PAGES, 'menu.html')); });
+app.get('/api/pub/menu/:code', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const o = shopByQr(req.params.code); if (!o) return res.status(404).json({ error: 'This QR is not valid any more. Please ask the staff.' });
+  const h = hotelOf(o.business); if (!h.on) return res.status(404).json({ error: 'Table ordering is off right now. Please order at the counter.', off: true });
+  const set = bizSettings(o.business);
+  res.json({ shop: { name: o.business.name, address: o.business.address || '', category: o.business.category || '' }, flow: h.flow, dine: h.dine !== false, parcel: h.parcel !== false, upi: !!set.upi, taxMode: set.taxMode, note: h.note || '',
+    items: bizProducts(o.id).filter((p) => p.available !== false && p.price != null).sort((a, b) => (a.category || 'zz').localeCompare(b.category || 'zz') || a.name.localeCompare(b.name))
+      .map((p) => { const ph = mcatPh(p) || p; return { id: p.id, name: p.name, price: p.price, unit: p.unit || 'pcs', category: p.category || '', description: p.description || '', veg: p.veg ?? null, photo: ph.photo ? '/api/pub/menu/' + req.params.code + '/photo/' + p.id + '?v=' + (p.photoV || 0) : '', inStock: p.stock == null || p.stock > 0 }; }) });
+});
+app.get('/api/pub/menu/:code/photo/:pid', (req, res) => {
+  const o = hotelShop(req.params.code); const p = o && db.products.find((x) => x.id === req.params.pid && x.ownerId === o.id && x.available !== false);
+  const ph = p && (mcatPh(p) || p); if (!ph || !ph.photo) return res.status(404).end();
+  res.setHeader('Content-Type', ph.photoMime); res.setHeader('Cache-Control', 'public, max-age=86400');
+  const st = chatFileStream(ph.photo, 0, ph.photoSize - 1); st.on('error', () => res.destroy()); st.pipe(res);
+});
+app.post('/api/pub/menu/:code/order', (req, res) => {
+  const o = hotelShop(req.params.code); if (!o) return res.status(404).json({ error: 'Table ordering is off right now. Please order at the counter.' });
+  const h = hotelOf(o.business), set = bizSettings(o.business), b = req.body || {};
+  const idem = clip(b.idem, 64); if (idem) { const dup = db.kot.find((k) => k.bizId === o.id && k.idem === idem); if (dup) return res.json({ ...kotOut(dup, false), key: dup.key }); }
+  if (!kotRate('ip:' + req.ip, 30, 10 * 60000) /* hotel Wi-Fi: many guests share one IP */) return res.status(429).json({ error: 'Too many orders from this phone. Please wait a few minutes or ask the staff.' });
+  if (!kotRate('shop:' + o.id, 400, 3600000)) return res.status(429).json({ error: 'The kitchen is very busy. Please order at the counter.' });
+  const mode = b.mode === 'parcel' ? 'parcel' : 'dine';
+  if (mode === 'parcel' && h.parcel === false) return res.status(400).json({ error: 'Parcel is not available here.' });
+  if (mode === 'dine' && h.dine === false) return res.status(400).json({ error: 'Only parcel orders are taken here.' });
+  const raw = Array.isArray(b.items) ? b.items.slice(0, 60) : []; if (!raw.length) return res.status(400).json({ error: 'Your order is empty.' });
+  const lines = [];
+  for (const it of raw) {
+    const p = db.products.find((x) => x.id === it.id && x.ownerId === o.id && x.available !== false && x.price != null); if (!p) return res.status(400).json({ error: 'Some items are not available now. Please refresh the menu.' });
+    const qty = Math.round(Number(it.qty)); if (!(qty >= 1 && qty <= 50)) return res.status(400).json({ error: 'Check the quantities (1 to 50).' });
+    if (p.stock != null && !set.allowNegative && p.stock < qty) return res.status(400).json({ error: p.name + ': only ' + Math.max(0, p.stock) + ' left.' });
+    lines.push({ productId: p.id, name: p.name, unit: p.unit || 'pcs', qty, unitPaise: Math.round(p.price * 100), taxRate: p.taxRate || 0 });
+  }
+  const pr = priceBill(lines, 0, set.taxMode);
+  const phone = String(b.phone || '').replace(/\D/g, '').slice(-10); if (phone && !/^[6-9]\d{9}$/.test(phone)) return res.status(400).json({ error: 'Check the mobile number (10 digits) or leave it empty.' });
+  const flow = h.flow === 'first' ? 'first' : h.flow === 'later' ? 'later' : mode === 'parcel' ? 'first' : 'later';
+  const d = istDayKey(now()); if (h.tokDay !== d) { h.tokDay = d; h.tokN = 0; } h.tokN = (h.tokN || 0) + 1; h.seq = (h.seq || 0) + 1;
+  const k = { id: newId(), number: 'K' + String(h.seq).padStart(5, '0'), token: h.tokN, bizId: o.id, key: crypto.randomBytes(12).toString('hex'), idem, spot: clip(b.spot, 30), mode, flow, taxMode: set.taxMode,
+    items: pr.lines.map((l) => ({ productId: l.productId, name: l.name, unit: l.unit, qty: l.qty, price: l.unitPaise, taxRate: l.taxRate, taxable: l.taxable, tax: l.tax, total: l.total })), subtotal: pr.subtotal, tax: pr.tax, grand: pr.total,
+    note: clip(b.note, 160), guest: { name: clip(b.name, 40), phone }, ip: req.ip, status: 'NEW', paid: false, createdAt: now(), history: [{ at: now(), status: 'NEW', by: 'guest' }] };
+  db.kot.push(k); if (db.kot.length > 50000) db.kot.splice(0, db.kot.length - 50000); save();
+  kotTell(o, k);
+  if (flow === 'first') kotAlert(kotCashIds(o), 'kot_pay', k); else kotAlert(kotKitchenIds(o), 'kot_cook', k);
+  res.json({ ...kotOut(k, false), key: k.key });
+});
+function kotPub(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const k = db.kot.find((x) => x.id === req.params.id); if (!k || k.key !== String(req.query.k || req.body?.k || '')) { res.status(404).json({ error: 'Order not found.' }); return null; }
+  const owner = userById(k.bizId); if (!owner || !owner.business) { res.status(404).json({ error: 'Order not found.' }); return null; }
+  return { k, owner };
+}
+const kotGuestOut = (k, owner) => { const s = bizSettings(owner.business), due = k.status !== 'CANCELLED' && !k.paid && (k.flow === 'later' || k.status === 'NEW');
+  return { ...kotOut(k, false), shop: owner.business.name, billUrl: k.invoiceId ? '/bill/' + k.invoiceId + '?k=' + k.invoiceKey : '', upi: due && s.upi ? upiLink(s.upi, owner.business.name, k.grand, 'Token ' + k.token + ' ' + k.number) : '' }; };
+app.get('/api/pub/kot/:id', (req, res) => { const x = kotPub(req, res); if (x) res.json(kotGuestOut(x.k, x.owner)); });
+app.post('/api/pub/kot/:id/act', (req, res) => {
+  const x = kotPub(req, res); if (!x) return; const { k, owner } = x, act = String(req.body?.act || '');
+  if (!kotRate('g:' + k.id + act, act === 'call' ? 3 : 2, 60000)) return res.status(429).json({ error: 'Already sent. Please wait a minute.' });
+  if (['DONE', 'CANCELLED'].includes(k.status)) return res.status(400).json({ error: 'This order is closed.' });
+  if (act === 'upi') { if (k.paid) return res.status(400).json({ error: 'Payment is already received.' }); k.custPaid = { at: now(), ref: clip(req.body?.ref, 30) }; kotAlert(kotCashIds(owner), 'kot_upi', k); }
+  else if (act === 'bill') { if (k.paid) return res.status(400).json({ error: 'Payment is already received.' }); k.billAsk = now(); kotAlert(kotCashIds(owner), 'kot_bill', k); }
+  else if (act === 'call') { k.callAt = now(); kotAlert(kotServeIds(owner), 'kot_call', k); }
+  else if (act === 'cancel') {
+    if (k.paid || !(k.status === 'NEW')) return res.status(400).json({ error: k.flow === 'later' ? 'The kitchen has already started. Please ask the staff.' : 'Payment is taken. Please ask the staff.' });
+    k.reason = 'Cancelled by the customer'; kotStep(k, 'CANCELLED', 'guest'); kotAlert(k.flow === 'first' ? kotCashIds(owner) : kotKitchenIds(owner), 'kot_cancel', k);
+  } else return res.status(400).json({ error: 'Unknown action.' });
+  save(); kotTell(owner, k); res.json(kotGuestOut(k, owner));
+});
+// ---- staff side ----
+function kotCtx(req, res) { const c = bizCtx(req, res); if (!c) return null; if (!['bill', 'kitchen', 'serve'].some((p) => c.perms.includes(p))) { res.status(403).json({ error: 'Your role cannot see hotel orders. Ask the shop owner.' }); return null; } return c; }
+app.get('/api/biz/:bizId/hotel', auth, (req, res) => {
+  const c = kotCtx(req, res); if (!c) return; const h = hotelOf(c.biz), q = shopQrOf(c.owner), dayStart = istDayStart();
+  const list = db.kot.filter((k) => k.bizId === c.bizId && (KOT_ACTIVE.includes(k.status) || k.createdAt >= dayStart));
+  const done = list.filter((k) => k.status === 'DONE' && k.createdAt >= dayStart);
+  res.json({ settings: { on: !!h.on, flow: h.flow, dine: h.dine !== false, parcel: h.parcel !== false, note: h.note || '' }, code: q.code, menuLink: PUB() + '/m/' + q.code, perms: c.perms, upi: !!bizSettings(c.biz).upi,
+    staff: { kitchen: bizMembersWith(c.owner, 'kitchen').length, serve: bizMembersWith(c.owner, 'serve').length },
+    today: { orders: list.filter((k) => k.createdAt >= dayStart && k.status !== 'CANCELLED').length, sales: done.concat(list.filter((k) => k.paid && k.status !== 'DONE')).reduce((s, k) => s + (k.paid ? k.grand : 0), 0) },
+    kots: list.slice(-300).reverse().map((k) => kotOut(k, true)) });
+});
+app.put('/api/biz/:bizId/hotel', auth, (req, res) => {
+  const c = bizCtx(req, res, 'settings'); if (!c) return; const h = hotelOf(c.biz), b = req.body || {};
+  if (b.on && !h.on && !HOTEL_CAT.test(c.biz.category || '')) return res.status(400).json({ error: 'Hotel mode is for food businesses. Set your business category to "Food & restaurant" first.' });
+  if (b.on !== undefined) h.on = !!b.on; if (['first', 'later', 'choose'].includes(b.flow)) h.flow = b.flow;
+  if (b.dine !== undefined) h.dine = !!b.dine; if (b.parcel !== undefined) h.parcel = !!b.parcel; if (!h.dine && !h.parcel) h.dine = true;
+  if (b.note !== undefined) h.note = clip(b.note, 140);
+  if (h.on && !bizProducts(c.bizId).some((p) => p.available !== false && p.price != null)) { h.on = false; save(); return res.status(400).json({ error: 'Add your menu items with prices first (Stock → ➕ Add product), then switch on Hotel mode.' }); }
+  bizLog(c, 'hotel', '', 'hotel mode ' + (h.on ? 'ON' : 'OFF') + ' · ' + h.flow); save(); res.json({ on: h.on, flow: h.flow, dine: h.dine, parcel: h.parcel, note: h.note || '' });
+});
+app.post('/api/biz/:bizId/kot/:id/act', auth, (req, res) => {
+  const c = kotCtx(req, res); if (!c) return;
+  const k = db.kot.find((x) => x.id === req.params.id && x.bizId === c.bizId); if (!k) return res.status(404).json({ error: 'Order not found.' });
+  const act = String(req.body?.act || ''), can = (p) => c.perms.includes(p), who = c.actor.name, stale = () => res.status(400).json({ error: 'Token ' + k.token + ' is now "' + k.status.toLowerCase() + '". Refresh.' });
+  if (act === 'paid') {
+    if (!can('bill')) return res.status(403).json({ error: 'Only the cash counter can take payment.' });
+    if (k.paid || k.status === 'CANCELLED' || (k.flow === 'first' && k.status !== 'NEW')) return stale();
+    const method = req.body?.method === 'upi' ? 'upi' : 'cash';
+    k.paid = true; k.payMethod = method; k.paidAt = now(); k.paidBy = who; kotToInvoice(k, c.owner, c.actor, method);
+    if (k.flow === 'first') { kotStep(k, 'PAID', who); kotAlert(kotKitchenIds(c.owner), 'kot_cook', k); }
+    else { k.history.push({ at: now(), status: 'PAID', by: who }); if (k.status === 'SERVED') { kotStep(k, 'DONE', who); k.doneAt = now(); } }
+  } else if (act === 'cook') {
+    if (!can('kitchen') && !can('bill')) return res.status(403).json({ error: 'Only the kitchen can do this.' });
+    if (!((k.flow === 'first' && k.status === 'PAID') || (k.flow === 'later' && k.status === 'NEW'))) return stale(); kotStep(k, 'COOKING', who);
+  } else if (act === 'ready') {
+    if (!can('kitchen') && !can('bill')) return res.status(403).json({ error: 'Only the kitchen can do this.' });
+    if (!(['COOKING'].includes(k.status) || (k.flow === 'first' && k.status === 'PAID') || (k.flow === 'later' && k.status === 'NEW'))) return stale();
+    kotStep(k, 'READY', who); k.readyAt = now(); if (k.flow === 'later' && k.mode === 'dine') kotAlert(kotServeIds(c.owner), 'kot_ready', k);
+  } else if (act === 'served') {
+    if (!can('serve') && !can('bill') && !can('kitchen')) return res.status(403).json({ error: 'Your role cannot do this.' });
+    if (k.status !== 'READY') return stale();
+    if (k.flow === 'first' || k.paid) { kotStep(k, 'DONE', who); k.doneAt = now(); } else kotStep(k, 'SERVED', who);
+  } else if (act === 'seen') { k.callAt = null; k.history.push({ at: now(), status: 'CALL_SEEN', by: who });
+  } else if (act === 'cancel') {
+    if (!can('bill')) return res.status(403).json({ error: 'Only the cash counter can cancel.' });
+    if (k.paid) return res.status(400).json({ error: 'Payment is already taken. Cancel the bill in 📚 Bills (void) first.' });
+    if (!KOT_ACTIVE.includes(k.status)) return stale(); k.reason = clip(req.body?.reason, 120) || 'Cancelled by the shop'; kotStep(k, 'CANCELLED', who);
+  } else return res.status(400).json({ error: 'Unknown action.' });
+  bizLog(c, 'kot-' + act, k.number, 'token ' + k.token + ' · ' + kotWhere(k)); save(); kotTell(c.owner, k); res.json(kotOut(k, true));
+});
+// reminders: a pay-first order nobody took payment for (after 3 min, once)
+setInterval(() => { const t = now(); for (const k of db.kot) if (k.status === 'NEW' && k.flow === 'first' && !k.remPay && t - k.createdAt > 3 * 60000 && t - k.createdAt < 30 * 60000) { k.remPay = true; const o = userById(k.bizId); if (o && o.business) kotAlert(kotCashIds(o), 'kot_wait', k); } }, 30000);
 // 📒 v259 Catalogue maker: everything the phone needs to draw a colourful catalogue (PDF / status image) of this shop
 app.get('/api/biz/:bizId/catalogue-kit', auth, async (req, res) => {
   const c = bizCtx(req, res); if (!c) return;
@@ -7281,7 +7473,7 @@ app.get('/admin/api/stats', adminAuth, (req, res) => {
       translatedCalls: db.calls.filter((c) => c.translated).length,
       activeStatuses: db.statuses.filter((x) => x.expiresAt > now()).length,
       pendingAds: db.ads.filter((a) => a.status === 'pending').length,
-      aiAnswersSinceRestart: aiCount, aiOn: !!GEMINI_KEY, aiError: aiLastError,
+      aiAnswersSinceRestart: aiCount, aiOn: !!GEMINI_KEY, aiError: aiLastError, aiLimitHits, aiLimitLastAt: aiLimitLastAt || null, aiResting: now() < aiLimitUntil,
       translationsSinceRestart: trCount,
     },
     today: {
