@@ -534,9 +534,12 @@ app.get('/icons/:f', (req, res) => {
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/icons/icon-192.png?v=5'));
 // Play Store app (TWA): proves maataapp.com and the Android app belong together, so the app opens full screen
 app.get('/.well-known/assetlinks.json', (req, res) => {
-  const pkg = (process.env.TWA_PACKAGE || '').trim(), fps = (process.env.TWA_SHA256 || '').split(',').map((x) => x.trim()).filter(Boolean);
+  const pkg = (process.env.TWA_PACKAGE || 'com.maataapp.app').trim(), fps = (process.env.TWA_SHA256 || '').split(/[,\s]+/).map((x) => x.trim().toUpperCase()).filter((x) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(x)); // v422: Play App Signing + upload key SHA-256
   res.json(pkg && fps.length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: pkg, sha256_cert_fingerprints: fps } }] : []);
 });
+// v422: 🔗 share links that open the Maata app (a path survives Android's "open in app" hand-off; a #hash alone does not always)
+app.get('/r/:id', (req, res) => res.redirect(302, '/#reel=' + encodeURIComponent(String(req.params.id).replace(/[^\w-]/g, '').slice(0, 64))));
+app.get('/go/:h', (req, res) => { const h = String(req.params.h || '').slice(0, 300); res.redirect(302, /^(chat|reel|status|mr|tab|join|map|support)\b/.test(h) ? '/#' + h : '/'); });
 app.get('/sw.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript'); res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Service-Worker-Allowed', '/');
   res.send(SW_SOURCE);
@@ -2459,7 +2462,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 421;
+const MAATA_VERSION = 422;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
