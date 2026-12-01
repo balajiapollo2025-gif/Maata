@@ -538,8 +538,18 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
   res.json(pkg && fps.length ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: pkg, sha256_cert_fingerprints: fps } }] : []);
 });
 // v422: 🔗 share links that open the Maata app (a path survives Android's "open in app" hand-off; a #hash alone does not always)
-app.get('/r/:id', (req, res) => res.redirect(302, '/#reel=' + encodeURIComponent(String(req.params.id).replace(/[^\w-]/g, '').slice(0, 64))));
-app.get('/go/:h', (req, res) => { const h = String(req.params.h || '').slice(0, 300); res.redirect(302, /^(chat|reel|status|mr|tab|join|map|support)\b/.test(h) ? '/#' + h : '/'); });
+// v423: an Android phone browser (WhatsApp → Chrome) jumps straight into the Maata app; no app → the same page on the web
+const APP_PKG = (process.env.TWA_PACKAGE || 'com.maataapp.app').trim();
+function toAppFirst(req, res, path, webTo) {
+  const ua = String(req.headers['user-agent'] || '');
+  if (req.query.web) return res.redirect(302, webTo.replace(/^\/#/, '/?web=1#'));
+  if (!/Android/i.test(ua) || /MaataAndroid|; wv\)|FBAN|FBAV|Instagram/i.test(ua)) return res.redirect(302, webTo);
+  const back = 'https://maataapp.com' + path + (path.includes('?') ? '&' : '?') + 'web=1';
+  res.setHeader('Cache-Control', 'no-store');
+  res.redirect(302, 'intent://maataapp.com' + path + '#Intent;scheme=https;package=' + APP_PKG + ';S.browser_fallback_url=' + encodeURIComponent(back) + ';end');
+}
+app.get('/r/:id', (req, res) => { const id = String(req.params.id).replace(/[^\w-]/g, '').slice(0, 64); toAppFirst(req, res, '/r/' + id, '/#reel=' + encodeURIComponent(id)); });
+app.get('/go/:h', (req, res) => { const h = String(req.params.h || '').slice(0, 300), ok = /^(chat|reel|status|mr|tab|join|map|support)\b/.test(h); if (!ok) return res.redirect(302, '/'); toAppFirst(req, res, '/go/' + encodeURIComponent(h), '/#' + h); });
 app.get('/sw.js', (req, res) => {
   res.setHeader('Content-Type', 'application/javascript'); res.setHeader('Cache-Control', 'no-cache'); res.setHeader('Service-Worker-Allowed', '/');
   res.send(SW_SOURCE);
@@ -2462,7 +2472,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 422;
+const MAATA_VERSION = 423;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
