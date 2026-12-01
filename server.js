@@ -2459,7 +2459,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 420;
+const MAATA_VERSION = 421;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -7319,6 +7319,19 @@ app.get('/api/reels/file/:id', (req, res) => {
   const v = viewerFromQuery(req), r = reelById(req.params.id) || (v && db.reels.find((x) => x.id === req.params.id && x.by === v.id));
   if (!v || !r || !canSeeReel(v, r)) return res.status(404).end();
   streamStored(r.file.id, r.file.mime, r.file.size, req, res, true);
+});
+// v421: 📤 the reel's video itself for Share (WhatsApp, Instagram…) — always through our own address (no cross-site redirect the app could not read)
+app.get('/api/reels/dl/:id', async (req, res) => {
+  const v = viewerFromQuery(req), r = reelById(req.params.id) || (v && db.reels.find((x) => x.id === req.params.id && x.by === v.id));
+  if (!v || !r || !canSeeReel(v, r)) return res.status(404).end();
+  if (r.file.size > 150 * 1048576) return res.status(413).json({ error: 'This reel is too big to share as a video. Share the link instead.' });
+  res.setHeader('Content-Disposition', 'attachment; filename="Maata-reel-' + r.id.slice(0, 8) + '.mp4"');
+  if (!isR2(r.file.id)) return streamStored(r.file.id, r.file.mime, r.file.size, req, res, true);
+  try {
+    const up = await fetch(r2Url('GET', r.file.id, 600)); if (!up.ok || !up.body) return res.status(502).end();
+    res.setHeader('Content-Type', r.file.mime || 'video/mp4'); res.setHeader('Content-Length', r.file.size); res.setHeader('Cache-Control', 'private, max-age=600');
+    require('stream').Readable.fromWeb(up.body).on('error', () => res.destroy()).pipe(res);
+  } catch { res.status(502).end(); }
 });
 app.get('/api/reels/thumb/:id', (req, res) => {
   const v = viewerFromQuery(req), r = db.reels.find((x) => x.id === req.params.id);
