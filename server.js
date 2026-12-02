@@ -285,6 +285,17 @@ const fmtLocal = (ts) => (ts ? new Date(ts + TZ * 60000).toISOString().replace('
 // ---------- HTTP ----------
 const app = express();
 app.set('trust proxy', 1);
+// v425: the visitor's real address. Behind Render (and Cloudflare) req.ip can be the host's own inside address (10.x), which made every
+// visitor look like one network — limits per network then hit everybody together. Use Cloudflare's header, else the nearest public address.
+const PRIV_IP = /^(10\.|127\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|fc|fd|fe80:|::ffff:(10|127|192\.168|172\.(1[6-9]|2\d|3[01]))\.)/i;
+function clientIp(req) {
+  const h = (k) => String(req.headers[k] || '').trim();
+  const cf = h('cf-connecting-ip') || h('true-client-ip'); if (cf) return cf;
+  const xff = h('x-forwarded-for').split(',').map((x) => x.trim()).filter(Boolean);
+  for (let i = xff.length - 1; i >= 0; i--) if (!PRIV_IP.test(xff[i])) return xff[i];
+  return req.socket?.remoteAddress || '';
+}
+app.use((req, res, next) => { try { const ip = clientIp(req); if (ip) Object.defineProperty(req, 'ip', { value: ip, configurable: true }); } catch {} next(); });
 { const j = express.json({ limit: '100kb' }); app.use((req, res, next) => (req.path === '/api/secure/intruder' || req.path === '/api/ls/ai/diagnose' ? next() : j(req, res, next))); } // intruder photos parse their own (bigger) body
 // HTML files can sit in a "public" folder or right next to server.js (easier to upload from a phone)
 const PAGES = fs.existsSync(path.join(__dirname, 'public', 'index.html')) ? path.join(__dirname, 'public') : __dirname;
@@ -2502,7 +2513,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 424;
+const MAATA_VERSION = 425;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
