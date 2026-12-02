@@ -27,8 +27,8 @@ if (!ADMIN_HASH) console.warn('[warn] ADMIN_PASSWORD is not set. Admin panel is 
 // Without it, data goes to data/db.json (fine for testing only).
 const { MongoClient, GridFSBucket } = require('mongodb');
 const MONGODB_URI = process.env.MONGODB_URI || '';
-const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot'];
-const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt', kot: 'createdAt' };
+const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot', 'smsAudit'];
+const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt', kot: 'createdAt', smsAudit: 'createdAt' };
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 let db = {};
@@ -919,15 +919,41 @@ const SMS_ON = !!SMS_VIA;
 console.log(SMS_ON ? '[sms] Mobile OTP on via ' + (SMS_VIA === 'ojiva' ? 'Ojiva.ai (sender ' + OJ.sender + ', template ' + OJ.tpl + ')' + (SMS.f2Key || MC_ON ? ' (backup: ' + (SMS.f2Key ? 'Fast2SMS' : 'Message Central') + ')' : '') : SMS_VIA === 'f2' ? 'Fast2SMS' + (SMS.f2Otp ? ' Smart OTP' : '') + (MC_ON ? ' (backup: Message Central)' : '') : SMS_VIA === 'mc' ? 'Message Central VerifyNow' : 'MSG91') : '[sms] Mobile OTP off: add FAST2SMS_API_KEY (or MC_CUSTOMER_ID + MC_AUTH_TOKEN) (or MSG91_AUTH_KEY + MSG91_TEMPLATE_ID) to confirm new numbers by SMS');
 const maskPhone = (p) => '+91 ' + String(p).slice(0, 2) + '••••••' + String(p).slice(-2);
 const smsLog = { day: '', n: 0, byPhone: new Map(), byIp: new Map() };
-function smsGuard(phone, ip) { // returns an error text, or '' when an SMS may go out
-  const d = istDay(); if (smsLog.day !== d) { smsLog.day = d; smsLog.n = 0; smsLog.byPhone.clear(); smsLog.byIp.clear(); }
-  if (smsLog.n >= SMS.dayMax) return 'Too many SMS codes were sent today. Please try again tomorrow, or log in with your password.';
-  const t = now(), ph = (smsLog.byPhone.get(phone) || []).filter((x) => t - x < 3600000), ipl = (smsLog.byIp.get(ip) || []).filter((x) => t - x < 3600000);
-  if (ph.length && t - ph[ph.length - 1] < 45000) return 'A code was just sent to ' + maskPhone(phone) + '. Wait a minute before asking again.';
-  if (ph.length >= 4) return 'Too many codes for this number. Try again after an hour.';
-  if (ipl.length >= 10) return 'Too many codes from this network. Try again after an hour.';
-  ph.push(t); ipl.push(t); smsLog.byPhone.set(phone, ph); smsLog.byIp.set(ip, ipl); smsLog.n++; return '';
+// v424: 🛡️ OTP SMS cost guard — a person must open the login screen first (a short-lived "challenge"), per-number / per-network / per-hour caps,
+// numbers that keep asking but never type the code are paused, and every SMS is logged for the admin (who asked, from where, was it used).
+const OTP_CH_KEY = crypto.createHash('sha256').update(String(process.env.JWT_SECRET || process.env.ADMIN_PASSWORD || 'maata') + ':otp-ch').digest();
+const otpChallenge = (ip) => { const t = now(); return t.toString(36) + '.' + crypto.createHmac('sha256', OTP_CH_KEY).update(t + '|' + ip).digest('base64url').slice(0, 22); };
+function otpChallengeOk(ch, ip) { // made by our login screen at least 1.5 s ago and at most 20 min ago (bots that call the API directly have none)
+  const [ts, sig] = String(ch || '').split('.'); const t = parseInt(ts, 36); if (!t || !sig) return false;
+  const age = now() - t; if (age < 1500 || age > 20 * 60000) return false;
+  const want = crypto.createHmac('sha256', OTP_CH_KEY).update(t + '|' + ip).digest('base64url').slice(0, 22);
+  return want.length === sig.length && crypto.timingSafeEqual(Buffer.from(want), Buffer.from(sig));
 }
+app.get('/api/otp/challenge', rateLimit, (req, res) => { res.set('Cache-Control', 'no-store'); res.json({ ch: otpChallenge(req.ip || '') }); });
+const SMS_HOUR_MAX = Number(process.env.SMS_HOURLY_MAX) || Math.max(30, Math.round(SMS.dayMax / 5));
+function smsGuard(phone, ip, ch) { // returns an error text, or '' when an SMS may go out
+  const d = istDay(); if (smsLog.day !== d) { smsLog.day = d; smsLog.n = 0; smsLog.byPhone.clear(); smsLog.byIp.clear(); smsLog.dayPhone = new Map(); }
+  smsLog.dayPhone = smsLog.dayPhone || new Map(); smsLog.hour = (smsLog.hour || []).filter((x) => now() - x < 3600000);
+  if (smsLog.n >= SMS.dayMax) return 'Too many SMS codes were sent today. Please try again tomorrow, or log in with your password.';
+  if (smsLog.hour.length >= SMS_HOUR_MAX) { if (!smsLog.warned || now() - smsLog.warned > 3600000) { smsLog.warned = now(); console.warn('[sms] hourly cap reached (' + SMS_HOUR_MAX + ') — possible SMS abuse'); } return 'Many people are logging in right now. Please try again in a few minutes, or log in with your password.'; }
+  const human = otpChallengeOk(ch, ip);
+  const t = now(), ph = (smsLog.byPhone.get(phone) || []).filter((x) => t - x < 3600000), ipl = (smsLog.byIp.get(ip) || []).filter((x) => t - x < 3600000), dayN = smsLog.dayPhone.get(phone) || 0;
+  if (ph.length && t - ph[ph.length - 1] < 45000) return 'A code was just sent to ' + maskPhone(phone) + '. Wait a minute before asking again.';
+  if (ph.length >= 3) return 'Too many codes for this number. Try again after an hour, or log in with your password.';
+  if (dayN >= 6) return 'Too many codes for this number today. Please log in with your password, or try again tomorrow.';
+  if (ipl.length >= (human ? 6 : 2)) return 'Too many codes from this network. Try again after an hour.';
+  if (!human) { smsLog.bot = (smsLog.bot || []).filter((x) => t - x < 3600000); if (smsLog.bot.length >= 10) return 'Please open the Maata login screen again and try once more.'; smsLog.bot.push(t); } // old app screens without the challenge: 10 an hour in total
+  // a number that was sent 3+ codes in the last 24 h and never typed one → pause it (someone else is typing this number)
+  const unused = db.smsAudit.filter((a) => a.phone === phone && !a.used && t - a.createdAt < 86400000).length;
+  if (unused >= 3) return 'For safety, SMS codes for this number are paused for a while. Log in with your password, or contact Maata support.';
+  ph.push(t); ipl.push(t); smsLog.byPhone.set(phone, ph); smsLog.byIp.set(ip, ipl); smsLog.dayPhone.set(phone, dayN + 1); smsLog.hour.push(t); smsLog.n++; return '';
+}
+function smsAuditAdd(req, phone, why, ticket) {
+  const u = findByMobile(phone);
+  db.smsAudit.push({ id: newId(), createdAt: now(), phone, why, ticket: crypto.createHash('sha256').update(ticket).digest('hex').slice(0, 16), ip: req.ip || '', device: deviceName(req.headers['user-agent']), app: /MaataAndroid/.test(req.headers['user-agent'] || '') ? 'app' : 'web', human: otpChallengeOk(req.body?.ch, req.ip || ''), user: u ? u.id : null, used: false });
+  if (db.smsAudit.length > 3000) db.smsAudit.splice(0, db.smsAudit.length - 3000);
+}
+function smsAuditUsed(ticket) { const h = crypto.createHash('sha256').update(ticket).digest('hex').slice(0, 16); const a = db.smsAudit.find((x) => x.ticket === h); if (a && !a.used) { a.used = now(); } }
 const mcTok = { v: '', at: 0 };
 async function mcToken(fresh) {
   if (SMS.mcTok && !(fresh && SMS.mcPw)) { if (fresh) console.error('[sms] Message Central refused MC_AUTH_TOKEN — copy a new Auth Token from console → Developer Guide → API Credentials into Render'); return SMS.mcTok; }
@@ -1029,9 +1055,9 @@ app.post('/api/password/forgot', rateLimit, async (req, res) => {
   const prev = resetCodes.get(u.id);
   if (prev && now() - prev.sentAt < 60000) return res.status(429).json({ error: 'Please wait a minute before asking for another code.' });
   if (use === 'sms') {
-    const g = smsGuard(u.phone, req.ip || ''); if (g) return res.status(429).json({ error: g });
+    const g = smsGuard(u.phone, req.ip || '', req.body?.ch); if (g) return res.status(429).json({ error: g });
     let sm; try { sm = await smsSendOtp(u.phone, u.id); } catch (e) { console.error('[sms reset]', e.message); return res.status(502).json({ error: 'Could not send the SMS code right now.' + (canMail ? ' Try the email code instead.' : ' Try again in a minute.') }); }
-    resetCodes.set(u.id, { sms: sm, until: now() + 10 * 60000, tries: 0, sentAt: now() });
+    const rt = 'reset-' + u.id + '-' + now(); resetCodes.set(u.id, { sms: sm, until: now() + 10 * 60000, tries: 0, sentAt: now(), audit: rt }); smsAuditAdd(req, u.phone, 'reset', rt); save();
     audit('customer:' + u.phone, 'password-reset-requested', u.name + ' (sms)');
     return res.json({ ok: true, via: 'sms', sentTo: maskPhone(u.phone), len: sm.len || 6 });
   }
@@ -1053,6 +1079,7 @@ app.post('/api/password/reset', rateLimit, async (req, res) => {
   if (r.tries >= 5) { resetCodes.delete(u.id); return res.status(429).json({ error: 'Too many wrong codes. Ask for a new code.' }); }
   let good; try { good = r.sms ? await smsCheckOtp(r.sms, code, u.id) : crypto.createHash('sha256').update(code + u.id).digest('hex') === r.hash; } catch (e) { console.error('[sms reset check]', e.message); return res.status(502).json({ error: 'Could not check the code right now. Try again in a minute.' }); }
   if (!good) { r.tries++; return res.status(400).json({ error: 'Wrong code. ' + (5 - r.tries) + ' tries left.' }); }
+  if (r.audit) smsAuditUsed(r.audit);
   if (pw.length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters.' });
   resetCodes.delete(u.id);
   u.passHash = await bcrypt.hash(pw, 10); u.tokenVersion = (u.tokenVersion || 0) + 1; sessKeepOnly(u, null); u.devices = []; // logs out every other device
@@ -1097,6 +1124,7 @@ app.post('/api/register', rateLimit, async (req, res) => {
       if (code.length < 4) return res.status(400).json({ error: 'Type the code from the SMS.' });
       let ok; try { ok = await smsCheckOtp(r.sms, code, tk); } catch (e) { console.error('[sms check]', e.message); return res.status(502).json({ error: 'Could not check the code right now. Try again in a minute.' }); }
       if (!ok) { r.tries++; return res.status(400).json({ error: 'Wrong code. ' + (5 - r.tries) + ' tries left.' }); }
+      smsAuditUsed(tk);
     } else if (crypto.createHash('sha256').update(code + tk).digest('hex') !== r.hash) { r.tries++; return res.status(400).json({ error: 'Wrong code. ' + (5 - r.tries) + ' tries left.' }); }
     const d = r.data, dup = signupCheck(d.phone, d.email);
     if (dup) { signupCodes.delete(tk); return res.status(409).json({ error: dup }); }
@@ -1114,11 +1142,12 @@ app.post('/api/register', rateLimit, async (req, res) => {
   const dup = signupCheck(phone, email); if (dup) return res.status(409).json({ error: dup });
   const data = { name, phone, email, passHash: await bcrypt.hash(password, 10), ref: req.body?.ref ? String(req.body.ref).slice(0, 20) : '' };
   if (SMS_ON) { // 📱 confirm the mobile number with an SMS code
-    const g = smsGuard(phone, req.ip || ''); if (g) return res.status(429).json({ error: g });
+    const g = smsGuard(phone, req.ip || '', req.body?.ch); if (g) return res.status(429).json({ error: g });
     for (const [k, v] of signupCodes) if (v.data.phone === phone) signupCodes.delete(k);
     const ticket = crypto.randomBytes(18).toString('base64url'); let sm;
     try { sm = await smsSendOtp(phone, ticket); } catch (e) { console.error('[sms send]', e.message); return res.status(502).json({ error: 'Could not send the SMS code right now. Check the number and try again in a minute.' }); }
     signupCodes.set(ticket, { sms: sm, until: now() + 10 * 60000, tries: 0, sentAt: now(), data });
+    smsAuditAdd(req, phone, 'signup', ticket); save();
     return res.json({ needOtp: true, ticket, via: 'sms', len: sm.len, sentTo: maskPhone(phone) });
   }
   if (!MAIL_ON) { console.warn('[signup] email is off (BREVO_API_KEY / MAIL_FROM missing) → account made without email code'); return makeAccount(req, res, data); }
@@ -1174,11 +1203,12 @@ app.post('/api/otp/send', rateLimit, async (req, res) => {
   if (!phone) return res.status(400).json({ error: 'Enter your 10-digit mobile number (without +91 or 0).' });
   const u = findByMobile(phone);
   if (u && u.status === 'blocked') return res.status(403).json({ error: 'This account is blocked. Contact Maata support.' });
-  const g = smsGuard(phone, req.ip || ''); if (g) return res.status(429).json({ error: g });
+  const g = smsGuard(phone, req.ip || '', req.body?.ch); if (g) return res.status(429).json({ error: g });
   for (const [k, v] of otpTickets) if (v.phone === phone) otpTickets.delete(k);
   const ticket = crypto.randomBytes(18).toString('base64url'); let sm;
   try { sm = await smsSendOtp(phone, ticket); } catch (e) { console.error('[sms otp]', e.message); return res.status(502).json({ error: 'Could not send the SMS code right now. Check the number and try again in a minute.' }); }
   otpTickets.set(ticket, { sms: sm, until: now() + 10 * 60000, tries: 0, sentAt: now(), phone });
+  smsAuditAdd(req, phone, u ? 'login' : 'new', ticket); save();
   res.json({ ticket, len: sm.len || 0, sentTo: maskPhone(phone) });
 });
 app.post('/api/otp/verify', rateLimit, async (req, res) => {
@@ -1190,7 +1220,7 @@ app.post('/api/otp/verify', rateLimit, async (req, res) => {
     if (code.length < 4) return res.status(400).json({ error: 'Type the code from the SMS.' });
     let good; try { good = await smsCheckOtp(r.sms, code, tk); } catch (e) { console.error('[sms otp check]', e.message); return res.status(502).json({ error: 'Could not check the code right now. Try again in a minute.' }); }
     if (!good) { r.tries++; return res.status(400).json({ error: 'Wrong code. ' + (5 - r.tries) + ' tries left.' }); }
-    r.ok = true; r.until = now() + 15 * 60000; // number confirmed: a new person now has 15 minutes to type their name
+    r.ok = true; smsAuditUsed(tk); r.until = now() + 15 * 60000; // number confirmed: a new person now has 15 minutes to type their name
   }
   const u = findByMobile(r.phone);
   if (u) {
@@ -2472,7 +2502,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 423;
+const MAATA_VERSION = 424;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -8133,7 +8163,9 @@ app.post('/admin/api/sms/test', adminAuth, async (req, res) => {
     res.status(502).json({ error: e.message });
   }
 });
-app.get('/admin/api/sms/info', adminAuth, (req, res) => res.json({ via: SMS_VIA || 'off', on: SMS_ON, sender: OJ.key ? OJ.sender : '', template: OJ.key ? OJ.tpl : '', text: OJ.key ? OJ.text : '', dayMax: SMS.dayMax, sentToday: smsLog.day === istDay() ? smsLog.n : 0, tests: smsTests.slice(0, 20), mail: MAIL_VIA || '' }));
+app.get('/admin/api/sms/info', adminAuth, (req, res) => res.json({ via: SMS_VIA || 'off', on: SMS_ON, sender: OJ.key ? OJ.sender : '', template: OJ.key ? OJ.tpl : '', text: OJ.key ? OJ.text : '', dayMax: SMS.dayMax, hourMax: SMS_HOUR_MAX, sentToday: smsLog.day === istDay() ? smsLog.n : 0,
+  audit: (() => { const d0 = now() - 86400000, l = db.smsAudit.filter((a) => a.createdAt >= d0); return { day: l.length, used: l.filter((a) => a.used).length, noHuman: l.filter((a) => !a.human).length,
+    recent: db.smsAudit.slice(-80).reverse().map((a) => { const u = a.user ? userById(a.user) : null; return { at: a.createdAt, phone: a.phone.slice(0, 2) + '••••' + a.phone.slice(-4), name: u ? u.name : '', why: a.why, ip: a.ip, device: a.device, app: a.app, human: a.human, used: a.used }; }) }; })(), tests: smsTests.slice(0, 20), mail: MAIL_VIA || '' }));
 // v288: SMS balance (Ojiva) for the admin dashboard
 app.get('/admin/api/sms/balance', adminAuth, async (req, res) => {
   if (!OJ.key) return res.json({ via: SMS_VIA || 'off' });
