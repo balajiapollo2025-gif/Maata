@@ -93,3 +93,31 @@ jobs:
             sleep 5
           done
           exit 1
+
+      # Play Store: the new .aab goes straight to Play Console -> Production (full rollout after
+      # Google's review). Needs the PLAY_SERVICE_ACCOUNT_JSON secret; without it this step is skipped.
+      - name: Check Play Store key
+        id: play
+        env:
+          PSA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          AAB="out/Maata-PlayStore-${{ github.run_number }}.aab"
+          if [ -n "$PSA" ] && [ -f "$AAB" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+            mkdir -p whatsnew
+            printf 'Maata 1.0.%s: new features, speed improvements and bug fixes.\n' "${{ github.run_number }}" > whatsnew/whatsnew-en-IN
+          else
+            echo "::warning::Play Store upload skipped (no PLAY_SERVICE_ACCOUNT_JSON secret or no signed .aab). Upload the .aab by hand."
+          fi
+
+      - name: Send to Play Store (Production)
+        if: steps.play.outputs.go == 'yes'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.maataapp.app
+          releaseFiles: out/Maata-PlayStore-${{ github.run_number }}.aab
+          releaseName: ${{ github.run_number }} (1.0.${{ github.run_number }})
+          track: production
+          status: completed
+          whatsNewDirectory: whatsnew
