@@ -417,7 +417,18 @@ textarea.input{min-height:110px;resize:vertical}
       .mcI{background:var(--panel,#fff);color:var(--ink,#1B2A33);border:1px solid var(--line,#E2E8F0);border-radius:16px;padding:8px;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:2px}
       .mcI .ph,.mcPh{aspect-ratio:1;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;font-size:40px;overflow:hidden;border:1px solid #EEF2F7}.mcI img,.mcPh img{width:100%;height:100%;object-fit:contain}
       .mcI b{font-size:13.5px;line-height:1.25}.mcI small{font-size:12px;color:var(--muted,#64748B)}.mcI .u{font-size:11.5px;color:#0F7A6E;font-weight:700}
-      .mcM{position:fixed;inset:0;background:rgba(2,6,23,.55);z-index:999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:20px 10px}
+      .gpBox{max-width:860px;width:100%}.gpH{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.gpH h3{margin:0;font-size:19px}.gpH small{color:#64748B}.gpX{border:0;background:#F1F5F9;border-radius:50%;width:36px;height:36px;font-size:16px}
+.gpS{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}.gpS div{background:linear-gradient(135deg,#0F7A6E,#14B8A6);color:#fff;border-radius:12px;padding:8px;font-size:12px;text-align:center}.gpS b{display:block;font-size:22px}
+.gpC{display:flex;align-items:flex-end;gap:3px;height:64px;background:#F8FAFC;border-radius:10px;padding:4px 6px}.gpC i{flex:1;background:#14B8A6;border-radius:3px 3px 0 0;min-height:4px}.gpCl{color:#64748B;font-size:11.5px}
+.gpT{margin:10px 0;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.gpT span{background:#FEF3C7;border-radius:20px;padding:4px 10px}
+.gpF{display:flex;gap:8px;margin:10px 0 6px;flex-wrap:wrap}.gpQ{flex:1;width:auto;min-width:180px;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;font:inherit}.gpF select,.gpF button{width:auto;flex:none;padding:9px 12px;border-radius:10px;border:1px solid #CBD5E1;background:#fff;font:inherit;font-weight:600}
+.gpTabs{display:flex;gap:6px;flex-wrap:wrap}.gpTabs button{border:1px solid #CBD5E1;background:#fff;border-radius:20px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600}.gpTabs button.on{background:#0F7A6E;color:#fff;border-color:#0F7A6E}
+.gpN{font-size:12px;color:#64748B;margin:8px 0}.gpLst{max-height:56vh;overflow:auto;border:1px solid #E2E8F0;border-radius:12px}
+.gpR{display:flex;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid #EEF2F7}.gpR:first-child{border-top:0}.gpI{width:26px;color:#94A3B8;font-size:12px;text-align:right;flex:none}
+.gpM{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13.5px}.gpM b{font-size:15px}.gpM em{font-style:normal;font-size:11.5px;background:#E0F2FE;color:#075985;border-radius:10px;padding:1px 8px;margin-left:6px;width:max-content}.gpM small{color:#64748B}
+.gpRm{border:0;background:#FFF1F2;color:#9F1239;border-radius:8px;width:30px;height:30px;flex:none}.gpL{padding:20px;text-align:center;color:#64748B}
+@media(max-width:600px){.gpS{grid-template-columns:repeat(3,1fr)}}
+.mcM{position:fixed;inset:0;background:rgba(2,6,23,.55);z-index:999;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:20px 10px}
       .mcBox{background:var(--panel,#fff);color:var(--ink,#1B2A33);border-radius:20px;padding:16px;width:min(760px,100%);box-sizing:border-box;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.3)}
       .mcBox h3{margin:0 0 10px}.mcRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:8px}
       .mcBox label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--muted,#64748B)}
@@ -626,6 +637,49 @@ $('#ofAdd').onclick = async () => {
   const body = { name: $('#ofName').value, desig: $('#ofDesig').value, phone: $('#ofPhone').value, district: $('#ofDist').value, mandals: $('#ofMand').value, pin: $('#ofPin').value, days: $('#ofDays').value };
   try { const o = await api('/admin/api/gs/off', { method: 'POST', body: JSON.stringify(body) }); toast('Link ready for ' + o.name + (o.pin ? ' · remember to share the PIN separately' : '')); ['#ofName', '#ofDesig', '#ofPhone', '#ofPin'].forEach((x) => { $(x).value = ''; }); loadGsOff(); } catch (e) { toast(e.message); }
 };
+// 👥 v428 village people: names + phone numbers, house, joined, last active, complaints · search, filters, joins chart, team, CSV, call / WhatsApp, remove wrong join
+const GP = { d: null, f: 'all', q: '', sort: 'new' };
+async function gsPeople(id) {
+  const m = mcModal('<div class="gpL">Loading…</div>'); m.querySelector('.mcBox').classList.add('gpBox');
+  const box = m.querySelector('.mcBox');
+  const load = async () => { GP.d = await api('/admin/api/gs/' + id + '/people'); draw(); };
+  const ago = (t) => { if (!t) return '—'; const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d < 2 ? 'yesterday' : d < 31 ? d + ' days ago' : new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' }); };
+  const RL = { sarpanch: '🏛️ Sarpanch', assistant: '🤝 Assistant', secretary: '🗂️ Secretary', ward: '👤 Ward member' };
+  function list() {
+    const q = GP.q.toLowerCase(), t = Date.now();
+    let l = GP.d.people.filter((x) => !q || (x.name + ' ' + x.phone + ' ' + x.house + ' ' + x.ward).toLowerCase().includes(q));
+    if (GP.f === 'week') l = l.filter((x) => x.joinedAt >= t - 7 * 864e5); else if (GP.f === 'comp') l = l.filter((x) => x.complaints); else if (GP.f === 'idle') l = l.filter((x) => x.lastSeen < t - 30 * 864e5); else if (GP.f === 'team') l = l.filter((x) => x.role);
+    if (GP.sort === 'name') l.sort((a, b) => a.name.localeCompare(b.name)); else if (GP.sort === 'comp') l.sort((a, b) => b.complaints - a.complaints); else if (GP.sort === 'house') l.sort((a, b) => String(a.house).localeCompare(String(b.house), undefined, { numeric: true }));
+    return l;
+  }
+  function draw() {
+    const d = GP.d, s = d.sum, mx = Math.max(1, ...d.days.map((x) => x.n)), l = list();
+    box.innerHTML = `<div class="gpH"><div><h3>👥 ${esc(d.panch.name)} — people who joined</h3><small>${esc([d.panch.mandal, d.panch.district].filter(Boolean).join(' · '))}</small></div><button class="gpX" aria-label="Close">✕</button></div>
+      <div class="gpS"><div><b>${num(s.total)}</b>joined</div><div><b>+${num(s.week)}</b>this week</div><div><b>${num(s.active30)}</b>active in 30 days</div><div><b>${num(s.withComplaint)}</b>gave a complaint</div><div><b>${num(s.complaints)}</b>complaints</div></div>
+      <div class="gpC" title="Joins per day, last 30 days">${d.days.map((x) => `<i style="height:${Math.round(4 + 56 * x.n / mx)}px" title="${new Date(x.d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}: ${x.n}"></i>`).join('')}</div><small class="gpCl">Joins per day · last 30 days</small>
+      ${d.team.length ? `<div class="gpT"><b>Team</b> ${d.team.map((m) => `<span>${esc(RL[m.role] || m.role)}${m.ward ? ' ' + esc(m.ward) : ''} · ${esc(m.name)} · <a href="tel:+91${esc(m.phone)}">${esc(m.phone)}</a></span>`).join('')}</div>` : ''}
+      <div class="gpF"><input class="gpQ" placeholder="🔍 Name, phone or house no." value="${esc(GP.q)}">
+        <select class="gpSo">${[['new', 'Newest first'], ['name', 'Name A–Z'], ['house', 'House no.'], ['comp', 'Most complaints']].map(([k, t]) => `<option value="${k}"${GP.sort === k ? ' selected' : ''}>${t}</option>`).join('')}</select>
+        <button class="gpCsv">⬇️ CSV (Excel)</button></div>
+      <div class="gpTabs">${[['all', 'All ' + s.total], ['week', 'This week'], ['comp', 'Gave complaints'], ['idle', 'Not active 30 days'], ['team', 'Team']].map(([k, t]) => `<button data-gpf="${k}" class="${GP.f === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      <div class="gpN">${l.length} shown · 🔒 phone numbers are for the Maata team only — do not share them</div>
+      <div class="gpLst">${l.length ? l.map((x, i) => `<div class="gpR"><span class="gpI">${i + 1}</span><div class="gpM"><b>${esc(x.name || '(no name)')}</b>${x.role ? `<em>${esc(RL[x.role] || x.role)}</em>` : ''}${x.banned ? '<em style="background:#FEE2E2;color:#991B1B">blocked</em>' : ''}
+          <span>📞 <a href="tel:+91${esc(x.phone)}">${esc(x.phone || '—')}</a>${x.phone ? ` · <a href="https://wa.me/91${esc(x.phone)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}${x.house ? ' · 🏠 ' + esc(x.house) : ''}${x.ward ? ' · Ward ' + esc(x.ward) : ''}</span>
+          <small>Joined ${ago(x.joinedAt)} · last active ${ago(x.lastSeen)} · ${x.complaints ? `📝 ${x.complaints} complaint${x.complaints > 1 ? 's' : ''} (${x.solved} solved)` : 'no complaints'}</small></div>
+          <button class="gpRm" data-gprm="${esc(x.id)}" data-name="${esc(x.name)}" title="Joined the wrong village? Remove — they choose again">✕</button></div>`).join('') : '<div class="gpL">Nobody here yet.</div>'}</div>`;
+    box.querySelector('.gpX').onclick = () => m.remove();
+    const qi = box.querySelector('.gpQ'); qi.oninput = () => { GP.q = qi.value; const pos = qi.selectionStart; draw(); const n = box.querySelector('.gpQ'); n.focus(); n.setSelectionRange(pos, pos); };
+    box.querySelector('.gpSo').onchange = (e) => { GP.sort = e.target.value; draw(); };
+    box.querySelectorAll('[data-gpf]').forEach((b) => b.onclick = () => { GP.f = b.dataset.gpf; draw(); });
+    box.querySelector('.gpCsv').onclick = () => {
+      const c = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', f = (t) => t ? new Date(t).toLocaleString('en-IN') : '';
+      const rows = [['#', 'Name', 'Phone', 'House', 'Ward', 'Role', 'Joined', 'Last active', 'Complaints', 'Solved'], ...list().map((x, i) => [i + 1, x.name, x.phone, x.house, x.ward, x.role, f(x.joinedAt), f(x.lastSeen), x.complaints, x.solved])];
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + rows.map((r) => r.map(c).join(',')).join('\n')], { type: 'text/csv' })); a.download = 'grama-seva-' + d.panch.name.replace(/\W+/g, '-') + '-people.csv'; a.click();
+    };
+    box.querySelectorAll('[data-gprm]').forEach((b) => b.onclick = async () => { if (!confirm('Remove ' + (b.dataset.name || 'this person') + ' from ' + d.panch.name + '?\n\nUse this only if they joined the wrong village. They will be asked to choose their village again.')) return; try { await api('/admin/api/gs/' + id + '/people/' + b.dataset.gprm + '/remove', { method: 'POST', body: '{}' }); toast('Removed'); load(); } catch (e) { toast(e.message); } });
+  }
+  try { await load(); } catch (e) { box.innerHTML = '<div class="gpL">' + esc(e.message) + '</div>'; }
+}
 async function loadGsAdmin() {
   loadGsOff();
   const d = await api('/admin/api/gs');
@@ -635,7 +689,8 @@ async function loadGsAdmin() {
     ${p.note ? `<div style="font-size:13px;background:#F8FAFC;border-radius:8px;padding:8px">📝 ${esc(p.note)}</div>` : ''}
     <div class="gsJ"><div class="j"><b>${num(p.joined || 0)}</b><span>👥 joined</span></div><div class="w"><b>+${num(p.week || 0)}</b><span>▲ this week</span></div><div class="t"><b>${p.team}</b><span>team</span></div><div class="k"><b>${p.complaints}</b><span>complaints · ${p.solved} solved</span></div></div>
     <small>Status: <b style="font-size:13px">${esc(p.status)}</b>${p.why ? ' · ' + esc(p.why) : ''} · ${new Date(p.createdAt).toLocaleString('en-IN')}</small>
-    <div class="act"><button data-gsa="approve" data-id="${esc(p.id)}" style="background:#16A34A;color:#fff"${p.status === 'approved' ? ' disabled title="Already approved"' : ''}>✅ Approve</button><button data-gsa="reject" data-id="${esc(p.id)}" style="background:#FFE4E6;color:#9F1239"${p.status === 'rejected' ? ' disabled title="Already rejected"' : ''}>✕ Reject</button>${p.status === 'approved' ? `<button data-gsa="pause" data-id="${esc(p.id)}" style="background:#FEF3C7;color:#78350F">⏸ Pause</button>` : ''}${p.headLeft && p.sarpanch ? `<button data-gsa="restore-head" data-id="${esc(p.id)}" style="background:#DBEAFE;color:#1E3A8A">↩️ Restore ${p.kind === 'town' ? 'councillor' : 'sarpanch'}</button>` : ''}<button data-gsa="delete" data-id="${esc(p.id)}" data-name="${esc(p.name)}" data-n="${p.complaints}" style="background:#1F2937;color:#fff">🗑 Delete</button></div></div>`).join('') : '<p>No panchayat has signed up yet.</p>';
+    <div class="act"><button data-gsp="${esc(p.id)}" style="background:#0F7A6E;color:#fff">👥 People (${num(p.residents || p.joined || 0)})</button><button data-gsa="approve" data-id="${esc(p.id)}" style="background:#16A34A;color:#fff"${p.status === 'approved' ? ' disabled title="Already approved"' : ''}>✅ Approve</button><button data-gsa="reject" data-id="${esc(p.id)}" style="background:#FFE4E6;color:#9F1239"${p.status === 'rejected' ? ' disabled title="Already rejected"' : ''}>✕ Reject</button>${p.status === 'approved' ? `<button data-gsa="pause" data-id="${esc(p.id)}" style="background:#FEF3C7;color:#78350F">⏸ Pause</button>` : ''}${p.headLeft && p.sarpanch ? `<button data-gsa="restore-head" data-id="${esc(p.id)}" style="background:#DBEAFE;color:#1E3A8A">↩️ Restore ${p.kind === 'town' ? 'councillor' : 'sarpanch'}</button>` : ''}<button data-gsa="delete" data-id="${esc(p.id)}" data-name="${esc(p.name)}" data-n="${p.complaints}" style="background:#1F2937;color:#fff">🗑 Delete</button></div></div>`).join('') : '<p>No panchayat has signed up yet.</p>';
+  $$('[data-gsp]').forEach((b) => b.onclick = () => gsPeople(b.dataset.gsp));
   $$('[data-gsa]').forEach((b) => b.onclick = async () => {
     const act = b.dataset.gsa; let body = {};
     if (act === 'reject') { const why = prompt('Why? (the sarpanch will see it)', ''); if (why === null) return; body = { why }; }

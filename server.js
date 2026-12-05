@@ -2515,7 +2515,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 427;
+const MAATA_VERSION = 428;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -5027,6 +5027,27 @@ app.get('/admin/api/gs', adminAuth, (req, res) => {
     return { ...gsPub(p), headLeft: !!(sp && sp.status !== 'active'), note: p.note || '', why: p.why || '', createdAt: p.createdAt, photoUrl: p.photo ? '/api/gs/pphoto/' + p.id : '', spName: p.spName || '', sarpanch: u ? { id: u.id, name: u.name, phone: u.phone || '' } : null, team: (p.members || []).filter((m) => m.status === 'active').length,
       complaints: db.gsComplaints.filter((c) => c.pid === p.id).length, solved: db.gsComplaints.filter((c) => c.pid === p.id && c.status === 'solved').length, residents: db.users.filter((x) => x.gs && x.gs.pid === p.id).length, ...gsJoinStat(p) }; // v390 joined + joined this week
   }), stats: { pending: db.gsPanch.filter((p) => p.status === 'pending').length, live: db.gsPanch.filter((p) => p.status === 'approved').length, complaints: db.gsComplaints.length } });
+});
+// v428: 👥 who joined this village — names, phone numbers, house, when, last active, complaints; team; joins per day; remove a wrong join
+app.get('/admin/api/gs/:id/people', adminAuth, (req, res) => {
+  const p = db.gsPanch.find((x) => x.id === req.params.id); if (!p) return res.status(404).json({ error: 'Not found.' });
+  const t = now(), cs = db.gsComplaints.filter((c) => c.pid === p.id), byU = new Map();
+  for (const c of cs) { const k = c.by || c.userId; if (!k) continue; const v = byU.get(k) || { n: 0, solved: 0, last: 0 }; v.n++; if (c.status === 'solved') v.solved++; v.last = Math.max(v.last, c.createdAt); byU.set(k, v); }
+  const team = new Map((p.members || []).filter((m) => m.status === 'active').map((m) => [m.userId, m]));
+  const people = db.users.filter((u) => u.gs && u.gs.pid === p.id && !u.deleted).map((u) => { const k = byU.get(u.id) || { n: 0, solved: 0, last: 0 }, m = team.get(u.id);
+    return { id: u.id, name: u.name || '', phone: u.phone || '', house: u.gs.house || '', ward: u.gs.ward || '', joinedAt: u.gs.at || 0, lastSeen: u.lastSeenAt || u.lastLoginAt || 0, banned: !!u.banned, complaints: k.n, solved: k.solved, lastComplaint: k.last, role: m ? m.role : '' }; })
+    .sort((a, b) => b.joinedAt - a.joinedAt);
+  const days = []; for (let i = 29; i >= 0; i--) { const d0 = new Date(t - i * 864e5); d0.setHours(0, 0, 0, 0); const a = d0.getTime(), b = a + 864e5; days.push({ d: a, n: people.filter((x) => x.joinedAt >= a && x.joinedAt < b).length }); }
+  const teamList = [...team.values()].map((m) => { const u = userById(m.userId); return { name: u ? u.name : '', phone: u ? u.phone || '' : '', role: m.role, ward: m.ward || '' }; });
+  const complainers = new Set(cs.map((c) => c.by || c.userId)), outside = [...complainers].filter((id) => id && !people.some((x) => x.id === id)).length;
+  res.json({ panch: { id: p.id, name: p.name, mandal: p.mandal || '', district: p.district || '', kind: p.kind || 'village' }, people, days, team: teamList,
+    sum: { total: people.length, week: people.filter((x) => x.joinedAt >= t - 7 * 864e5).length, active30: people.filter((x) => x.lastSeen >= t - 30 * 864e5).length, withComplaint: people.filter((x) => x.complaints).length, complaints: cs.length, outside } });
+});
+app.post('/admin/api/gs/:id/people/:uid/remove', adminAuth, (req, res) => {
+  const u = userById(req.params.uid); if (!u || !u.gs || u.gs.pid !== req.params.id) return res.status(404).json({ error: 'Not in this village.' });
+  u.gs = null; save(); const p = db.gsPanch.find((x) => x.id === req.params.id); if (p) gsJoinPing(p);
+  pushTo(u, { type: 'msg', title: '🏛️ Grama Seva', body: 'Please choose your village again in Grama Seva.', tag: 'gs-rejoin', url: '/?gs=1' }).catch(() => {});
+  res.json({ ok: true });
 });
 app.post('/admin/api/gs/:id/:act', adminAuth, (req, res) => {
   const p = gsP(req.params.id); if (!p) return res.status(404).json({ error: 'Not found.' });
