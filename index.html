@@ -1675,6 +1675,7 @@ html.in-android #lpGetApp{display:none!important}html.in-android .lp-alt{grid-te
 .ht-hd{display:flex;align-items:center;gap:10px}.ht-tok{width:52px;height:52px;border-radius:14px;background:var(--bz-acc);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:900;flex:none}.ht-ttl{flex:1;min-width:0;display:flex;flex-direction:column}.ht-ttl b{font-size:17px}.ht-ttl small{color:var(--muted)}.ht-amt{font-size:17px}
 .ht-flags{display:flex;flex-wrap:wrap;gap:5px}.ht-f{font-size:12px;font-weight:800;border-radius:20px;padding:3px 9px;background:rgba(15,122,110,.08);color:var(--text)}.ht-f.y{background:#FFF4D6;color:#7A4B00}.ht-f.r{background:#FDECEC;color:#B42318}.ht-f.g{background:#DCFCE7;color:#14532D}
 .ht-items{display:flex;flex-direction:column;gap:2px;font-size:15.5px}.ht-items div{display:flex;gap:8px}.ht-items b{min-width:34px}.ht-note{background:#FFF7E6;color:#7A4B00;border-radius:10px;padding:6px 10px;font-weight:700;font-size:14px}
+.gs-vbox{display:flex;flex-direction:column;gap:8px}.gs-vsw{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;font-weight:600;line-height:1.35}.gs-vsw input{width:22px;height:22px;flex:none;accent-color:#0F7A6E;margin-top:1px}
 .bz-sw{display:flex;align-items:center;gap:10px;padding:10px 4px;font-weight:700}.bz-sw input{width:22px;height:22px;accent-color:var(--bz-acc);flex:none}
 .ht-flow{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}.ht-flow button{text-align:left;border:2px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:10px 12px;font:inherit;display:flex;flex-direction:column;gap:3px}.ht-flow button small{color:var(--muted);line-height:1.35}.ht-flow button[aria-pressed="true"]{border-color:var(--bz-acc);background:rgba(15,122,110,.08)}
 .bz-nav{display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -15012,10 +15013,21 @@ async function openGSDesk() {
     for (const c of D.list) list.append(gsCard(c, true));
     if (D.panch.kind === 'town' && gsHeadR(D.me.role)) { const cp = el('button', 'gs-btn2 wide', '📷 ' + gT('కౌన్సిలర్ ఫోటో మార్చు', 'Change councillor photo')); cp.onclick = async () => { const b = await gsPhoto(false); if (!b) return; try { const id = await gsUpload(b); await api('/api/gs/panch/photo', { method: 'POST', body: JSON.stringify({ photo: id }) }); toast('✓'); draw(); } catch (e) { toast(e.message); } }; body.append(cp); }
     else if (gsHeadR(D.me.role) || D.me.role === 'secretary') gsTeamBox(body, D, draw);
+    if (D.me) gsVoiceBox(body, D);
     body.append(gsNote());
   };
   GS.deskDraw = () => document.body.contains(body) && draw();
   body.append(el('p', 'bz-load', 'Loading…')); draw();
+}
+// v429 🔊 the sarpanch / team hear new complaints like an order alert — even with Maata closed
+function gsVoiceBox(body, D) {
+  const v = Object.assign({ on: true, night: true, remind: true }, D.me.voice || {});
+  const box = el('div', 'gs-card gs-vbox'); box.append(el('b', null, '🔊 ' + gT('ఫిర్యాదు వాయిస్ అలర్ట్', 'Complaint voice alert')), el('p', 'gs-sub', gT('కొత్త ఫిర్యాదు వస్తే ఫోన్ గంట మోగి, తెలుగులో చెబుతుంది — వారి గొంతు రికార్డింగ్ కూడా వినిపిస్తుంది. Maata మూసి ఉన్నా వస్తుంది.', 'A new complaint rings the phone and is read out in Telugu, then the person\'s own voice plays — even with Maata closed.')));
+  const sw = (k, te, en) => { const l = el('label', 'gs-vsw'); const c = el('input'); c.type = 'checkbox'; c.checked = v[k]; c.onchange = async () => { try { const r = await api('/api/gs/voice', { method: 'POST', body: JSON.stringify({ [k]: c.checked }) }); Object.assign(v, r); D.me.voice = v; toast('✓'); } catch (e) { c.checked = !c.checked; toast(e.message); } }; l.append(c, el('span', null, gT(te, en))); return l; };
+  box.append(sw('on', '🔊 కొత్త ఫిర్యాదు వస్తే వాయిస్ లో చెప్పు', 'Speak new complaints'), sw('night', '🌙 రాత్రి 10 – ఉదయం 6 నిశ్శబ్దం (నీళ్లు, ఆరోగ్యం మాత్రమే చెబుతుంది)', 'Quiet 10 pm – 6 am (water & health still speak)'), sw('remind', '⏰ ఎవరూ చూడకపోతే 15 నిమిషాలకు, 2 గంటలకు మళ్ళీ చెప్పు', 'Remind again after 15 min and 2 h if nobody opened it'));
+  const t = el('button', 'gs-btn2 wide', '🔔 ' + gT('టెస్ట్: Maata మూసి 10 సెకన్లలో వినండి', 'Test: close Maata, hear it in 10 s'));
+  t.onclick = async () => { try { await api('/api/push/test-order', { method: 'POST', body: JSON.stringify({ kind: 'gsnew' }) }); toast(gT('10 సెకన్లలో వస్తుంది — ఇప్పుడు Maata మూసేయండి', 'Coming in 10 s — close Maata now')); } catch (e) { toast(e.message); } };
+  box.append(t); body.append(box);
 }
 function gsTeamBox(body, D, draw) {
   body.append(el('h3', 'gs-h', '👥 ' + gT('పంచాయతీ team', 'Panchayat team')));
@@ -15297,8 +15309,12 @@ function gsBcNew() {
 
 // ---------- live: voice alert to the team, voice message to the person ----------
 function gsSocket() {
+  function gsPlayAfterSpeech(url) { // v429: then the person's own recorded voice
+    let n = 0; const wait = () => { n++; if (window.speechSynthesis && speechSynthesis.speaking && n < 40) return setTimeout(wait, 500); try { const a = new Audio(url); a.play().catch(() => {}); } catch {} };
+    setTimeout(wait, 1200);
+  }
   socket.on('gs:new', (d) => { // 🔊 sarpanch / ward member
-    if (!d) return; vaSpeak(d.say, 'te', d.sayEn); toast('🔊 ' + (appLang === 'te' ? d.say : d.sayEn) + ' · ' + d.ref);
+    if (!d) return; if (d.say || d.sayEn) { vaSpeak(d.say, 'te', d.sayEn); if (d.audio) gsPlayAfterSpeech(d.audio); } toast('🔊 ' + (appLang === 'te' ? d.say || d.sayEn || 'కొత్త ఫిర్యాదు' : d.sayEn || d.say || 'New complaint') + ' · ' + d.ref);
     if (GS.deskDraw) GS.deskDraw(); if (GS.cur && GS.cur.id === d.id) GS.cur.draw(); clearTimeout(QA.rt); QA.rt = setTimeout(qaLoad, 400);
   });
   socket.on('gs:nudge', (d) => { // ⚡ v414 an officer (MPDO / DPO / Collector) asked the Sarpanch to act

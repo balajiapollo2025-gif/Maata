@@ -372,13 +372,14 @@ const TEST_SAY = { shop: { en: 'Test. New order from Maata. Please accept the or
   job: { en: 'Test. New Maata service booking. Please accept it.', te: 'ఇది టెస్ట్. కొత్త సర్వీస్ బుకింగ్ వచ్చింది. దయచేసి యాక్సెప్ట్ చేయండి.', hi: 'यह टेस्ट है. नई सर्विस बुकिंग आई है. कृपया स्वीकार करें.' },
   ride: { en: 'Test. New delivery for you from Maata.', te: 'ఇది టెస్ట్. మీకు కొత్త డెలివరీ వచ్చింది.', hi: 'यह टेस्ट है. आपके लिए नई डिलीवरी है.' } };
 TEST_SAY.gsbc = { en: 'Test. The sarpanch of your village has posted a new announcement.', te: 'ఇది టెస్ట్. మీ గ్రామ సర్పంచ్ గారు కొత్త నోటిఫికేషన్ పెట్టారు. ఈ మాట వినిపిస్తే, సర్పంచ్ ప్రకటనలు మీకు వినిపిస్తాయి.' }; // v375
+TEST_SAY.gsnew = { en: 'Test. New complaint in Grama Seva. Street light problem.', te: 'ఇది టెస్ట్. గ్రామ సేవ లో కొత్త ఫిర్యాదు. వీధి దీపం సమస్య. ఈ మాట వినిపిస్తే, Maata మూసి ఉన్నా ఫిర్యాదులు మీకు వినిపిస్తాయి.' };
 const testOrderAt = new Map();
 app.post('/api/push/test-order', auth, (req, res) => {
   const u = req.user, kind = TEST_SAY[req.body?.kind] ? req.body.kind : 'shop';
   if (now() - (testOrderAt.get(u.id) || 0) < 20000) return res.status(429).json({ error: 'Wait a few seconds and try again.' });
   testOrderAt.set(u.id, now());
-  const lang = kind === 'gsbc' ? 'te' : TEST_SAY[kind][u.lang] ? u.lang : 'en', android = !!(FCM && (u.fcmTokens || []).length);
-  setTimeout(() => pushTo(u, { type: 'order_alert', title: kind === 'gsbc' ? '📢 టెస్ట్ · సర్పంచ్ ప్రకటన' : kind === 'job' ? '🔔 Test job' : kind === 'ride' ? '🛵 Test delivery' : '🛒 Test order', body: 'This is how Maata rings when Maata is closed', tag: 'order-test', url: '/',
+  const lang = kind === 'gsbc' || kind === 'gsnew' ? 'te' : TEST_SAY[kind][u.lang] ? u.lang : 'en', android = !!(FCM && (u.fcmTokens || []).length);
+  setTimeout(() => pushTo(u, { type: 'order_alert', title: kind === 'gsnew' ? '🔊 టెస్ట్ · కొత్త ఫిర్యాదు' : kind === 'gsbc' ? '📢 టెస్ట్ · సర్పంచ్ ప్రకటన' : kind === 'job' ? '🔔 Test job' : kind === 'ride' ? '🛵 Test delivery' : '🛒 Test order', body: 'This is how Maata rings when Maata is closed', tag: 'order-test', url: '/',
     say: TEST_SAY[kind][lang], sayEn: TEST_SAY[kind].en, lang }, { urgency: 'high', ttl: 120 }).catch(() => {}), 10000);
   res.json({ ok: true, android });
 });
@@ -2515,7 +2516,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 428;
+const MAATA_VERSION = 429;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -4548,9 +4549,48 @@ const gsHeadPanch = (u) => db.gsPanch.find((x) => x.status !== 'rejected' && (x.
 function gsTeamFor(p, c) { // sarpanch + secretary + the ward member of that ward + whoever it is assigned to
   return (p.members || []).filter((m) => m.status === 'active' && (m.role !== 'ward' || (c.ward && String(m.ward) === String(c.ward)) || m.userId === c.assignedTo)).map((m) => userById(m.userId)).filter(Boolean);
 }
-function gsTell(users, ev, data, push) {
-  for (const u of users) { io.to('user:' + u.id).emit(ev, data); if (push) pushTo(u, { type: 'msg', title: push.title, body: push.body, tag: 'gs-' + data.id, url: '/?gs=' + data.id }).catch(() => {}); }
+// v429: 🔊 the sarpanch's phone SPEAKS new complaints like the people's phones speak announcements — even when Maata is closed
+// (Android alert service: bell → Telugu line → the person's own recorded voice). Per-person settings: voice on/off, quiet at night (22:00–06:00 IST, only
+// health / water / electricity still speak), and a reminder voice if nobody opened a new complaint (15 min, then 2 h).
+const GS_URGENT = new Set(['water', 'health']);
+const gsNight = () => { const h = (new Date(now() + 5.5 * 3600e3)).getUTCHours(); return h >= 22 || h < 6; };
+const gsCvSig = (vid) => crypto.createHmac('sha256', JWT_SECRET).update('gscv:' + vid).digest('hex').slice(0, 32);
+function gsVoiceOk(u, c) { const v = u.gsVoice || {}; if (v.on === false || u.voiceAlerts === false) return false; if (v.night !== false && gsNight() && !(c && GS_URGENT.has(c.cat))) return false; return true; }
+function gsTell(users, ev, data, push, opt) {
+  for (const u of users) {
+    const speak = !!(opt && opt.voice) && gsVoiceOk(u, opt.c);
+    io.to('user:' + u.id).emit(ev, speak || !(opt && opt.voice) ? data : { ...data, say: '', sayEn: '' });
+    if (!push) continue;
+    if (speak) pushTo(u, { type: 'order_alert', kind: 'gsnew', title: push.title, body: push.body, tag: 'gs-' + data.id, url: '/?gs=' + data.id, say: data.say || '', sayEn: data.sayEn || '', lang: 'te', audio: opt.audio || '' }, { urgency: 'high', ttl: 3 * 3600 }).catch(() => {});
+    else pushTo(u, { type: 'msg', title: push.title, body: push.body, tag: 'gs-' + data.id, url: '/?gs=' + data.id }).catch(() => {});
+  }
 }
+const gsCvUrl = (c) => c.voice ? PUB() + '/api/gs/cv/' + c.voice.id + '?s=' + gsCvSig(c.voice.id) : '';
+function gsNewSay(p, c, again) {
+  const house = c.house ? 'ఇల్లు ' + c.house + '. ' : '', ward = c.ward ? 'వార్డ్ ' + c.ward + '. ' : '';
+  const say = (again ? 'గుర్తు చేస్తున్నాను. ఇంకా చూడని ' + (again > 1 ? again + ' ఫిర్యాదులు ఉన్నాయి. ' : 'ఫిర్యాదు ఉంది. ') : (GS_URGENT.has(c.cat) ? 'అత్యవసర ఫిర్యాదు. ' : 'కొత్త ఫిర్యాదు. ')) + ward + gsCatTe(c.cat) + ' సమస్య. ' + house + (c.voice ? 'వారి గొంతు వినండి.' : c.text ? c.text.slice(0, 90) : '');
+  const sayEn = (again ? 'Reminder. ' + (again > 1 ? again + ' complaints are' : 'A complaint is') + ' not opened yet. ' : 'New complaint. ') + (c.ward ? 'Ward ' + c.ward + '. ' : '') + gsCatEn(c.cat) + '.';
+  return { say, sayEn };
+}
+app.get('/api/gs/cv/:vid', (req, res) => { // the person's recorded complaint for the team's alert player (signed link)
+  const vid = String(req.params.vid || ''), sig = String(req.query.s || '');
+  if (!sig || sig.length !== 32 || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(gsCvSig(vid)))) return res.status(404).end();
+  const c = db.gsComplaints.find((x) => x.voice && x.voice.id === vid); if (!c) return res.status(404).end();
+  const f = c.voice; res.setHeader('Content-Type', f.mime); res.setHeader('Content-Length', f.size); res.setHeader('Cache-Control', 'private, max-age=86400');
+  const st = chatFileStream(f.id, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
+});
+app.post('/api/gs/voice', auth, (req, res) => { const b = req.body || {}, v = req.user.gsVoice = req.user.gsVoice || {}; if (b.on !== undefined) v.on = !!b.on; if (b.night !== undefined) v.night = !!b.night; if (b.remind !== undefined) v.remind = !!b.remind; save(); res.json({ on: v.on !== false, night: v.night !== false, remind: v.remind !== false }); });
+setInterval(() => { // ⏰ nobody opened a new complaint → say it again (15 min, then 2 h), only while it is still "new"
+  const t = now();
+  for (const c of db.gsComplaints) {
+    if (c.status !== 'new') continue; const age = t - c.createdAt, n = c.remN || 0;
+    if (!((n === 0 && age > 15 * 60000 && age < 60 * 60000) || (n === 1 && age > 2 * 3600e3 && age < 6 * 3600e3))) continue;
+    c.remN = n + 1; const p = gsP(c.pid); if (!p) continue;
+    const team = gsTeamFor(p, c).filter((u) => (u.gsVoice || {}).remind !== false), open = db.gsComplaints.filter((x) => x.pid === p.id && x.status === 'new').length;
+    const { say, sayEn } = gsNewSay(p, c, open);
+    gsTell(team, 'gs:new', { id: c.id, ref: c.ref, cat: c.cat, ward: c.ward, say, sayEn, remind: true }, { title: '⏰ ' + (open > 1 ? open + ' complaints not opened' : 'Complaint not opened · ' + c.ref), body: gsCatTe(c.cat) + (c.text ? ' · ' + c.text.slice(0, 60) : '') }, { voice: true, c });
+  }
+}, 60000);
 function gsStep(c, s, by) { c.status = s; c.updatedAt = now(); (c.timeline = c.timeline || []).push({ s, at: now(), by: by || null }); }
 const gsCatTe = (k) => (GS_CATS[k] || GS_CATS.other)[1], gsCatEn = (k) => (GS_CATS[k] || GS_CATS.other)[2];
 function gsCitizenNotice(c, s) {
@@ -4754,8 +4794,8 @@ app.post('/api/gs/complaints', auth, (req, res) => {
   const c = { id: newId(), ref: (p.kind === 'town' ? 'MW-' + p.code + 'W' + p.ward : 'GP-' + p.code) + '-' + new Date().getFullYear() + '-' + String(p.counter).padStart(5, '0'), pid: p.id, userId: u.id, cat, text, ward, house: u.gs.house || '', loc,
     ...(photo ? { photo } : {}), ...(voice ? { voice } : {}), status: 'new', createdAt: now(), updatedAt: now(), timeline: [{ s: 'new', at: now(), by: u.id }] };
   db.gsComplaints.push(c); save();
-  const say = 'కొత్త ఫిర్యాదు. ' + (ward ? 'వార్డ్ ' + ward + '. ' : '') + gsCatTe(cat), sayEn = 'New complaint. ' + (ward ? 'Ward ' + ward + '. ' : '') + gsCatEn(cat);
-  gsTell(gsTeamFor(p, c), 'gs:new', { id: c.id, ref: c.ref, cat, ward, say, sayEn }, { title: '🔊 ' + say, body: c.ref + (text ? ' · ' + text.slice(0, 80) : '') });
+  const { say, sayEn } = gsNewSay(p, c);
+  gsTell(gsTeamFor(p, c), 'gs:new', { id: c.id, ref: c.ref, cat, ward, say, sayEn, audio: gsCvUrl(c) }, { title: (GS_URGENT.has(cat) ? '🚨 ' : '🔊 ') + gsCatTe(cat) + ' · ' + c.ref, body: (c.house ? '🏠 ' + c.house + ' · ' : '') + (text ? text.slice(0, 80) : c.voice ? '🎤 వాయిస్ ఫిర్యాదు' : '') }, { voice: true, c, audio: gsCvUrl(c) });
   res.json(gsView(c, 'citizen'));
 });
 app.get('/api/gs/complaints/mine', auth, (req, res) => {
@@ -4776,7 +4816,7 @@ app.post('/api/gs/complaints/:id/rate', auth, (req, res) => {
   if (req.body?.ok) { c.rating = 'up'; c.updatedAt = now(); save(); return res.json(gsView(c, 'citizen')); }
   c.rating = 'down'; c.reopenedAt = now(); gsStep(c, 'reopened', req.user.id); save();
   const p = gsP(c.pid);
-  if (p) gsTell(gsTeamFor(p, c), 'gs:new', { id: c.id, ref: c.ref, cat: c.cat, ward: c.ward, say: 'ఫిర్యాదు మళ్లీ తెరుచుకుంది. సమస్య ఇంకా ఉందని చెప్పారు. ' + gsCatTe(c.cat), sayEn: 'Complaint reopened. The problem is still there.' }, { title: '🔁 Reopened · ' + c.ref, body: 'The person says the problem is not solved yet · ' + gsCatEn(c.cat) });
+  if (p) gsTell(gsTeamFor(p, c), 'gs:new', { id: c.id, ref: c.ref, cat: c.cat, ward: c.ward, say: 'ఫిర్యాదు మళ్లీ తెరుచుకుంది. సమస్య ఇంకా ఉందని చెప్పారు. ' + gsCatTe(c.cat), sayEn: 'Complaint reopened. The problem is still there.' }, { title: '🔁 Reopened · ' + c.ref, body: 'The person says the problem is not solved yet · ' + gsCatEn(c.cat) }, { voice: true, c });
   res.json(gsView(c, 'citizen'));
 });
 // team: dashboard
@@ -4791,7 +4831,7 @@ app.get('/api/gs/team', auth, (req, res) => {
   const f = String(req.query.f || 'open');
   const pick = mineAll.filter((c) => f === 'all' || (f === 'solved' ? c.status === 'solved' : f === 'overdue' ? gsOver(c) : f === 'new' ? ['new', 'reopened'].includes(c.status) : c.status !== 'solved'));
   res.json({
-    panch: gsPub(p), me: { role: m.role, ward: m.ward || '' },
+    panch: gsPub(p), me: { role: m.role, ward: m.ward || '', voice: { on: (req.user.gsVoice || {}).on !== false, night: (req.user.gsVoice || {}).night !== false, remind: (req.user.gsVoice || {}).remind !== false } },
     counts: { new: mineAll.filter((c) => ['new', 'reopened'].includes(c.status)).length, pending: mineAll.filter((c) => ['seen', 'accepted', 'working'].includes(c.status)).length, overdue: mineAll.filter(gsOver).length, solved: mineAll.filter((c) => c.status === 'solved').length },
     month: { total: month.length, solved: solvedM.length, avgDays: days.length ? Math.round((days.reduce((a, b) => a + b, 0) / days.length / 86400000) * 10) / 10 : 0, happy: solvedM.filter((c) => c.rating === 'up').length },
     list: pick.sort((a, b) => (gsOver(b) - gsOver(a)) || b.createdAt - a.createdAt).slice(0, 200).map((c) => gsView(c, 'team')),
@@ -4808,7 +4848,7 @@ app.post('/api/gs/complaints/:id/act', auth, async (req, res) => {
     if (me.role === 'ward') return res.status(403).json({ error: 'Only the sarpanch can give it to someone else.' });
     const t = (p.members || []).find((x) => x.userId === String(b.to) && x.status === 'active'); if (!t) return res.status(400).json({ error: 'Choose a team member.' });
     c.assignedTo = t.userId; const tu = userById(t.userId);
-    if (tu && tu.id !== req.user.id) gsTell([tu], 'gs:new', { id: c.id, ref: c.ref, cat: c.cat, ward: c.ward, say: 'మీకు ఒక ఫిర్యాదు ఇచ్చారు. ' + (c.ward ? 'వార్డ్ ' + c.ward + '. ' : '') + gsCatTe(c.cat), sayEn: 'A complaint was given to you.' }, { title: '👤 Given to you · ' + c.ref, body: gsCatEn(c.cat) + ' · ward ' + c.ward });
+    if (tu && tu.id !== req.user.id) gsTell([tu], 'gs:new', { id: c.id, ref: c.ref, cat: c.cat, ward: c.ward, say: 'మీకు ఒక ఫిర్యాదు ఇచ్చారు. ' + (c.ward ? 'వార్డ్ ' + c.ward + '. ' : '') + gsCatTe(c.cat), sayEn: 'A complaint was given to you.' }, { title: '👤 Given to you · ' + c.ref, body: gsCatEn(c.cat) + ' · ward ' + c.ward }, { voice: true, c, audio: gsCvUrl(c) });
   }
   if (act === 'accept') { if (!['new', 'seen', 'reopened'].includes(c.status)) return res.status(400).json({ error: 'Already accepted.' }); if (!c.assignedTo) c.assignedTo = req.user.id; gsStep(c, 'accepted', req.user.id); gsCitizenNotice(c, 'accepted'); }
   else if (act === 'working') { if (!['accepted', 'seen', 'new', 'reopened'].includes(c.status)) return res.status(400).json({ error: 'Not possible now.' }); gsStep(c, 'working', req.user.id); gsCitizenNotice(c, 'working'); }
@@ -5015,7 +5055,7 @@ app.post('/api/officer/:key/nudge', async (req, res) => {
     const say = o.desig + ' గారి నుంచి reminder. ' + (n > 1 ? n + ' పాత ఫిర్యాదులు త్వరగా పరిష్కరించండి.' : gsCatTe(one.cat) + ' ఫిర్యాదు ' + days + ' రోజులుగా పెండింగ్. త్వరగా పరిష్కరించండి.');
     const sayEn = 'Reminder from the ' + o.desig + '. ' + (n > 1 ? n + ' old complaints need action soon.' : gsCatEn(one.cat) + ' complaint pending for ' + days + ' days. Please act soon.');
     gsTell([...team.values()], 'gs:nudge', { id: one.id, ref: one.ref, n, say, sayEn, by: o.name + ' · ' + o.desig, note },
-      { title: '⚡ ' + o.desig + ' reminder' + (n > 1 ? ' · ' + n + ' complaints' : ''), body: (n > 1 ? list.map((c) => c.ref).slice(0, 4).join(', ') : one.ref + ' · ' + gsCatEn(one.cat) + ' · ' + days + ' days') + (note ? ' — ' + note : '') });
+      { title: '⚡ ' + o.desig + ' reminder' + (n > 1 ? ' · ' + n + ' complaints' : ''), body: (n > 1 ? list.map((c) => c.ref).slice(0, 4).join(', ') : one.ref + ' · ' + gsCatEn(one.cat) + ' · ' + days + ' days') + (note ? ' — ' + note : '') }, { voice: true, c: { cat: 'health' } });
   }
   save(); if (done.length) audit('officer:' + o.name, 'gs-nudge', o.desig + ' · ' + done.length + ' complaints');
   res.json({ ok: true, done, skipped });
