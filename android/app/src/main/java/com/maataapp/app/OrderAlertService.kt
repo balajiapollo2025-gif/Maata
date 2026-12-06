@@ -67,7 +67,7 @@ class OrderAlertService : Service() {
         val kind = intent?.getStringExtra("kind") ?: ""; val audio = intent?.getStringExtra("audio") ?: "" // v373: "gsbc" = sarpanch announcement + their recorded voice
         Notifier.createChannels(this)
         // while speaking, a quiet "Maata is reading the order" notification; the real order notification (with the bell) is posted separately
-        val fg = Notifier.orderSpeakingNotification(this, title, if (kind == "gsbc") "Maata is playing the announcement" else "Maata is reading the order out loud")
+        val fg = Notifier.orderSpeakingNotification(this, title, if (kind == "gsbc") "Maata is playing the announcement" else if (kind == "gsnew") "Maata is reading the new complaint" else "Maata is reading the order out loud")
         try {
             ServiceCompat.startForeground(this, FG_ID, fg, if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK else 0)
         } catch (e: Exception) { }
@@ -75,7 +75,7 @@ class OrderAlertService : Service() {
         synchronized(OrderAlertService) { pending++ }
         val app = applicationContext
         queue.execute {
-            val wl = try { (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "maata:order").apply { acquire(if (kind == "gsbc") 150_000 else 60_000) } } catch (e: Exception) { null }
+            val wl = try { (getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "maata:order").apply { acquire(if (kind == "gsbc" || kind == "gsnew") 150_000 else 60_000) } } catch (e: Exception) { null }
             val rep = org.json.JSONObject().put("tag", tag).put("kind", kind).put("v", BuildConfig.VERSION_NAME).put("dev", Build.MANUFACTURER + " " + Build.MODEL).put("sdk", Build.VERSION.SDK_INT)
             try {
                 val am = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -83,7 +83,7 @@ class OrderAlertService : Service() {
             } catch (_: Exception) { }
             try {
                 playBell(app) // 🔔 then the voice
-                if (kind == "gsbc") { // 📢 "<village> sarpanch posted a new notification… listen", then the sarpanch's own voice
+                if (kind == "gsbc" || kind == "gsnew") { // 📢 announcement / 🔊 v429 new complaint for the sarpanch: the line, then the person's own voice "<village> sarpanch posted a new notification… listen", then the sarpanch's own voice
                     rep.put("speak", if (say.isNotBlank() || sayEn.isNotBlank()) OrderVoice.speakBlocking(app, say.ifBlank { sayEn }, lang, sayEn, times = if (audio.isBlank()) 2 else 1) else "blank")
                     if (audio.isNotBlank()) rep.put("audio", OrderVoice.playUrlBlocking(app, audio))
                 } else rep.put("speak", if (say.isNotBlank()) OrderVoice.speakBlocking(app, say, lang, sayEn) else "blank")
