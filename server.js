@@ -740,7 +740,7 @@ app.get(['/download', '/app', '/maata.apk'], (req, res) => {
 });
 app.get(['/admin', '/admin.html'], (req, res) => sendPage(req, res, path.join(PAGES, 'admin.html')));
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: 3e6 }); // allows short speech clips for live translation
+const io = new Server(server, { maxHttpBufferSize: 3e6, pingInterval: 15000, pingTimeout: 15000 }); // allows short speech clips for live translation
 
 const online = new Map();      // userId -> connected device count
 const activeCalls = new Map(); // callId -> call record (ringing / answered)
@@ -1863,6 +1863,34 @@ const blockedOf = (u) => (u.blocked = u.blocked || []);
 const hasContact = (u, id) => contactsOf(u).some((c) => c.id === id);
 const watchersOf = (id) => db.users.filter((u) => u.contacts && u.contacts.some((c) => c.id === id)).map((u) => u.id);
 function toWatchers(id, ev, data) { for (const w of watchersOf(id)) io.to('user:' + w).emit(ev, data); }
+// ===== 🟢🟠🔴 v433 live status: active (Maata open on screen) · away (open in the background / not touched for a while) · on a call · offline (no internet / phone off) =====
+const PRES = new Map(), PRES_T = new Map(); // userId → { st, since } · pending checks
+function presenceNow(id) {
+  if (!isOnline(id)) return 'off';
+  for (const rec of activeCalls.values()) if (rec.answeredAt && !rec.endedAt && (rec.from === id || rec.to === id)) return 'call';
+  const ids = io.sockets.adapter.rooms.get('user:' + id);
+  if (ids) for (const sid of ids) { const k = io.sockets.sockets.get(sid); if (!k) continue; if (k.fg === undefined || (k.fg && !k.idle)) return 'active'; } // old apps do not say: treat as open
+  return 'away';
+}
+const presHidden = (u) => !!(u && u.presHide);
+function presenceView(viewer, u) { // what one person may see of another
+  if (!u || presHidden(u) || presHidden(viewer)) return { online: false, st: null, since: null, lastSeen: null }; // 🔒 hidden both ways, like WhatsApp
+  const st = presenceNow(u.id), p = PRES.get(u.id);
+  return { online: st !== 'off', st, since: p && p.st === st ? p.since : null, lastSeen: st === 'off' ? u.lastSeenAt || u.lastLoginAt || null : null };
+}
+function presenceSync(id) {
+  const st = presenceNow(id), p = PRES.get(id);
+  if (p && p.st === st) return;
+  const since = now(); PRES.set(id, { st, since });
+  const u = userById(id); if (!u) return;
+  if (st === 'off') { u.lastSeenAt = since; save(); }
+  if (presHidden(u)) return;
+  const data = { userId: id, online: st !== 'off', st, since, lastSeen: st === 'off' ? since : null };
+  for (const w of watchersOf(id)) { if (presHidden(userById(w))) continue; io.to('user:' + w).emit('presence', data); }
+}
+function presenceSoon(id, ms) { // a short wait, so a quick network switch or app switch does not flash red / orange
+  clearTimeout(PRES_T.get(id)); PRES_T.set(id, setTimeout(() => { PRES_T.delete(id); presenceSync(id); }, ms == null ? 2500 : ms));
+}
 // 📇 quick lookup of a chat's messages (before: every chat open went through ALL messages of everyone)
 const MI = { arr: null, len: 0, conv: new Map(), grp: new Map() };
 const convKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
@@ -1887,8 +1915,7 @@ function contactView(meUser, u, extra = {}) {
     inContacts,
     ...(c && (c.first || c.last || c.company) ? { cFirst: c.first || '', cLast: c.last || '', cCompany: c.company || '' } : {}),
     blocked: blockedOf(meUser).includes(u.id),
-    online: inContacts && isOnline(u.id),
-    lastSeen: inContacts && !isOnline(u.id) ? u.lastSeenAt || u.lastLoginAt || null : null, /* v307: "last seen today at 5:47 PM" like WhatsApp */
+    ...(inContacts ? presenceView(meUser, u) : { online: false, st: null, since: null, lastSeen: null }), /* v433: 🟢 active · 🟠 away · 📞 on a call · 🔴 offline + "last seen" */
     biz: u.business ? { name: u.business.name, category: u.business.category } : null,
     ...extra,
   };
@@ -2516,7 +2543,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 432;
+const MAATA_VERSION = 433;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -4578,6 +4605,12 @@ app.get('/api/gs/cv/:vid', (req, res) => { // the person's recorded complaint fo
   const c = db.gsComplaints.find((x) => x.voice && x.voice.id === vid); if (!c) return res.status(404).end();
   const f = c.voice; res.setHeader('Content-Type', f.mime); res.setHeader('Content-Length', f.size); res.setHeader('Cache-Control', 'private, max-age=86400');
   const st = chatFileStream(f.id, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
+});
+app.get('/api/me/presence', auth, (req, res) => res.json({ hide: !!req.user.presHide }));
+app.put('/api/me/presence', auth, (req, res) => { // v433: 🔒 hide my online status and last seen (then I do not see others' either)
+  const u = req.user, hide = !!(req.body && req.body.hide);
+  if (hide && !u.presHide) { for (const w of watchersOf(u.id)) io.to('user:' + w).emit('presence', { userId: u.id, online: false, st: null, since: null, lastSeen: null }); }
+  u.presHide = hide; save(); PRES.delete(u.id); if (!hide) presenceSync(u.id); res.json({ hide });
 });
 app.post('/api/gs/voice', auth, (req, res) => { const b = req.body || {}, v = req.user.gsVoice = req.user.gsVoice || {}; if (b.on !== undefined) v.on = !!b.on; if (b.night !== undefined) v.night = !!b.night; if (b.remind !== undefined) v.remind = !!b.remind; save(); res.json({ on: v.on !== false, night: v.night !== false, remind: v.remind !== false }); });
 setInterval(() => { // ⏰ nobody opened a new complaint → say it again (15 min, then 2 h), only while it is still "new"
@@ -9122,7 +9155,7 @@ function finishCall(rec, status) {
   if (rec.answeredAt) { rec.status = 'completed'; rec.duration = Math.round((rec.endedAt - rec.answeredAt) / 1000); }
   else { rec.status = status; rec.duration = 0; }
   activeCalls.delete(rec.id);
-  save(); pushLive();
+  save(); pushLive(); presenceSoon(rec.from, 300); presenceSoon(rec.to, 300);
   for (const id of [rec.from, rec.to]) { const u = userById(id); if (u) io.to('user:' + id).emit('call:log', callView(u, rec)); }
   callNote(rec);
   feed('call', `${rec.kind === 'video' ? 'Video' : 'Voice'} call ${nameOf(rec.from)} → ${nameOf(rec.to)}: ${rec.status}${rec.duration ? ' (' + Math.floor(rec.duration / 60) + 'm ' + (rec.duration % 60) + 's)' : ''}`);
@@ -10140,7 +10173,7 @@ io.on('connection', (socket) => {
   const wasOnline = isOnline(me);
   online.set(me, (online.get(me) || 0) + 1);
   setTimeout(() => { if (socket.connected && socket.fg === undefined) deliverRing(socket); }, 1500); // older apps (new ones say "on screen" themselves)
-  if (!wasOnline) toWatchers(me, 'presence', { userId: me, online: true });
+  if (!wasOnline) presenceSoon(me, 600); // v433 (also says active / away / on a call)
   pushLive();
 
   const bySender = {};
@@ -10431,7 +10464,7 @@ io.on('connection', (socket) => {
   socket.on('call:answer', (p) => {
     if (!valid(p)) return;
     const rec = recFor(p);
-    if (rec && rec.to === me && !rec.answeredAt) { rec.answeredAt = now(); rec.status = 'answered'; save(); pushLive(); }
+    if (rec && rec.to === me && !rec.answeredAt) { rec.answeredAt = now(); rec.status = 'answered'; save(); pushLive(); presenceSoon(rec.from, 300); presenceSoon(rec.to, 300); }
     stopRingPush(me, p.callId);
     io.to(room(p.to)).emit('call:answered', { ...clean(p), dev: String(p.dev || '').slice(0, 40) });
     socket.to(room(me)).emit('call:taken-elsewhere', { callId: p.callId });
@@ -10447,7 +10480,7 @@ io.on('connection', (socket) => {
   socket.on('call:early', (p) => { if (!valid(p)) return; io.to(room(p.to)).emit('call:early', { ...clean(p), dev: String(p.dev || '').slice(0, 40) }); });
   // the app came to the screen / went to the background
   socket.on('mr:loc', (p) => { try { mrLoc(socket.user, p); } catch {} });
-  socket.on('app:fg', (x) => { const o = typeof x === 'object' && x ? x : { fg: !!x }; socket.fg = !!o.fg; socket.focus = o.focus === undefined ? undefined : !!o.focus; socket.native = !!o.native; socket.fgAt = now(); if (socket.fg) deliverRing(socket); });
+  socket.on('app:fg', (x) => { const o = typeof x === 'object' && x ? x : { fg: !!x }; socket.fg = !!o.fg; socket.idle = !!o.idle; presenceSoon(me); socket.focus = o.focus === undefined ? undefined : !!o.focus; socket.native = !!o.native; socket.fgAt = now(); if (socket.fg) deliverRing(socket); });
   socket.on('call:reneg', (p) => { if (!valid(p)) return; io.to(room(p.to)).emit('call:reneg', { ...clean(p), ask: !!p.ask }); });
   socket.on('call:reneg-ans', (p) => { if (!valid(p)) return; io.to(room(p.to)).emit('call:reneg-ans', clean(p)); });
   socket.on('call:busy', (p) => { if (!valid(p)) return; stopRingPush(me, p.callId); finishCall(recFor(p), 'busy'); io.to(room(p.to)).emit('call:busy', clean(p)); });
@@ -10616,9 +10649,9 @@ io.on('connection', (socket) => {
     if (n <= 0) {
       online.delete(me);
       const u = userById(me); if (u) { u.lastSeenAt = now(); save(); }
-      toWatchers(me, 'presence', { userId: me, online: false, lastSeen: now() });
+      presenceSoon(me, 4000); // v433: red only if they do not come back within a few seconds
       for (const rec of [...activeCalls.values()]) if (rec.from === me || rec.to === me) finishCall(rec, 'missed');
-    } else online.set(me, n);
+    } else { online.set(me, n); presenceSoon(me); }
     pushLive();
   });
 });
