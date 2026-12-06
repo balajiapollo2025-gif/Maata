@@ -1707,5 +1707,12 @@ async function loadAudit() {
 
 if (token) boot(); else $('#loginView').hidden = false;
 </script>
+<style>/* v434: dark mode — tab and filter buttons were white boxes with light (invisible) text */
+@media (prefers-color-scheme:dark){
+  #lsTabs button:not(.on),#hdTabs button:not(.on),#smTabs button:not(.on),.gpTabs button:not(.on),.gpF button:not(.on){background:var(--panel);border-color:var(--line);color:var(--ink)}
+  #lsTabs button:not(.on):hover,#hdTabs button:not(.on):hover,#smTabs button:not(.on):hover,.gpTabs button:not(.on):hover{background:var(--peacock-soft)}
+  .gsA .c,.mcPh{background:var(--panel);color:var(--ink)}
+}
+</style>
 </body>
 </html>
