@@ -2543,7 +2543,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 433;
+const MAATA_VERSION = 435;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -8599,6 +8599,7 @@ const LS_CATS = [
   ['ac', 'appliance', '❄️', 'AC repair & service', 'AC రిపేర్', 400, 1500, 200, 180], ['fridge', 'appliance', '🧊', 'Fridge repair', 'ఫ్రిడ్జ్ రిపేర్', 300, 1200, 200, 0],
   ['washing', 'appliance', '🌀', 'Washing machine', 'వాషింగ్ మెషిన్', 300, 1200, 200, 0], ['tv', 'appliance', '📺', 'TV repair', 'TV రిపేర్', 300, 1500, 200, 0],
   ['ro', 'appliance', '💧', 'RO water purifier', 'RO వాటర్ ప్యూరిఫైయర్', 300, 900, 150, 120],
+  ['dth', 'appliance', '📡', 'DTH / Dish mechanic', 'DTH / డిష్ మెకానిక్', 150, 600, 100, 0], // v435: dish fitting, signal / "no signal" fix, set-top box, cable, new connection
   ['bike', 'vehicle', '🏍️', 'Bike mechanic', 'బైక్ మెకానిక్', 300, 1200, 0, 90], ['car', 'vehicle', '🚗', 'Car mechanic', 'కార్ మెకానిక్', 800, 4000, 0, 180],
   ['puncture', 'vehicle', '🛞', 'Puncture', 'పంక్చర్', 100, 300, 0, 0], ['towing', 'vehicle', '🚛', 'Towing', 'టోయింగ్', 800, 3000, 0, 0],
   ['salon', 'personal', '💈', 'Salon / haircut', 'సెలూన్', 100, 500, 0, 0], ['beauty', 'personal', '💇‍♀️', 'Beauty parlour', 'బ్యూటీ పార్లర్', 300, 2000, 0, 0],
