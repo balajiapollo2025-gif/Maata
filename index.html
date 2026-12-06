@@ -1675,6 +1675,7 @@ html.in-android #lpGetApp{display:none!important}html.in-android .lp-alt{grid-te
 .ht-hd{display:flex;align-items:center;gap:10px}.ht-tok{width:52px;height:52px;border-radius:14px;background:var(--bz-acc);color:#fff;display:grid;place-items:center;font-size:24px;font-weight:900;flex:none}.ht-ttl{flex:1;min-width:0;display:flex;flex-direction:column}.ht-ttl b{font-size:17px}.ht-ttl small{color:var(--muted)}.ht-amt{font-size:17px}
 .ht-flags{display:flex;flex-wrap:wrap;gap:5px}.ht-f{font-size:12px;font-weight:800;border-radius:20px;padding:3px 9px;background:rgba(15,122,110,.08);color:var(--text)}.ht-f.y{background:#FFF4D6;color:#7A4B00}.ht-f.r{background:#FDECEC;color:#B42318}.ht-f.g{background:#DCFCE7;color:#14532D}
 .ht-items{display:flex;flex-direction:column;gap:2px;font-size:15.5px}.ht-items div{display:flex;gap:8px}.ht-items b{min-width:34px}.ht-note{background:#FFF7E6;color:#7A4B00;border-radius:10px;padding:6px 10px;font-weight:700;font-size:14px}
+.gs-vpop{position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:9000;background:#0F4C5C;color:#fff;border-radius:18px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,.35)}.gs-vpop div{flex:1;min-width:0;display:flex;flex-direction:column}.gs-vpop small{opacity:.8}.gs-vplay{width:52px;height:52px;border-radius:50%;border:0;background:#22C55E;color:#fff;font-size:22px;flex:none}.gs-vopen{border:0;background:#fff;color:#0F4C5C;border-radius:999px;padding:8px 14px;font-weight:800}.gs-vx{border:0;background:none;color:#fff;font-size:18px}
 .gs-vbox{display:flex;flex-direction:column;gap:8px}.gs-vsw{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;font-weight:600;line-height:1.35}.gs-vsw input{width:22px;height:22px;flex:none;accent-color:#0F7A6E;margin-top:1px}
 .bz-sw{display:flex;align-items:center;gap:10px;padding:10px 4px;font-weight:700}.bz-sw input{width:22px;height:22px;accent-color:var(--bz-acc);flex:none}
 .ht-flow{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}.ht-flow button{text-align:left;border:2px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:10px 12px;font:inherit;display:flex;flex-direction:column;gap:3px}.ht-flow button small{color:var(--muted);line-height:1.35}.ht-flow button[aria-pressed="true"]{border-color:var(--bz-acc);background:rgba(15,122,110,.08)}
@@ -15309,12 +15310,23 @@ function gsBcNew() {
 
 // ---------- live: voice alert to the team, voice message to the person ----------
 function gsSocket() {
-  function gsPlayAfterSpeech(url) { // v429: then the person's own recorded voice
-    let n = 0; const wait = () => { n++; if (window.speechSynthesis && speechSynthesis.speaking && n < 40) return setTimeout(wait, 500); try { const a = new Audio(url); a.play().catch(() => {}); } catch {} };
-    setTimeout(wait, 1200);
+  function gsPlayAfterSpeech(url, d) { // v430: then the person's own recorded voice — plays by itself after the spoken line, and a ▶ card stays to hear it again
+    document.getElementById('gsVoicePop')?.remove();
+    const card = el('div', 'gs-vpop'); card.id = 'gsVoicePop';
+    const a = new Audio(url); a.preload = 'auto';
+    const b = el('button', 'gs-vplay', '▶'); b.setAttribute('aria-label', 'Play');
+    const t = el('div'); t.append(el('b', null, '🎤 ' + gT('వారి గొంతు', 'Their voice') + ' · ' + (d && d.ref || '')), el('small', null, gT('నొక్కి వినండి', 'Tap to listen')));
+    const o = el('button', 'gs-vopen', gT('తెరువు', 'Open')); o.onclick = () => { card.remove(); try { a.pause(); } catch {} if (d && d.id) gsOpen(d.id); };
+    const x = el('button', 'gs-vx', '✕'); x.onclick = () => { card.remove(); try { a.pause(); } catch {} };
+    const play = () => { try { a.currentTime = 0; a.play().then(() => { b.textContent = '🔊'; }).catch(() => { b.textContent = '▶'; }); } catch {} };
+    a.onended = () => { b.textContent = '▶'; }; b.onclick = play;
+    card.append(b, t, o, x); document.body.append(card); setTimeout(() => card.remove(), 120000);
+    const ms = Math.min(14000, 1500 + String((d && d.say) || '').length * 85); // wait for the spoken line (native speech does not report when it ends)
+    let n = 0; const wait = () => { n++; if (window.speechSynthesis && speechSynthesis.speaking && n < 30) return setTimeout(wait, 500); play(); };
+    setTimeout(wait, ms);
   }
   socket.on('gs:new', (d) => { // 🔊 sarpanch / ward member
-    if (!d) return; if (d.say || d.sayEn) { vaSpeak(d.say, 'te', d.sayEn); if (d.audio) gsPlayAfterSpeech(d.audio); } toast('🔊 ' + (appLang === 'te' ? d.say || d.sayEn || 'కొత్త ఫిర్యాదు' : d.sayEn || d.say || 'New complaint') + ' · ' + d.ref);
+    if (!d) return; if (d.say || d.sayEn) { vaSpeak(d.say, 'te', d.sayEn); if (d.audio) gsPlayAfterSpeech(d.audio, d); } toast('🔊 ' + (appLang === 'te' ? d.say || d.sayEn || 'కొత్త ఫిర్యాదు' : d.sayEn || d.say || 'New complaint') + ' · ' + d.ref);
     if (GS.deskDraw) GS.deskDraw(); if (GS.cur && GS.cur.id === d.id) GS.cur.draw(); clearTimeout(QA.rt); QA.rt = setTimeout(qaLoad, 400);
   });
   socket.on('gs:nudge', (d) => { // ⚡ v414 an officer (MPDO / DPO / Collector) asked the Sarpanch to act

@@ -2516,7 +2516,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 429;
+const MAATA_VERSION = 430;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -4561,7 +4561,7 @@ function gsTell(users, ev, data, push, opt) {
     const speak = !!(opt && opt.voice) && gsVoiceOk(u, opt.c);
     io.to('user:' + u.id).emit(ev, speak || !(opt && opt.voice) ? data : { ...data, say: '', sayEn: '' });
     if (!push) continue;
-    if (speak) pushTo(u, { type: 'order_alert', kind: 'gsnew', title: push.title, body: push.body, tag: 'gs-' + data.id, url: '/?gs=' + data.id, say: data.say || '', sayEn: data.sayEn || '', lang: 'te', audio: opt.audio || '' }, { urgency: 'high', ttl: 3 * 3600 }).catch(() => {});
+    if (speak) pushTo(u, { type: 'order_alert', kind: opt.audio ? 'gsbc' : 'gsnew', /* v430: 'gsbc' = every app since 1.0.59 plays the recorded voice after the spoken line */ title: push.title, body: push.body, tag: 'gs-' + data.id, url: '/?gs=' + data.id, say: data.say || '', sayEn: data.sayEn || '', lang: 'te', audio: opt.audio || '' }, { urgency: 'high', ttl: 3 * 3600 }).catch(() => {});
     else pushTo(u, { type: 'msg', title: push.title, body: push.body, tag: 'gs-' + data.id, url: '/?gs=' + data.id }).catch(() => {});
   }
 }
