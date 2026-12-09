@@ -2543,7 +2543,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 436;
+const MAATA_VERSION = 437;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -5515,10 +5515,16 @@ app.post('/admin/api/gsoff-send/:id', adminAuth, (req, res) => {
 });
 app.post('/admin/api/gsoff-edit/:id', adminAuth, async (req, res) => { // phone + PIN for the send permission
   const o = db.gsOff.find((x) => x.id === req.params.id); if (!o) return res.status(404).json({ error: 'Not found.' });
-  const b = req.body || {};
-  if (b.phone !== undefined) { const ph = cleanMobile(b.phone) || ''; if (b.phone && !ph) return res.status(400).json({ error: 'Enter a valid mobile number.' }); o.phone = ph; if (!ph) o.send = false; }
+  const b = req.body || {}, was = { name: o.name, desig: o.desig, district: o.district, mandals: (o.mandals || []).join(', '), phone: o.phone || '' };
+  if (b.name !== undefined) { const v = String(b.name || '').trim().slice(0, 60); if (!v) return res.status(400).json({ error: 'Enter the officer name.' }); o.name = v; } // v437 ✏️ full profile edit
+  if (b.desig !== undefined) { const v = String(b.desig || '').trim().slice(0, 60); if (!v) return res.status(400).json({ error: 'Enter the designation.' }); o.desig = v; }
+  if (b.district !== undefined) { const v = String(b.district || '').trim().slice(0, 40); if (!v) return res.status(400).json({ error: 'Enter the district.' }); o.district = v; }
+  if (b.mandals !== undefined) o.mandals = String(b.mandals || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 40);
+  if (b.days !== undefined && b.days !== '') { const d = Math.max(0, Math.min(730, Number(b.days) || 0)); o.until = d ? now() + d * 864e5 : null; }
+  if (b.phone !== undefined) { const ph = cleanMobile(b.phone) || ''; if (b.phone && !ph) return res.status(400).json({ error: 'Enter a valid mobile number.' }); if (ph && db.gsOff.some((x) => x !== o && x.send && gsPhone10(x.phone) === gsPhone10(ph))) return res.status(400).json({ error: 'Another officer who can send already uses this phone number.' }); o.phone = ph; if (!ph) o.send = false; }
   if (b.pin) { const pin = String(b.pin).replace(/\D/g, ''); if (pin.length < 4 || pin.length > 8) return res.status(400).json({ error: 'PIN must be 4–8 digits.' }); o.pinHash = await bcrypt.hash(pin, 10); }
-  save(); audit(req.admin, 'gs-officer-edit', o.name); res.json(gsOffPub(o));
+  const ch = Object.keys(was).filter((k) => String(was[k]) !== String(k === 'mandals' ? (o.mandals || []).join(', ') : o[k] || '')).map((k) => k + ': ' + (was[k] || '—') + ' → ' + ((k === 'mandals' ? (o.mandals || []).join(', ') : o[k]) || '—'));
+  save(); audit(req.admin, 'gs-officer-edit', o.name, (ch.join(' · ') + (b.pin ? ' · PIN changed' : '')).slice(0, 300) || 'no change'); res.json(gsOffPub(o));
 });
 app.get('/admin/api/gs/election', adminAuth, (req, res) => res.json({ on: gsElection() }));
 app.post('/admin/api/gs/election', adminAuth, (req, res) => {

@@ -634,13 +634,38 @@ async function loadGsOff() { // 📊 v412 officer dashboard links
     <button data-ofa="delete" data-id="${o.id}" style="background:#1F2937;color:#fff">🗑</button></div>
     <div class="act" style="border-top:1px dashed #CBD5E1;padding-top:8px"><small style="flex-basis:100%">🏛️ <b>MPDO desk in the Maata app</b> — ${o.send ? '🟢 can send to sarpanches & people (' + o.sent + ' sent)' : '⚪ cannot send'} · login phone: ${o.phone ? esc(o.phone) : '—'}</small>
     <button data-ofs="${o.id}" data-on="${o.send ? '' : '1'}" style="background:${o.send ? '#FFE4E6;color:#9F1239' : '#DCFCE7;color:#166534'}">${o.send ? '⛔ Stop sending' : '📣 Allow sending'}</button>
-    <button data-ofe="${o.id}" data-ph="${esc(o.phone || '')}" style="background:#E0F2FE;color:#075985">✏️ Phone / PIN</button></div></div>`; }).join('') : '<p>No officer links yet. Fill the form above to make one.</p>';
+    <button data-ofe="${o.id}" style="background:#E0F2FE;color:#075985">✏️ Edit profile</button></div></div>`; }).join('') : '<p>No officer links yet. Fill the form above to make one.</p>';
   $$('[data-ofc]').forEach((b) => b.onclick = () => { navigator.clipboard.writeText(b.dataset.ofc).then(() => toast('Link copied')).catch(() => prompt('Copy this link', b.dataset.ofc)); });
   $$('[data-ofw]').forEach((b) => b.onclick = () => { const t = `నమస్కారం ${b.dataset.n} గారు,\n\nMaata Grama Seva – మీ ప్రాంతం పంచాయతీల ఫిర్యాదుల dashboard (read-only):\n${b.dataset.ofw}\n\nPIN వేరే message లో పంపుతాము.\n– MAATA TECHNOLOGIES`; navigator.clipboard.writeText(t).then(() => toast('Message copied — paste in WhatsApp. Send the PIN separately.')).catch(() => prompt('Copy', t)); });
   $$('[data-ofs]').forEach((b) => b.onclick = async () => { const on = !!b.dataset.on; if (on && !confirm('Allow this officer to send circulars to sarpanches and voice announcements to the people of their area, from the Maata app logged in with this phone number (+ PIN)? Check their identity first (call the MPDO office).')) return; try { await api('/admin/api/gsoff-send/' + b.dataset.ofs, { method: 'POST', body: JSON.stringify({ on }) }); toast(on ? '📣 Sending allowed' : 'Sending stopped'); loadGsOff(); } catch (e) { toast(e.message); } });
-  $$('[data-ofe]').forEach((b) => b.onclick = async () => { const ph = prompt('Officer\'s Maata login phone number (10 digits). Empty = remove.', b.dataset.ph); if (ph === null) return; const pin = prompt('New PIN (4–8 digits). Leave empty to keep the old PIN.', ''); if (pin === null) return; try { await api('/admin/api/gsoff-edit/' + b.dataset.ofe, { method: 'POST', body: JSON.stringify({ phone: ph, ...(pin ? { pin } : {}) }) }); toast('Saved' + (pin ? ' · share the PIN with the officer separately' : '')); loadGsOff(); } catch (e) { toast(e.message); } });
+  $$('[data-ofe]').forEach((b) => b.onclick = () => gsOffEdit(d.list.find((x) => x.id === b.dataset.ofe), d));
   loadGsOffMsg();
   $$('[data-ofa]').forEach((b) => b.onclick = async () => { const a = b.dataset.ofa; if (a !== 'restore' && !confirm(a === 'delete' ? 'Delete this link for ever?' : 'Stop this link? The officer cannot open the dashboard any more.')) return; try { await api('/admin/api/gs/off/' + b.dataset.id + '/' + a, { method: 'POST' }); loadGsOff(); } catch (e) { toast(e.message); } });
+}
+function gsOffEdit(o, d) { // ✏️ v437 officer profile: name, designation, area, login phone, PIN, validity
+  if (!o) return;
+  const left = o.until ? Math.max(1, Math.ceil((o.until - Date.now()) / 864e5)) : 0;
+  const m = mcModal(`<h3 style="margin:0 0 4px">✏️ Edit officer profile</h3><p style="margin:0 0 12px;color:#64748B;font-size:13px">The dashboard link stays the same. Changes are saved in the admin log.</p>
+    <div class="offF" style="border:0;padding:0;background:none">
+      <label>Officer name<input name="name" value="${esc(o.name)}" maxlength="60"></label>
+      <label>Designation<input name="desig" value="${esc(o.desig)}" maxlength="60" placeholder="MPDO / DPO / Collector"></label>
+      <label>Maata login phone (MPDO desk)<input name="phone" value="${esc(o.phone || '')}" inputmode="tel" placeholder="10-digit mobile"></label>
+      <label>District<input name="district" value="${esc(o.district)}" list="ofDistL" maxlength="40"></label>
+      <label>Mandals (comma; empty = whole district)<input name="mandals" value="${esc((o.mandals || []).join(', '))}" list="ofMandL"></label>
+      <label>New PIN (empty = keep the old one)<input name="pin" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="${o.pin ? '•••• (set)' : 'not set yet'}"></label>
+      <label>Valid for days from today (0 = no end)<input name="days" inputmode="numeric" value="${left}"></label>
+    </div>
+    <small style="display:block;color:#64748B;margin:8px 0">${o.until ? 'Now valid till ' + new Date(o.until).toLocaleDateString('en-IN') : 'Now: no end date'} · ${o.send ? '🟢 can send' : '⚪ cannot send'} · ${o.sent} messages sent</small>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="ofX" style="padding:10px 16px;border-radius:10px;border:1.5px solid #CBD5E1;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer">Cancel</button><button class="ofS" style="padding:10px 16px;border-radius:10px;border:0;background:#0F7A6E;color:#fff;font:inherit;font-weight:800;cursor:pointer">💾 Save</button></div>`);
+  const f = (n) => m.querySelector('[name="' + n + '"]');
+  m.querySelector('.ofX').onclick = () => m.remove();
+  m.querySelector('.ofS').onclick = async (e) => {
+    const body = { name: f('name').value, desig: f('desig').value, phone: f('phone').value, district: f('district').value, mandals: f('mandals').value, days: f('days').value };
+    if (f('pin').value) body.pin = f('pin').value;
+    if (o.send && body.phone.replace(/\D/g, '').slice(-10) !== String(o.phone || '').replace(/\D/g, '').slice(-10) && !confirm('You are changing the login phone of an officer who can send messages. Only the new number will get the MPDO desk. Continue?')) return;
+    e.target.disabled = true;
+    try { await api('/admin/api/gsoff-edit/' + o.id, { method: 'POST', body: JSON.stringify(body) }); m.remove(); toast('✅ Saved' + (body.pin ? ' · share the new PIN with the officer separately' : '')); loadGsOff(); } catch (x) { toast(x.message); e.target.disabled = false; }
+  };
 }
 async function loadGsOffMsg() { // 🏛️ v436 every officer message + 🗳️ election mode
   api('/admin/api/gs/election').then((e) => { const b = $('#gsElBtn'); b.textContent = e.on ? '🗳️ ON — tap to turn OFF' : '⚪ OFF — tap to turn ON'; b.style.background = e.on ? '#7C3AED' : '#EDE9FE'; b.style.color = e.on ? '#fff' : '#5B21B6';
