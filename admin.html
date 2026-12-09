@@ -402,6 +402,9 @@ textarea.input{min-height:110px;resize:vertical}
         <button id="ofAdd">➕ Make link</button>
       </div>
       <div class="gsA" id="offList"></div>
+      <h3 style="margin:22px 0 6px">🏛️ Officer messages (MPDO desk) <span class="hint" style="font-weight:500;color:#64748B;font-size:13px">v436 · officers with "📣 Can send" turned on send from their own Maata login + PIN</span></h3>
+      <div class="offC" id="gsElBox" style="border-left-color:#7C3AED"><b>🗳️ Election mode</b><small>When ON, officers can send only 🚨 urgent and 🏥 health announcements to the people (election code of conduct). Circulars to sarpanches still work.</small><div class="act"><button id="gsElBtn" style="background:#EDE9FE;color:#5B21B6">…</button></div></div>
+      <div class="gsA" id="gsOffMsgList"></div>
       <h3 style="margin:22px 0 6px">📢 Sarpanch voice announcements <span class="hint" style="font-weight:500;color:#64748B;font-size:13px">reported ones first · rules: no vote-asking, no party campaign, no abuse</span></h3>
       <div class="gsA" id="gsBcList"></div>
     </section>
@@ -628,10 +631,26 @@ async function loadGsOff() { // 📊 v412 officer dashboard links
     <div class="act"><button data-ofc="${esc(link(o))}" style="background:#0F7A6E;color:#fff">📋 Copy link</button><a href="${esc(link(o))}" target="_blank" rel="noopener" style="background:#DBEAFE;color:#1E3A8A">↗ Open</a>
     <button data-ofw="${esc(link(o))}" data-n="${esc(o.name)}" style="background:#DCFCE7;color:#166534">💬 WhatsApp text</button>
     ${o.revoked ? `<button data-ofa="restore" data-id="${o.id}" style="background:#FEF3C7;color:#78350F">↩️ Restart</button>` : `<button data-ofa="revoke" data-id="${o.id}" style="background:#FFE4E6;color:#9F1239">⛔ Stop link</button>`}
-    <button data-ofa="delete" data-id="${o.id}" style="background:#1F2937;color:#fff">🗑</button></div></div>`; }).join('') : '<p>No officer links yet. Fill the form above to make one.</p>';
+    <button data-ofa="delete" data-id="${o.id}" style="background:#1F2937;color:#fff">🗑</button></div>
+    <div class="act" style="border-top:1px dashed #CBD5E1;padding-top:8px"><small style="flex-basis:100%">🏛️ <b>MPDO desk in the Maata app</b> — ${o.send ? '🟢 can send to sarpanches & people (' + o.sent + ' sent)' : '⚪ cannot send'} · login phone: ${o.phone ? esc(o.phone) : '—'}</small>
+    <button data-ofs="${o.id}" data-on="${o.send ? '' : '1'}" style="background:${o.send ? '#FFE4E6;color:#9F1239' : '#DCFCE7;color:#166534'}">${o.send ? '⛔ Stop sending' : '📣 Allow sending'}</button>
+    <button data-ofe="${o.id}" data-ph="${esc(o.phone || '')}" style="background:#E0F2FE;color:#075985">✏️ Phone / PIN</button></div></div>`; }).join('') : '<p>No officer links yet. Fill the form above to make one.</p>';
   $$('[data-ofc]').forEach((b) => b.onclick = () => { navigator.clipboard.writeText(b.dataset.ofc).then(() => toast('Link copied')).catch(() => prompt('Copy this link', b.dataset.ofc)); });
   $$('[data-ofw]').forEach((b) => b.onclick = () => { const t = `నమస్కారం ${b.dataset.n} గారు,\n\nMaata Grama Seva – మీ ప్రాంతం పంచాయతీల ఫిర్యాదుల dashboard (read-only):\n${b.dataset.ofw}\n\nPIN వేరే message లో పంపుతాము.\n– MAATA TECHNOLOGIES`; navigator.clipboard.writeText(t).then(() => toast('Message copied — paste in WhatsApp. Send the PIN separately.')).catch(() => prompt('Copy', t)); });
+  $$('[data-ofs]').forEach((b) => b.onclick = async () => { const on = !!b.dataset.on; if (on && !confirm('Allow this officer to send circulars to sarpanches and voice announcements to the people of their area, from the Maata app logged in with this phone number (+ PIN)? Check their identity first (call the MPDO office).')) return; try { await api('/admin/api/gsoff-send/' + b.dataset.ofs, { method: 'POST', body: JSON.stringify({ on }) }); toast(on ? '📣 Sending allowed' : 'Sending stopped'); loadGsOff(); } catch (e) { toast(e.message); } });
+  $$('[data-ofe]').forEach((b) => b.onclick = async () => { const ph = prompt('Officer\'s Maata login phone number (10 digits). Empty = remove.', b.dataset.ph); if (ph === null) return; const pin = prompt('New PIN (4–8 digits). Leave empty to keep the old PIN.', ''); if (pin === null) return; try { await api('/admin/api/gsoff-edit/' + b.dataset.ofe, { method: 'POST', body: JSON.stringify({ phone: ph, ...(pin ? { pin } : {}) }) }); toast('Saved' + (pin ? ' · share the PIN with the officer separately' : '')); loadGsOff(); } catch (e) { toast(e.message); } });
+  loadGsOffMsg();
   $$('[data-ofa]').forEach((b) => b.onclick = async () => { const a = b.dataset.ofa; if (a !== 'restore' && !confirm(a === 'delete' ? 'Delete this link for ever?' : 'Stop this link? The officer cannot open the dashboard any more.')) return; try { await api('/admin/api/gs/off/' + b.dataset.id + '/' + a, { method: 'POST' }); loadGsOff(); } catch (e) { toast(e.message); } });
+}
+async function loadGsOffMsg() { // 🏛️ v436 every officer message + 🗳️ election mode
+  api('/admin/api/gs/election').then((e) => { const b = $('#gsElBtn'); b.textContent = e.on ? '🗳️ ON — tap to turn OFF' : '⚪ OFF — tap to turn ON'; b.style.background = e.on ? '#7C3AED' : '#EDE9FE'; b.style.color = e.on ? '#fff' : '#5B21B6';
+    b.onclick = async () => { if (!confirm(e.on ? 'Turn election mode OFF?' : 'Turn election mode ON? Officers can then send only urgent and health announcements to the people.')) return; try { await api('/admin/api/gs/election', { method: 'POST', body: JSON.stringify({ on: !e.on }) }); loadGsOffMsg(); } catch (x) { toast(x.message); } }; }).catch(() => {});
+  const L = await api('/admin/api/gs/offmsg').catch(() => null); if (!L) return;
+  $('#gsOffMsgList').innerHTML = L.length ? L.map((m) => `<div class="offC ${m.removed ? 'off' : ''}" style="border-left-color:${m.aud === 'people' ? '#DB2777' : '#0369A1'}"><b>${m.e} ${esc(m.title || m.text || m.en)}</b>
+    <small>${esc(m.off)} (${esc(m.who)}) → ${m.aud === 'people' ? '👨‍👩‍👧 people of ' : '👤 sarpanches of '}${m.n} panchayats · ${new Date(m.createdAt || m.at).toLocaleString('en-IN')}${m.sent ? '' : ' · ⏰ scheduled ' + new Date(m.sched).toLocaleString('en-IN')}</small>
+    <small>${m.aud === 'people' ? '🎧 ' + m.stats.heard + '/' + m.stats.to + ' heard · 🚩 ' + m.stats.reports + ' reports' : '👁 ' + m.stats.seen + '/' + m.stats.n + ' seen' + (m.kind === 'meeting' ? ' · ✅ ' + m.stats.yes + ' · ❌ ' + m.stats.no : '') + (m.kind === 'ask' ? ' · 📊 ' + m.stats.replies + ' replies' : '')}${m.removed ? ' · 🗑 removed by ' + esc(m.removedBy) : ''}</small>
+    ${m.text && m.title ? `<small>${esc(m.text)}</small>` : ''}${m.removed ? '' : `<div class="act"><button data-omr="${m.id}" style="background:#FFE4E6;color:#9F1239">🗑 Remove for everyone</button></div>`}</div>`).join('') : '<p>No officer messages yet.</p>';
+  $$('[data-omr]').forEach((b) => b.onclick = async () => { if (!confirm('Remove this officer message for everyone (sarpanches and people)?')) return; try { await api('/admin/api/gs/offmsg/' + b.dataset.omr + '/remove', { method: 'POST' }); loadGsOffMsg(); } catch (e) { toast(e.message); } });
 }
 $('#ofAdd').onclick = async () => {
   const body = { name: $('#ofName').value, desig: $('#ofDesig').value, phone: $('#ofPhone').value, district: $('#ofDist').value, mandals: $('#ofMand').value, pin: $('#ofPin').value, days: $('#ofDays').value };

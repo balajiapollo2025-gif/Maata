@@ -27,7 +27,7 @@ if (!ADMIN_HASH) console.warn('[warn] ADMIN_PASSWORD is not set. Admin panel is 
 // Without it, data goes to data/db.json (fine for testing only).
 const { MongoClient, GridFSBucket } = require('mongodb');
 const MONGODB_URI = process.env.MONGODB_URI || '';
-const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot', 'smsAudit'];
+const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot', 'smsAudit', 'gsOffMsg'];
 const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt', kot: 'createdAt', smsAudit: 'createdAt' };
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
@@ -2543,7 +2543,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 435;
+const MAATA_VERSION = 436;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -4658,9 +4658,10 @@ app.get('/api/gs/file/:id', (req, res) => {
   if (!viewer) return res.status(401).end();
   const id = req.params.id, k = ['photo', 'voice', 'solvedPhoto', 'solvedVoice'];
   const c = db.gsComplaints.find((x) => k.some((f) => x[f] && x[f].id === id));
-  const bc = !c && db.gsBc.find((x) => x.voice && x.voice.id === id && !x.removed); // v372: a sarpanch's voice announcement — people of that village + the team
-  if (bc ? !gsBcCanSee(viewer, bc) : !c || !gsAccess(viewer, c)) return res.status(404).end();
-  const f = bc ? bc.voice : k.map((n) => c[n]).find((x) => x && x.id === id);
+  const bc = !c && db.gsBc.find((x) => x.voice && x.voice.id === id && !x.removed && gsBcCanSee(viewer, x)); // v372: a sarpanch's voice announcement — people of that village + the team (v436: an MPDO voice is shared by many villages)
+  const of = !c && !bc ? gsOffFileFor(viewer, id) : null; // v436 🏛️ MPDO circular / sarpanch reply
+  if (of ? false : bc ? false : !c || !gsAccess(viewer, c)) return res.status(404).end();
+  const f = of || (bc ? bc.voice : k.map((n) => c[n]).find((x) => x && x.id === id));
   let start = 0, end = f.size - 1, code = 200; const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
   if (r) { start = r[1] ? Number(r[1]) : 0; end = r[2] ? Math.min(Number(r[2]), f.size - 1) : f.size - 1; if (start > end) return res.status(416).end(); code = 206; res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + f.size); }
   res.status(code); res.setHeader('Content-Type', f.mime); res.setHeader('Accept-Ranges', 'bytes'); res.setHeader('Content-Length', end - start + 1); res.setHeader('Cache-Control', 'private, max-age=86400');
@@ -4715,6 +4716,7 @@ app.get('/api/gs/me', auth, (req, res) => {
     official: off ? { pid: off.p.id, name: off.p.name + (off.p.kind === 'town' ? ' · W' + off.p.ward : ''), kind: off.p.kind || 'village', role: off.m.role, ward: off.m.ward || '' } : null,
     applications: mine.filter((p) => p.status !== 'approved' || (p.members || []).some((m) => m.userId === u.id && m.status === 'pending')).map((p) => ({ ...gsPub(p), myStatus: (p.members.find((m) => m.userId === u.id) || {}).status, why: p.why || '' })),
     cats: GS_CATS,
+    officer: (() => { const o = gsOffOf(u); return o ? { who: gsOffWho(o), name: o.name } : null; })(), // v436 🏛️ MPDO desk
     left: db.gsPanch.filter((p) => p.status !== 'rejected' && (p.members || []).some((m) => m.userId === u.id && m.role === 'sarpanch' && m.status === 'removed' && m.leftAt) && !gsMember(u, p)).map((p) => ({ ...gsPub(p), status: p.status })), // v379: "come back as sarpanch"
   });
 });
@@ -5020,7 +5022,7 @@ function gsOffData(o, range) {
     nudgeGap: GS_NUDGE_GAP,
   };
 }
-const gsOffPub = (o) => ({ id: o.id, name: o.name, desig: o.desig, phone: o.phone || '', district: o.district, mandals: o.mandals || [], key: o.key, pin: !!o.pinHash, until: o.until || null, revoked: !!o.revoked, createdAt: o.createdAt, views: o.views || 0, lastAt: o.lastAt || null, panchayats: gsOffArea(o).length });
+const gsOffPub = (o) => ({ id: o.id, send: !!o.send, sent: db.gsOffMsg.filter((m) => m.offId === o.id).length, name: o.name, desig: o.desig, phone: o.phone || '', district: o.district, mandals: o.mandals || [], key: o.key, pin: !!o.pinHash, until: o.until || null, revoked: !!o.revoked, createdAt: o.createdAt, views: o.views || 0, lastAt: o.lastAt || null, panchayats: gsOffArea(o).length });
 app.get('/admin/api/gs/off', adminAuth, (req, res) => {
   const areas = {}; for (const p of db.gsPanch) if (p.status === 'approved') { const k = (p.district || '?') + '|' + (p.mandal || ''); areas[k] = (areas[k] || 0) + 1; }
   res.json({ list: db.gsOff.slice().reverse().map(gsOffPub), areas: Object.entries(areas).map(([k, n]) => ({ district: k.split('|')[0], mandal: k.split('|')[1], n })).sort((a, b) => b.n - a.n) });
@@ -5179,13 +5181,17 @@ const gsIstDay0 = (t) => { const d = new Date(t + 5.5 * 3600000); return Date.UT
 function gsBcView(bc, u) {
   const p = gsP(bc.pid), c = gsBcCat(bc.cat), by = userById(bc.by), mine = !!(u && gsMember(u, p || {}));
   return { id: bc.id, pid: bc.pid, pname: p ? p.name : '', kind: p ? p.kind || 'village' : 'village', cat: bc.cat, e: c[0], te: c[1], en: c[2], text: bc.text || '', dur: bc.dur || 0,
-    voice: bc.voice ? { id: bc.voice.id, mime: bc.voice.mime } : null, at: bc.createdAt, by: by ? (p && bc.role === 'sarpanch' && p.spName ? p.spName : by.name || '') : '', role: bc.role,
+    voice: bc.voice ? { id: bc.voice.id, mime: bc.voice.mime } : null, at: bc.createdAt, by: bc.role === 'mpdo' ? bc.who || 'MPDO' : by ? (p && bc.role === 'sarpanch' && p.spName ? p.spName : by.name || '') : '', role: bc.role,
     heard: !!(u && (bc.heard || []).includes(u.id)),
     ...(mine ? { stats: { to: (bc.to || []).length, pushed: bc.pushed || 0, heard: (bc.heard || []).length, reminded: !!bc.reminded, reports: (bc.reports || []).length } } : {}) };
 }
 const gsBcSig = (vid) => crypto.createHmac('sha256', JWT_SECRET).update('gsbc:' + vid).digest('hex').slice(0, 32);
 function gsBcSay(bc, p, again) { // v373: what the phone says out loud — the same Telugu sentence for everyone in the village
   const c = gsBcCat(bc.cat), town = p.kind === 'town';
+  if (bc.role === 'mpdo') { // v436 🏛️ the MPDO office
+    const say = (again ? 'గుర్తు చేస్తున్నాం. ' : '') + 'ఎం పి డి ఓ కార్యాలయం నుండి ' + c[1] + ' ప్రకటన. ' + (bc.text ? String(bc.text).slice(0, 140) + '. ' : '') + (bc.voice ? 'ఇప్పుడు వారి మాట వినండి.' : '');
+    return { say, sayEn: (again ? 'Reminder. ' : '') + 'An announcement about ' + c[2].toLowerCase() + ' from the MPDO office.' + (bc.voice ? ' Listen to the message.' : ''), town, mpdo: true };
+  }
   const who = town ? p.name + ' వార్డ్ ' + (p.ward || '') + ' కౌన్సిలర్ గారు' : p.name + ' గ్రామ ' + (bc.role === 'secretary' ? 'కార్యదర్శి గారు' : 'సర్పంచ్ గారు');
   const whoEn = town ? 'The councillor of ' + p.name + ' ward ' + (p.ward || '') : 'The ' + (bc.role === 'secretary' ? 'secretary' : 'sarpanch') + ' of ' + p.name + ' village';
   const say = (again ? 'గుర్తు చేస్తున్నాం. ' : '') + who + ' కొత్త నోటిఫికేషన్ పెట్టారు. విషయం: ' + c[1] + '. ' + (bc.text ? String(bc.text).slice(0, 140) + '. ' : '') + (bc.voice ? 'ఇప్పుడు ' + (town ? 'కౌన్సిలర్' : bc.role === 'secretary' ? 'కార్యదర్శి' : 'సర్పంచ్') + ' గారి మాట వినండి.' : '');
@@ -5193,8 +5199,8 @@ function gsBcSay(bc, p, again) { // v373: what the phone says out loud — the s
   return { say, sayEn, town };
 }
 function gsBcSend(bc, p, ids, again) { // push in small batches so a big village does not block the server
-  const c = gsBcCat(bc.cat), { say, sayEn, town } = gsBcSay(bc, p, again), who = town ? 'కౌన్సిలర్' : bc.role === 'secretary' ? 'కార్యదర్శి' : 'సర్పంచ్';
-  const title = (again ? '🔁 ' : bc.cat === 'urgent' ? '🚨 ' : '📢 ') + who + ' ప్రకటన · ' + p.name;
+  const c = gsBcCat(bc.cat), { say, sayEn, town } = gsBcSay(bc, p, again), who = bc.role === 'mpdo' ? '🏛️ MPDO కార్యాలయం' : town ? 'కౌన్సిలర్' : bc.role === 'secretary' ? 'కార్యదర్శి' : 'సర్పంచ్';
+  const title = (again ? '🔁 ' : bc.cat === 'urgent' ? '🚨 ' : bc.role === 'mpdo' ? '' : '📢 ') + who + ' ప్రకటన · ' + p.name;
   const body = c[0] + ' ' + (bc.text || c[1]) + (bc.voice ? ' · ▶ ' + Math.max(1, bc.dur || 0) + 's ' + 'వాయిస్' : '');
   // v373: the phone plays the sarpanch's own recorded voice after the spoken line (new app); a signed link, no login needed, gone with the file after 30 days
   const audio = bc.voice ? PUB() + '/api/gs/bcv/' + bc.voice.id + '?s=' + gsBcSig(bc.voice.id) : '';
@@ -5227,10 +5233,11 @@ app.post('/api/gs/bc', auth, (req, res) => {
   if (!voice && text.length < 3) return res.status(400).json({ error: 'Record your voice (or write a few words).' });
   if (voice && voice.size > 2.5 * 1024 * 1024) return res.status(400).json({ error: 'The voice is too long. Up to 60 seconds.' });
   const h = gsIstHour(now()); if (cat !== 'urgent' && (h >= 21 || h < 6)) { if (voice) gsUploads.set(voice.id, { by: req.user.id, mime: voice.mime, size: voice.size, at: now() }); return res.status(400).json({ error: 'Announcements are not sent between 9 pm and 6 am, so people can sleep. Send it in the morning (or choose 🚨 Urgent for a real emergency).' }); }
-  const today = db.gsBc.filter((x) => x.pid === p.id && x.createdAt >= gsIstDay0(now())).length;
+  const today = db.gsBc.filter((x) => x.pid === p.id && x.role !== 'mpdo' && x.createdAt >= gsIstDay0(now())).length;
   if (today >= GS_BC_DAY) { if (voice) gsUploads.set(voice.id, { by: req.user.id, mime: voice.mime, size: voice.size, at: now() }); return res.status(429).json({ error: 'Up to ' + GS_BC_DAY + ' announcements a day. Try again tomorrow.' }); }
   const to = gsBcAudience(p).filter((id) => id !== req.user.id);
   const bc = { id: newId(), pid: p.id, by: req.user.id, role: m.role === 'assistant' ? 'sarpanch' : m.role, byRole: m.role, cat, text, ...(voice ? { voice } : {}), dur: Math.max(0, Math.min(60, Math.round(Number(b.dur) || 0))), to, heard: [], pushed: 0, reports: [], createdAt: now() };
+  { const rm = b.relay && db.gsOffMsg.find((x) => x.id === String(b.relay) && x.relay && !x.removed && x.pids.includes(p.id)); if (rm) { bc.relayOf = rm.id; const r = gsOffRow(rm, p.id); r.relayed = bc.id; if (!r.seen) r.seen = now(); gsOffPing(rm); } } // v436 🔁 the sarpanch told the village in their own voice
   db.gsBc.push(bc); save();
   gsBcSend(bc, p, to);
   try { feed('gs', '📢 ' + p.name + ': ' + gsBcCat(cat)[2] + ' announcement to ' + to.length + ' people'); } catch { /* optional */ }
@@ -5242,7 +5249,7 @@ app.get('/api/gs/bc', auth, (req, res) => { // announcements of my village (peop
   if (!pid) return res.json({ list: [], canSend: false });
   const list = db.gsBc.filter((x) => x.pid === pid && !x.removed && now() - x.createdAt < GS_BC_KEEP).sort((a, b) => b.createdAt - a.createdAt).slice(0, 40);
   const p = gsP(pid), s = gsBcSender(req.user);
-  res.json({ list: list.map((x) => gsBcView(x, req.user)), canSend: !!s, audience: s ? gsBcAudience(p).length - 1 : 0, ...(s ? { pid, ...gsJoinStat(p) } : {}), today: s ? db.gsBc.filter((x) => x.pid === pid && x.createdAt >= gsIstDay0(now())).length : 0, perDay: GS_BC_DAY, cats: GS_BC_CATS });
+  res.json({ list: list.map((x) => gsBcView(x, req.user)), canSend: !!s, audience: s ? gsBcAudience(p).length - 1 : 0, ...(s ? { pid, ...gsJoinStat(p) } : {}), today: s ? db.gsBc.filter((x) => x.pid === pid && x.role !== 'mpdo' && x.createdAt >= gsIstDay0(now())).length : 0, perDay: GS_BC_DAY, cats: GS_BC_CATS });
 });
 app.get('/api/gs/bc/:id', auth, (req, res) => {
   if (!gsOn(res)) return;
@@ -5256,7 +5263,7 @@ app.post('/api/gs/bc/:id/heard', auth, (req, res) => {
 });
 app.post('/api/gs/bc/:id/remind', auth, (req, res) => { // once: only to those who have not heard it yet
   const bc = db.gsBc.find((x) => x.id === req.params.id && !x.removed), o = gsBcSender(req.user);
-  if (!bc || !o || o.p.id !== bc.pid) return res.status(404).json({ error: 'Not found.' });
+  if (!bc || !o || o.p.id !== bc.pid || bc.role === 'mpdo') return res.status(404).json({ error: 'Not found.' });
   if (bc.reminded) return res.status(409).json({ error: 'You already reminded them once.' });
   if (now() - bc.createdAt < 30 * 60000) return res.status(400).json({ error: 'Wait 30 minutes after sending, then remind.' });
   const h = gsIstHour(now()); if (bc.cat !== 'urgent' && (h >= 21 || h < 6)) return res.status(400).json({ error: 'Not between 9 pm and 6 am. Remind them in the morning.' });
@@ -5265,7 +5272,7 @@ app.post('/api/gs/bc/:id/remind', auth, (req, res) => { // once: only to those w
 });
 app.post('/api/gs/bc/:id/remove', auth, (req, res) => {
   const bc = db.gsBc.find((x) => x.id === req.params.id), o = gsOfficial(req.user);
-  if (!bc || !o || o.p.id !== bc.pid || !(bc.by === req.user.id || GS_HEAD.includes(o.m.role))) return res.status(404).json({ error: 'Not found.' });
+  if (!bc || !o || o.p.id !== bc.pid || bc.role === 'mpdo' || !(bc.by === req.user.id || GS_HEAD.includes(o.m.role))) return res.status(404).json({ error: 'Not found.' });
   bc.removed = { at: now(), by: 'team' }; save(); if (bc.voice) deleteChatFile(bc.voice.id).catch?.(() => {});
   res.json({ ok: true });
 });
@@ -5297,6 +5304,233 @@ app.post('/admin/api/gs/bc/:id/remove', adminAuth, (req, res) => {
   try { audit(req.admin, 'gs-bc-remove', bc.id, ((gsP(bc.pid) || {}).name || '') + ' · ' + (bc.text || '')); } catch { /* optional */ }
   const u = userById(bc.by); if (u) pushTo(u, { type: 'msg', title: '📢 Announcement removed', body: 'The Maata team removed one announcement (rules: no vote-asking, no party campaign, no abuse).', tag: 'gs-team', url: '/?gsdesk=1' }).catch(() => {});
   res.json({ ok: true });
+});
+
+// ================= v436 🏛️ MPDO desk: an approved officer sends from their own Maata account (+ PIN) =================
+// → to the sarpanches of their mandal: circular · meeting notice (will come / cannot come) · "send me this information" · urgent alert
+// → to the people, panchayat-wise: a voice announcement in every chosen village (the same player, ✓ heard and 🚩 report as the sarpanch's)
+// Safety: only an officer the Maata admin approved, tied to one phone number and area; a PIN for every send; daily limits; every message in the
+// admin audit; the admin's 🗳️ election mode allows only urgent and health announcements to the people. Officers never see citizens' names or numbers.
+const GS_OFF_KINDS = { circular: ['📄', 'సర్క్యులర్', 'Circular'], meeting: ['📅', 'మీటింగ్ నోటీసు', 'Meeting notice'], ask: ['📊', 'సమాచారం కావాలి', 'Information needed'], urgent: ['🚨', 'అత్యవసరం', 'Urgent'] };
+const GS_OFF_DAY_PEOPLE = 3, GS_OFF_DAY_HEADS = 10, GS_OFF_KEEP = 60 * 864e5;
+const gsElection = () => { const m = (db.meta || []).find((x) => x.id === 'gsElection'); return !!(m && m.on); };
+const gsPhone10 = (x) => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 10 ? d.slice(-10) : ''; };
+function gsOffOf(u) { // the officer record this Maata account may send for (admin turned "can send" on for this phone)
+  const ph = gsPhone10(u && u.phone); if (!ph) return null;
+  return db.gsOff.find((o) => o.send && !o.revoked && (!o.until || now() < o.until) && gsPhone10(o.phone) === ph) || null;
+}
+const gsOffWho = (o) => (o.desig || 'MPDO') + (o.mandals && o.mandals.length === 1 ? ' · ' + o.mandals[0] : o.district ? ' · ' + o.district : '');
+function gsOffHeads(p) { // who receives a circular for one panchayat: sarpanch, assistants, secretary
+  return (p.members || []).filter((m) => m.status === 'active' && (GS_HEAD.includes(m.role) || m.role === 'secretary')).map((m) => userById(m.userId)).filter(Boolean);
+}
+const gsOffSig = (vid) => crypto.createHmac('sha256', JWT_SECRET).update('gsoff:' + vid).digest('hex').slice(0, 32);
+async function gsOffPinOk(o, pin, res) {
+  if (!o.pinHash) { res.status(403).json({ error: 'Ask the Maata team to set your PIN first.' }); return false; }
+  const t = offPinTries.get(o.id) || { n: 0, at: 0 }; if (t.n >= 5 && now() - t.at < 15 * 60e3) { res.status(429).json({ error: 'Too many wrong PINs. Try again after 15 minutes.' }); return false; }
+  if (!(await bcrypt.compare(String(pin || ''), o.pinHash))) { offPinTries.set(o.id, { n: t.n + 1, at: now() }); res.status(401).json({ error: 'Wrong PIN.', wrongPin: true }); return false; }
+  offPinTries.delete(o.id); return true;
+}
+function gsOffRow(m, pid) { return (m.rx = m.rx || {})[pid] = m.rx[pid] || {}; }
+function gsOffMsgView(m, forOff) { // the officer's view: per panchayat — seen / will come / reply / relayed / heard %
+  const p0 = m.pids.map((id) => gsP(id)).filter(Boolean), K = GS_OFF_KINDS[m.kind] || GS_OFF_KINDS.circular, c = gsBcCat(m.cat);
+  const base = { id: m.id, aud: m.aud, kind: m.kind || '', cat: m.cat || '', e: m.aud === 'people' ? c[0] : K[0], te: m.aud === 'people' ? c[1] : K[1], en: m.aud === 'people' ? c[2] : K[2],
+    title: m.title || '', text: m.text || '', dur: m.dur || 0, voice: m.voice ? { id: m.voice.id, mime: m.voice.mime } : null, photo: m.photo ? { id: m.photo.id, mime: m.photo.mime } : null,
+    meet: m.meet || null, relay: !!m.relay, at: m.sentAt || m.at || m.createdAt, sched: !m.sentAt ? m.at || null : null, sent: !!m.sentAt, removed: !!m.removed, who: m.who || '', n: p0.length };
+  if (!forOff) return base;
+  const rows = p0.map((p) => {
+    const r = (m.rx || {})[p.id] || {}, sp = (p.members || []).find((x) => x.role === 'sarpanch' && x.status === 'active'), spu = sp && userById(sp.userId);
+    const row = { pid: p.id, name: p.name, mandal: p.mandal || '', sarpanch: p.spName || (spu && spu.name) || '', seen: r.seen || null, rsvp: r.rsvp || '', note: r.note || '', relayed: r.relayed || null,
+      reply: r.reply ? { text: r.reply.text || '', at: r.reply.at, photo: r.reply.photo ? { id: r.reply.photo.id, mime: r.reply.photo.mime } : null, voice: r.reply.voice ? { id: r.reply.voice.id, mime: r.reply.voice.mime } : null, dur: r.reply.dur || 0 } : null };
+    if (m.aud === 'people') { const bc = db.gsBc.find((x) => x.gid === m.id && x.pid === p.id); row.to = bc ? (bc.to || []).length : 0; row.heard = bc ? (bc.heard || []).length : 0; row.reports = bc ? (bc.reports || []).length : 0; }
+    return row;
+  });
+  const S = { n: rows.length, seen: rows.filter((r) => r.seen).length, yes: rows.filter((r) => r.rsvp === 'yes').length, no: rows.filter((r) => r.rsvp === 'no').length, replies: rows.filter((r) => r.reply).length, relayed: rows.filter((r) => r.relayed).length,
+    to: rows.reduce((a, r) => a + (r.to || 0), 0), heard: rows.reduce((a, r) => a + (r.heard || 0), 0), reports: rows.reduce((a, r) => a + (r.reports || 0), 0) };
+  return { ...base, rows, stats: S, reminded: m.reminded || [] };
+}
+function gsOffPing(m) { try { const u = userById(m.by); if (u) io.to('user:' + u.id).emit('gs:offstat', { id: m.id }); } catch { /* optional */ } }
+function gsOffSay(m, again) {
+  const K = GS_OFF_KINDS[m.kind] || GS_OFF_KINDS.circular;
+  const say = (again ? 'గుర్తు చేస్తున్నాం. ' : '') + 'ఎం పి డి ఓ కార్యాలయం నుండి కొత్త ' + K[1] + '. ' + (m.title ? m.title.slice(0, 80) + '. ' : '') + (m.meet && m.meet.at ? 'తేదీ ' + new Date(m.meet.at + 5.5 * 3600e3).toISOString().slice(0, 10).split('-').reverse().join(' ') + '. ' : '') + (m.voice ? 'ఇప్పుడు వారి మాట వినండి.' : m.text ? m.text.slice(0, 140) : '');
+  const sayEn = (again ? 'Reminder. ' : '') + 'New ' + K[2].toLowerCase() + ' from the MPDO office.' + (m.voice ? ' Listen to the message.' : '');
+  return { say, sayEn };
+}
+function gsOffDeliver(m, onlyPids, again) {
+  m.sentAt = m.sentAt || now();
+  if (m.aud === 'people') { // one announcement per village (the people's usual player); the shared voice file stays until the officer's message is removed
+    for (const pid of m.pids) {
+      const p = gsP(pid); if (!p || p.status !== 'approved') continue;
+      const to = gsBcAudience(p).filter((id) => id !== m.by);
+      const bc = { id: newId(), gid: m.id, pid, by: m.by, role: 'mpdo', byRole: 'mpdo', who: m.who, cat: m.cat, text: m.text || '', ...(m.voice ? { voice: m.voice } : {}), dur: m.dur || 0, to, heard: [], pushed: 0, reports: [], createdAt: now() };
+      db.gsBc.push(bc); gsBcSend(bc, p, to);
+    }
+    save(); gsOffPing(m); return;
+  }
+  const { say, sayEn } = gsOffSay(m, again), K = GS_OFF_KINDS[m.kind] || GS_OFF_KINDS.circular;
+  const audio = m.voice ? PUB() + '/api/gs/ofv/' + m.voice.id + '?s=' + gsOffSig(m.voice.id) : '';
+  for (const pid of onlyPids || m.pids) {
+    const p = gsP(pid); if (!p) continue;
+    for (const u of gsOffHeads(p)) {
+      const loud = m.kind === 'urgent' || !gsNight();
+      io.to('user:' + u.id).emit('gs:circ', { id: m.id, kind: m.kind, e: K[0], title: m.title || K[1], who: m.who, say: loud && u.voiceAlerts !== false ? say : '', sayEn: loud ? sayEn : '' });
+      if (!hasPush(u)) continue;
+      const title = (again ? '🔁 ' : m.kind === 'urgent' ? '🚨 ' : '🏛️ ') + m.who + ' · ' + K[1], body = (m.title || '') + (m.text ? ' · ' + m.text.slice(0, 80) : '') + (m.voice ? ' · ▶ ' + Math.max(1, m.dur || 0) + 's' : '');
+      if (loud && u.voiceAlerts !== false) pushTo(u, { type: 'order_alert', kind: 'gsbc', title, body, tag: 'gscirc-' + m.id, url: '/?gscirc=' + m.id, say, sayEn, lang: 'te', audio }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {});
+      else pushTo(u, { type: 'msg', title, body, tag: 'gscirc-' + m.id, url: '/?gscirc=' + m.id }).catch(() => {});
+    }
+  }
+  save(); gsOffPing(m);
+}
+app.get('/api/gs/ofv/:vid', (req, res) => { // the officer's recorded voice for the phone's alert player (signed link)
+  const vid = String(req.params.vid || ''), sig = String(req.query.s || '');
+  if (!sig || sig.length !== 32 || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(gsOffSig(vid)))) return res.status(404).end();
+  const m = db.gsOffMsg.find((x) => x.voice && x.voice.id === vid && !x.removed); if (!m) return res.status(404).end();
+  const f = m.voice; res.setHeader('Content-Type', f.mime); res.setHeader('Content-Length', f.size); res.setHeader('Cache-Control', 'private, max-age=86400');
+  const st = chatFileStream(f.id, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
+});
+function gsOffFileFor(viewer, id) { // circular voice / photo, and the sarpanch replies: the officer, the heads of a receiving panchayat, the admin
+  for (const m of db.gsOffMsg) {
+    if (m.removed) continue;
+    const isOff = m.by === viewer.id || !!viewer.admin;
+    if ((m.voice && m.voice.id === id) || (m.photo && m.photo.id === id)) { if (isOff || m.pids.some((pid) => { const p = gsP(pid); return p && gsOffHeads(p).some((u) => u.id === viewer.id); })) return m.voice && m.voice.id === id ? m.voice : m.photo; return null; }
+    for (const [pid, r] of Object.entries(m.rx || {})) {
+      const f = r.reply && ((r.reply.photo && r.reply.photo.id === id && r.reply.photo) || (r.reply.voice && r.reply.voice.id === id && r.reply.voice));
+      if (f) { const p = gsP(pid); return isOff || (p && gsOffHeads(p).some((u) => u.id === viewer.id)) ? f : null; }
+    }
+  }
+  return null;
+}
+app.get('/api/gs/off/me', auth, (req, res) => {
+  if (!gsOn(res)) return;
+  const o = gsOffOf(req.user); if (!o) return res.status(403).json({ error: 'This Maata account is not an approved officer.' });
+  const ps = gsOffArea(o), t0 = gsIstDay0(now());
+  const panch = ps.map((p) => ({ id: p.id, name: p.name, mandal: p.mandal || '', joined: gsBcAudience(p).length, heads: gsOffHeads(p).length })).sort((a, b) => a.name.localeCompare(b.name));
+  const mine = db.gsOffMsg.filter((m) => m.offId === o.id && !m.removed && now() - m.createdAt < GS_OFF_KEEP).sort((a, b) => b.createdAt - a.createdAt).slice(0, 40);
+  res.json({ off: { name: o.name, desig: o.desig, district: o.district, mandals: o.mandals || [], who: gsOffWho(o) }, pin: !!o.pinHash, election: gsElection(), panch,
+    joined: panch.reduce((a, p) => a + p.joined, 0), heads: panch.reduce((a, p) => a + p.heads, 0), cats: GS_BC_CATS, kinds: GS_OFF_KINDS,
+    today: { people: db.gsOffMsg.filter((m) => m.offId === o.id && m.aud === 'people' && m.createdAt >= t0).length, heads: db.gsOffMsg.filter((m) => m.offId === o.id && m.aud === 'heads' && m.createdAt >= t0).length }, perDay: { people: GS_OFF_DAY_PEOPLE, heads: GS_OFF_DAY_HEADS },
+    list: mine.map((m) => gsOffMsgView(m, true)) });
+});
+app.post('/api/gs/off/send', auth, async (req, res) => {
+  if (!gsOn(res)) return;
+  const o = gsOffOf(req.user); if (!o) return res.status(403).json({ error: 'This Maata account is not an approved officer.' });
+  const b = req.body || {}, aud = b.aud === 'people' ? 'people' : 'heads';
+  const area = new Set(gsOffArea(o).map((p) => p.id)), pids = [...new Set((Array.isArray(b.pids) ? b.pids : []).map(String))].filter((id) => area.has(id)).slice(0, 500);
+  if (!pids.length) return res.status(400).json({ error: 'Choose at least one panchayat.' });
+  const kind = aud === 'heads' ? (GS_OFF_KINDS[b.kind] ? b.kind : '') : '', cat = aud === 'people' ? (GS_BC_CATS[b.cat] ? b.cat : '') : '';
+  if (aud === 'heads' && !kind) return res.status(400).json({ error: 'Choose the type: circular, meeting, information or urgent.' });
+  if (aud === 'people' && !cat) return res.status(400).json({ error: 'Choose what it is about.' });
+  if (aud === 'people' && gsElection() && !['urgent', 'health'].includes(cat)) return res.status(403).json({ error: '🗳️ Election code is on: only 🚨 urgent and 🏥 health announcements can go to the people now.' });
+  const title = String(b.title || '').trim().replace(/\s+/g, ' ').slice(0, 100), text = String(b.text || '').trim().replace(/[ \t]+/g, ' ').slice(0, aud === 'people' ? 160 : 600);
+  let meet = null;
+  if (kind === 'meeting') { const at = Number(b.meet && b.meet.at), place = String((b.meet && b.meet.place) || '').trim().slice(0, 80); if (!at || at < now() || at > now() + 90 * 864e5) return res.status(400).json({ error: 'Choose the meeting date and time.' }); if (!place) return res.status(400).json({ error: 'Write where the meeting is.' }); meet = { at, place }; }
+  let at = Number(b.at) || 0; if (at && at < now() + 60e3) at = 0; if (at > now() + 7 * 864e5) return res.status(400).json({ error: 'You can schedule up to 7 days ahead.' });
+  const urgent = kind === 'urgent' || cat === 'urgent';
+  if (aud === 'people' && !urgent) { const h = gsIstHour(at || now()); if (h >= 21 || h < 6) return res.status(400).json({ error: 'People are not disturbed between 9 pm and 6 am. Choose a time in the morning (or 🚨 Urgent for a real emergency).', needTime: true }); }
+  const t0 = gsIstDay0(now()), cnt = db.gsOffMsg.filter((m) => m.offId === o.id && m.aud === aud && m.createdAt >= t0).length;
+  if (cnt >= (aud === 'people' ? GS_OFF_DAY_PEOPLE : GS_OFF_DAY_HEADS)) return res.status(429).json({ error: 'Daily limit reached (' + (aud === 'people' ? GS_OFF_DAY_PEOPLE + ' announcements to the people' : GS_OFF_DAY_HEADS + ' messages to sarpanches') + '). Try again tomorrow.' });
+  if (!(await gsOffPinOk(o, b.pin, res))) return;
+  const voice = b.voice ? gsFileOk(b.voice, req.user, ['audio/']) : null, photo = aud === 'heads' && b.photo ? gsFileOk(b.photo, req.user, ['image/']) : null;
+  if (voice && voice.size > 2.5 * 1024 * 1024) return res.status(400).json({ error: 'The voice is too long. Up to 60 seconds.' });
+  if (!voice && text.length < 3 && title.length < 3) return res.status(400).json({ error: 'Record your voice (or write a few words).' });
+  const m = { id: newId(), offId: o.id, by: req.user.id, who: gsOffWho(o), aud, kind, cat, title, text, ...(voice ? { voice } : {}), ...(photo ? { photo } : {}), dur: Math.max(0, Math.min(60, Math.round(Number(b.dur) || 0))),
+    meet, relay: aud === 'heads' && !!b.relay, pids, at: at || null, rx: {}, createdAt: now() };
+  db.gsOffMsg.push(m); save();
+  try { audit('officer:' + o.name, 'gs-officer-send', aud + ' · ' + pids.length + ' panchayats', (title || text).slice(0, 80)); feed('gs', '🏛️ ' + m.who + ': ' + (aud === 'people' ? gsBcCat(cat)[2] + ' announcement' : GS_OFF_KINDS[kind][2]) + ' → ' + pids.length + ' panchayats' + (at ? ' (scheduled)' : '')); } catch { /* optional */ }
+  if (!at) gsOffDeliver(m);
+  res.json(gsOffMsgView(m, true));
+});
+app.get('/api/gs/off/msg/:id', auth, (req, res) => {
+  const m = db.gsOffMsg.find((x) => x.id === req.params.id && !x.removed), o = gsOffOf(req.user);
+  if (!m || !o || m.offId !== o.id) return res.status(404).json({ error: 'Not found.' });
+  res.json(gsOffMsgView(m, true));
+});
+app.post('/api/gs/off/msg/:id/remind', auth, (req, res) => { // to the sarpanches who have not seen / answered yet (once every 2 hours)
+  const m = db.gsOffMsg.find((x) => x.id === req.params.id && !x.removed), o = gsOffOf(req.user);
+  if (!m || !o || m.offId !== o.id || m.aud !== 'heads' || !m.sentAt) return res.status(404).json({ error: 'Not found.' });
+  const last = (m.reminded || []).slice(-1)[0] || 0; if (now() - last < 2 * 3600e3) return res.status(429).json({ error: 'You reminded them less than 2 hours ago.' });
+  const left = m.pids.filter((pid) => { const r = (m.rx || {})[pid] || {}; return m.kind === 'meeting' ? !r.rsvp : m.kind === 'ask' ? !r.reply : !r.seen; });
+  if (!left.length) return res.json({ ok: true, n: 0 });
+  (m.reminded = m.reminded || []).push(now()); gsOffDeliver(m, left, true); res.json({ ok: true, n: left.length });
+});
+app.post('/api/gs/off/msg/:id/remove', auth, (req, res) => {
+  const m = db.gsOffMsg.find((x) => x.id === req.params.id && !x.removed), o = gsOffOf(req.user);
+  if (!m || !o || m.offId !== o.id) return res.status(404).json({ error: 'Not found.' });
+  gsOffRemove(m, 'officer'); res.json({ ok: true });
+});
+function gsOffRemove(m, by) {
+  m.removed = { at: now(), by };
+  for (const bc of db.gsBc) if (bc.gid === m.id && !bc.removed) bc.removed = { at: now(), by };
+  if (m.voice) deleteChatFile(m.voice.id).catch?.(() => {}); if (m.photo) deleteChatFile(m.photo.id).catch?.(() => {});
+  save();
+}
+// --- the sarpanch side: circulars of my panchayat ---
+function gsCircOf(u) { const o = gsOfficial(u); return o && (GS_HEAD.includes(o.m.role) || o.m.role === 'secretary') ? o : null; }
+function gsCircView(m, p) { const r = (m.rx || {})[p.id] || {}; return { ...gsOffMsgView(m, false), mine: { seen: r.seen || null, rsvp: r.rsvp || '', note: r.note || '', relayed: r.relayed || null, reply: r.reply ? { text: r.reply.text || '', at: r.reply.at, photo: !!r.reply.photo, voice: !!r.reply.voice } : null } }; }
+app.get('/api/gs/circ', auth, (req, res) => {
+  if (!gsOn(res)) return;
+  const o = gsCircOf(req.user); if (!o) return res.json({ list: [] });
+  const list = db.gsOffMsg.filter((m) => m.aud === 'heads' && m.sentAt && !m.removed && m.pids.includes(o.p.id) && now() - m.sentAt < GS_OFF_KEEP).sort((a, b) => b.sentAt - a.sentAt).slice(0, 30);
+  res.json({ list: list.map((m) => gsCircView(m, o.p)) });
+});
+app.get('/api/gs/circ/:id', auth, (req, res) => {
+  const o = gsCircOf(req.user), m = db.gsOffMsg.find((x) => x.id === req.params.id && x.aud === 'heads' && !x.removed);
+  if (!o || !m || !m.pids.includes(o.p.id)) return res.status(404).json({ error: 'This message was removed or is not for your panchayat.' });
+  res.json(gsCircView(m, o.p));
+});
+app.post('/api/gs/circ/:id/:act', auth, (req, res) => {
+  const o = gsCircOf(req.user), m = db.gsOffMsg.find((x) => x.id === req.params.id && x.aud === 'heads' && !x.removed);
+  if (!o || !m || !m.pids.includes(o.p.id)) return res.status(404).json({ error: 'Not found.' });
+  const r = gsOffRow(m, o.p.id), b = req.body || {}, act = req.params.act;
+  if (!r.seen) { r.seen = now(); r.seenBy = req.user.id; }
+  if (act === 'rsvp') { if (m.kind !== 'meeting') return res.status(400).json({ error: 'Not a meeting.' }); r.rsvp = b.v === 'no' ? 'no' : 'yes'; r.note = String(b.note || '').trim().slice(0, 120); r.rsvpAt = now(); r.rsvpBy = req.user.id; }
+  else if (act === 'reply') {
+    const text = String(b.text || '').trim().slice(0, 600), photo = b.photo ? gsFileOk(b.photo, req.user, ['image/']) : null, voice = b.voice ? gsFileOk(b.voice, req.user, ['audio/']) : null;
+    if (!text && !photo && !voice) return res.status(400).json({ error: 'Write, add a photo or record your answer.' });
+    const old = r.reply; if (old) { if (old.photo && photo) deleteChatFile(old.photo.id).catch?.(() => {}); if (old.voice && voice) deleteChatFile(old.voice.id).catch?.(() => {}); }
+    r.reply = { text: text || (old && !photo && !voice ? old.text : text), ...(photo ? { photo } : old && old.photo ? { photo: old.photo } : {}), ...(voice ? { voice, dur: Math.max(0, Math.min(120, Math.round(Number(b.dur) || 0))) } : old && old.voice ? { voice: old.voice, dur: old.dur } : {}), at: now(), by: req.user.id };
+    const off = userById(m.by); if (off) pushTo(off, { type: 'msg', title: '📊 ' + o.p.name + ' · ' + gT2('జవాబు ఇచ్చారు', 'replied'), body: (m.title || '') + (text ? ' · ' + text.slice(0, 80) : ''), tag: 'gsoff-' + m.id, url: '/?offmsg=' + m.id }).catch(() => {});
+  }
+  else if (act !== 'seen') return res.status(400).json({ error: 'Unknown action.' });
+  save(); gsOffPing(m); res.json(gsCircView(m, o.p));
+});
+const gT2 = (te, en) => te + ' / ' + en;
+setInterval(() => { // ⏰ scheduled sends · 📅 the day before a meeting: remind the sarpanches who said "will come" or did not answer
+  const t = now();
+  for (const m of db.gsOffMsg) {
+    if (m.removed) continue;
+    if (!m.sentAt && m.at && m.at <= t) { if (gsOffOf(userById(m.by) || {})) gsOffDeliver(m); else { m.removed = { at: t, by: 'expired' }; save(); } continue; }
+    if (m.kind === 'meeting' && m.sentAt && m.meet && !m.meetRem && m.meet.at - t < 20 * 3600e3 && m.meet.at > t && t - m.sentAt > 6 * 3600e3) {
+      m.meetRem = t; const pids = m.pids.filter((pid) => ((m.rx || {})[pid] || {}).rsvp !== 'no'); if (pids.length) gsOffDeliver(m, pids, true);
+    }
+  }
+}, 30000).unref?.();
+// --- Maata admin: who may send, 🗳️ election mode, every officer message ---
+app.post('/admin/api/gsoff-send/:id', adminAuth, (req, res) => {
+  const o = db.gsOff.find((x) => x.id === req.params.id); if (!o) return res.status(404).json({ error: 'Not found.' });
+  const on = !!(req.body && req.body.on);
+  if (on && !gsPhone10(o.phone)) return res.status(400).json({ error: 'Add the officer\'s phone number first (their Maata login).' });
+  if (on && !o.pinHash) return res.status(400).json({ error: 'Set a PIN for this officer first.' });
+  o.send = on; save(); audit(req.admin, on ? 'gs-officer-send-on' : 'gs-officer-send-off', o.name + ' · ' + gsPhone10(o.phone)); res.json({ ok: true, send: on });
+});
+app.post('/admin/api/gsoff-edit/:id', adminAuth, async (req, res) => { // phone + PIN for the send permission
+  const o = db.gsOff.find((x) => x.id === req.params.id); if (!o) return res.status(404).json({ error: 'Not found.' });
+  const b = req.body || {};
+  if (b.phone !== undefined) { const ph = cleanMobile(b.phone) || ''; if (b.phone && !ph) return res.status(400).json({ error: 'Enter a valid mobile number.' }); o.phone = ph; if (!ph) o.send = false; }
+  if (b.pin) { const pin = String(b.pin).replace(/\D/g, ''); if (pin.length < 4 || pin.length > 8) return res.status(400).json({ error: 'PIN must be 4–8 digits.' }); o.pinHash = await bcrypt.hash(pin, 10); }
+  save(); audit(req.admin, 'gs-officer-edit', o.name); res.json(gsOffPub(o));
+});
+app.get('/admin/api/gs/election', adminAuth, (req, res) => res.json({ on: gsElection() }));
+app.post('/admin/api/gs/election', adminAuth, (req, res) => {
+  let m = (db.meta || []).find((x) => x.id === 'gsElection'); if (!m) { m = { id: 'gsElection' }; db.meta.push(m); }
+  m.on = !!(req.body && req.body.on); m.at = now(); save(); audit(req.admin, 'gs-election-' + (m.on ? 'on' : 'off'), ''); res.json({ on: m.on });
+});
+app.get('/admin/api/gs/offmsg', adminAuth, (req, res) => {
+  res.json(db.gsOffMsg.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 300).map((m) => { const v = gsOffMsgView(m, true); return { ...v, rows: undefined, off: (db.gsOff.find((x) => x.id === m.offId) || {}).name || '', removedBy: m.removed ? m.removed.by : '' }; }));
+});
+app.post('/admin/api/gs/offmsg/:id/remove', adminAuth, (req, res) => {
+  const m = db.gsOffMsg.find((x) => x.id === req.params.id); if (!m) return res.status(404).json({ error: 'Not found.' });
+  gsOffRemove(m, 'admin'); audit(req.admin, 'gs-officer-msg-remove', m.who + ' · ' + (m.title || m.text || '').slice(0, 60)); res.json({ ok: true });
 });
 
 // ⚡ v347 quick icons on the Chats screen: who I am (shop / captain / service provider), a ride going on now, small counts
@@ -8052,6 +8286,7 @@ table{border-collapse:collapse;width:100%;font-size:14.5px;margin:10px 0}th,td{b
 <p><b>Citizens:</b> when you join your Panchayat or ward, we keep the Panchayat you chose and your house or street detail if you give it. When you make a complaint, we keep its category, text, photo, voice note, ward and location (if you share it), and its status history. <b>Your complaint, name and phone number are visible to the Sarpanch / Councillor of that Panchayat and the helpers they add</b>, so they can solve it. You receive the Sarpanch's announcements; we record whether an announcement was delivered and heard.</p>
 <p><b>Sarpanches and Councillors:</b> when you register, we keep your name, title, Panchayat, photo and the ID document you upload. The ID is seen only by the Maata team for verification and is not shown to the public. Your announcements, complaint replies and "after" photos are shown to the people of your Panchayat.</p>
 <p><b>Government officers:</b> Maata may give an MPDO, District Panchayat Officer or Collector a private read-only dashboard. It shows <b>only numbers</b> for each Panchayat (complaints received and solved, time taken, members joined) and complaint reference numbers, category, ward and days open. <b>It never shows citizens' names, phone numbers, complaint photos or voice notes.</b></p>
+<p><b>Official announcements:</b> an officer whom Maata has verified and approved (for example an MPDO) may send circulars to the sarpanches of their area and voice or text announcements to the people who joined Grama Seva in those panchayats, from their own Maata account protected by a PIN. The officer sees only how many people heard an announcement in each panchayat — never who they are. Every such message is recorded, people can report a wrong or political message, and Maata may remove it. During an election code of conduct only urgent and health announcements are allowed.</p>
 <p>If you delete your account, your complaints are kept only as anonymous records for the Panchayat's statistics: your name, phone, house detail, location and voice notes are removed from them.</p>
 
 <h2 id="perm">3. Phone permissions</h2>
