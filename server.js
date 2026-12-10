@@ -537,7 +537,7 @@ app.get('/manifest.webmanifest', (req, res) => {
     shortcuts: [{ name: 'Maata AI', url: '/#chat=ai', icons: [{ src: '/icons/icon-192.png?v=5', sizes: '192x192' }] }, { name: 'Status', url: '/#tab=status', icons: [{ src: '/icons/icon-192.png?v=5', sizes: '192x192' }] }],
   });
 });
-const ICON_FILES = ['icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'badge-96.png', 'maata-logo.png', 'menu-icons.png', 'menu-auto.png', 'menu-settings.png', 'menu-secure.png', 'menu-communities.png', 'gs-lady.png'];
+const ICON_FILES = ['icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'badge-96.png', 'maata-logo.png', 'menu-icons.png', 'menu-auto.png', 'menu-settings.png', 'menu-secure.png', 'menu-communities.png', 'gs-lady.png', 'ls-mangala.webp', 'ls-purohit.webp', 'ls-catering.webp', 'ls-tent.webp', 'ls-sound.webp', 'ls-photo.webp', 'ls-decor.webp', 'ls-beauty.webp'];
 app.get('/icons/:f', (req, res) => {
   if (!ICON_FILES.includes(req.params.f)) return res.status(404).end();
   const p1 = path.join(PAGES, 'icons', req.params.f), p2 = path.join(PAGES, req.params.f);
@@ -2551,7 +2551,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 438;
+const MAATA_VERSION = 449;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -8851,20 +8851,37 @@ const LS_CATS = [
   ['dth', 'appliance', '📡', 'DTH / Dish mechanic', 'DTH / డిష్ మెకానిక్', 150, 600, 100, 0], // v435: dish fitting, signal / "no signal" fix, set-top box, cable, new connection
   ['bike', 'vehicle', '🏍️', 'Bike mechanic', 'బైక్ మెకానిక్', 300, 1200, 0, 90], ['car', 'vehicle', '🚗', 'Car mechanic', 'కార్ మెకానిక్', 800, 4000, 0, 180],
   ['puncture', 'vehicle', '🛞', 'Puncture', 'పంక్చర్', 100, 300, 0, 0], ['towing', 'vehicle', '🚛', 'Towing', 'టోయింగ్', 800, 3000, 0, 0],
-  ['salon', 'personal', '💈', 'Salon / haircut', 'సెలూన్', 100, 500, 0, 0], ['beauty', 'personal', '💇‍♀️', 'Beauty parlour', 'బ్యూటీ పార్లర్', 300, 2000, 0, 0],
+  ['salon', 'personal', '💈', 'Salon / haircut', 'సెలూన్', 100, 500, 0, 0], ['beauty', 'personal', '💇‍♀️', 'Beauty parlour', 'బ్యూటీ పార్లర్', 300, 8000, 0, 0], // v449: also bridal makeup (old 'makeup' merged in)
   ['makeup', 'personal', '💄', 'Bridal makeup', 'మేకప్', 1500, 8000, 0, 0],
   ['tutor', 'education', '📚', 'Home tutor', 'హోమ్ ట్యూటర్', 2000, 6000, 0, 0, 'per month'], ['online_tutor', 'education', '💻', 'Online tutor', 'ఆన్‌లైన్ ట్యూటర్', 1500, 5000, 0, 0, 'per month'],
   ['music', 'education', '🎵', 'Music classes', 'మ్యూజిక్ క్లాసులు', 1500, 4000, 0, 0, 'per month'],
-  ['photographer', 'events', '📸', 'Photographer', 'ఫోటోగ్రాఫర్', 3000, 25000, 0, 0, 'per event'], ['videographer', 'events', '🎥', 'Videographer', 'వీడియోగ్రాఫర్', 5000, 40000, 0, 0, 'per event'],
-  ['decoration', 'events', '🎊', 'Decoration', 'డెకరేషన్', 2000, 20000, 0, 0, 'per event'],
+  ['photographer', 'events', '📸', 'Photography & Videography', 'ఫోటోగ్రఫీ & వీడియోగ్రఫీ', 3000, 50000, 0, 0, 'per event'], // v446: one service for photo + video (old 'videographer' merged in) ['videographer', 'events', '🎥', 'Videographer', 'వీడియోగ్రాఫర్', 5000, 40000, 0, 0, 'per event'],
+  ['decoration', 'events', '🎊', 'Stage & Flower Decor', 'స్టేజ్ & పూల అలంకరణ', 2000, 50000, 0, 0, 'per event'], // v447: one service for stage + flower decoration (old 'flowers' merged in)
+  ['mangala', 'events', '🎺', 'Mangala vaidyam', 'మంగళ వాయిద్యం', 5000, 30000, 0, 0, 'per event'],
+  ['purohit', 'events', '🙏', 'Purohit / Pantulu', 'పురోహితులు / పంతులు', 1500, 10000, 0, 0, 'per function'], // v441: pelli, gruhapravesam, vratham, homam
+  ['catering', 'events', '🍛', 'Catering / Cook', 'క్యాటరింగ్ / వంట మేస్త్రీ', 150, 500, 0, 0, 'per plate'],
+  ['tent', 'events', '⛺', 'Tent house / Shamiana', 'టెంట్ హౌస్ / షామియానా', 3000, 25000, 0, 0, 'per event'],
+  ['sound', 'events', '🔊', 'Sound / DJ + Decoration lights', 'సౌండ్ సిస్టమ్ / DJ + డెకరేషన్ లైట్లు', 3000, 25000, 0, 0, 'per event'], // v445: + serial / focus lights
+  ['flowers', 'events', '💐', 'Flower decoration', 'పూల అలంకరణ', 3000, 30000, 0, 0, 'per event'], // v439: nadaswaram (sannayi) & dolu — weddings, gruhapravesam, temple festivals
   ['cleaning', 'other', '🧹', 'Home cleaning', 'ఇంటి క్లీనింగ్', 1000, 4000, 0, 90], ['pest', 'other', '🐜', 'Pest control', 'పెస్ట్ కంట్రోల్', 800, 3000, 0, 90],
   ['shifting', 'other', '🚚', 'Packers & shifting', 'ఇల్లు మార్చడం', 3000, 15000, 0, 0],
 ].map(([k, g, e, en, te, lo, hi, visit, remind, unit]) => ({ k, g, e, en, te, lo, hi, visit, remind, unit: unit || '' }));
+const LS_IMG = { mangala: '/icons/ls-mangala.webp', purohit: '/icons/ls-purohit.webp', catering: '/icons/ls-catering.webp', tent: '/icons/ls-tent.webp', sound: '/icons/ls-sound.webp', photographer: '/icons/ls-photo.webp', decoration: '/icons/ls-decor.webp', beauty: '/icons/ls-beauty.webp' }; // v440: a picture icon in place of the emoji (the emoji stays for titles and old phones)
+for (const c of LS_CATS) if (LS_IMG[c.k]) c.img = LS_IMG[c.k];
 const LS_ST = ['REQUESTED', 'ACCEPTED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED'];
 function lsMeta() { let m = db.meta.find((x) => x.id === 'ls'); if (!m) { m = { id: 'ls', createdAt: now(), seq: 1000, cities: [{ name: 'Chittoor', on: true }], off: {} }; db.meta.push(m); } m.cities = m.cities || []; m.off = m.off || {}; return m; }
 // removed from Local Services (owner's choice): 📚 Education (home tutor, online tutor, music classes) and 💈 Salon / haircut.
 // Kept in the list only so old bookings still show their name; they are not shown, booked or registered any more.
-const LS_REMOVED = new Set(['salon', 'tutor', 'online_tutor', 'music']);
+const LS_REMOVED = new Set(['salon', 'tutor', 'online_tutor', 'music', 'videographer', 'flowers', 'makeup']); // v446/v447/v449: merged into Photography & Videography / Stage & Flower Decor / Beauty parlour
+const LS_MERGED = { videographer: 'photographer', flowers: 'decoration', makeup: 'beauty' };
+setInterval(() => { // v446: providers who chose 'videographer' now offer 'Photography & Videography' (runs until nothing is left to move)
+  let ch = 0;
+  for (const p of db.providers || []) {
+    if ((p.cats || []).some((k) => LS_MERGED[k])) { p.cats = [...new Set(p.cats.map((k) => LS_MERGED[k] || k))]; ch++; }
+    for (const x of p.prices || []) if (x && LS_MERGED[x.cat]) { x.cat = LS_MERGED[x.cat]; ch++; }
+  }
+  if (ch) save();
+}, 60e3).unref?.();
 const LS_LIVE = LS_CATS.filter((c) => !LS_REMOVED.has(c.k));
 const lsCat = (k) => LS_CATS.find((c) => c.k === k) || null;
 const lsCatsOn = () => { const m = lsMeta(); return LS_LIVE.filter((c) => !m.off[c.k]); };
