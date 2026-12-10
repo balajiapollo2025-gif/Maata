@@ -1906,6 +1906,13 @@ function msgIdx() {
 const convMsgs = (a, b) => msgIdx().conv.get(convKey(a, b)) || [];
 const groupMsgs = (gid) => msgIdx().grp.get(gid) || [];
 function hasConversation(a, b) { return convMsgs(a, b).length > 0; }
+// v438 🛡️ Scam alert: two facts only Maata knows (no message text is sent anywhere — the check itself runs on the phone)
+const SCAM_REP_DAYS = 90;
+function scamSignals(u) {
+  const age = u.createdAt ? Math.floor((now() - u.createdAt) / 864e5) : 999, t0 = now() - SCAM_REP_DAYS * 864e5;
+  const reps = new Set(db.reports.filter((r) => r.target === u.id && r.ts >= t0 && /^🛡️|^scam/i.test(r.reason || '')).map((r) => r.reporter)).size;
+  return { ...(age < 7 ? { newAcct: age } : {}), ...(reps ? { scamReps: reps } : {}) };
+}
 function contactView(meUser, u, extra = {}) {
   const c = contactsOf(meUser).find((x) => x.id === u.id);
   const inContacts = !!c;
@@ -1913,6 +1920,7 @@ function contactView(meUser, u, extra = {}) {
     ...publicUser(u),
     displayName: (c && c.name) || u.name,
     inContacts,
+    ...(!inContacts && u.id !== meUser.id ? scamSignals(u) : {}), // v438 🛡️ for the on-phone scam alert: a brand-new account · reported as a scam by others
     ...(c && (c.first || c.last || c.company) ? { cFirst: c.first || '', cLast: c.last || '', cCompany: c.company || '' } : {}),
     blocked: blockedOf(meUser).includes(u.id),
     ...(inContacts ? presenceView(meUser, u) : { online: false, st: null, since: null, lastSeen: null }), /* v433: 🟢 active · 🟠 away · 📞 on a call · 🔴 offline + "last seen" */
@@ -2543,7 +2551,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 437;
+const MAATA_VERSION = 438;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
