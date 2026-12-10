@@ -2551,7 +2551,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 449;
+const MAATA_VERSION = 450;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -8867,7 +8867,7 @@ const LS_CATS = [
   ['shifting', 'other', '🚚', 'Packers & shifting', 'ఇల్లు మార్చడం', 3000, 15000, 0, 0],
 ].map(([k, g, e, en, te, lo, hi, visit, remind, unit]) => ({ k, g, e, en, te, lo, hi, visit, remind, unit: unit || '' }));
 const LS_IMG = { mangala: '/icons/ls-mangala.webp', purohit: '/icons/ls-purohit.webp', catering: '/icons/ls-catering.webp', tent: '/icons/ls-tent.webp', sound: '/icons/ls-sound.webp', photographer: '/icons/ls-photo.webp', decoration: '/icons/ls-decor.webp', beauty: '/icons/ls-beauty.webp' }; // v440: a picture icon in place of the emoji (the emoji stays for titles and old phones)
-for (const c of LS_CATS) if (LS_IMG[c.k]) c.img = LS_IMG[c.k];
+for (const c of LS_CATS) if (LS_IMG[c.k]) c.img = LS_IMG[c.k] + '?v=450'; // v450: new clearer pictures — the ?v makes phones fetch them again (icons are cached 7 days)
 const LS_ST = ['REQUESTED', 'ACCEPTED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED'];
 function lsMeta() { let m = db.meta.find((x) => x.id === 'ls'); if (!m) { m = { id: 'ls', createdAt: now(), seq: 1000, cities: [{ name: 'Chittoor', on: true }], off: {} }; db.meta.push(m); } m.cities = m.cities || []; m.off = m.off || {}; return m; }
 // removed from Local Services (owner's choice): 📚 Education (home tutor, online tutor, music classes) and 💈 Salon / haircut.
