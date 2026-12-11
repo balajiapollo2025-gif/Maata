@@ -2551,7 +2551,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 463;
+const MAATA_VERSION = 464;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -8872,7 +8872,7 @@ const LS_ST = ['REQUESTED', 'ACCEPTED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS', 
 function lsMeta() { let m = db.meta.find((x) => x.id === 'ls'); if (!m) { m = { id: 'ls', createdAt: now(), seq: 1000, cities: [{ name: 'Chittoor', on: true }], off: {} }; db.meta.push(m); } m.cities = m.cities || []; m.off = m.off || {}; return m; }
 // removed from Local Services (owner's choice): 📚 Education (home tutor, online tutor, music classes) and 💈 Salon / haircut.
 // Kept in the list only so old bookings still show their name; they are not shown, booked or registered any more.
-const LS_REMOVED = new Set(['salon', 'tutor', 'online_tutor', 'music', 'videographer', 'flowers', 'makeup']); // v446/v447/v449: merged into Photography & Videography / Stage & Flower Decor / Beauty parlour
+const LS_REMOVED = new Set(['salon', 'tutor', 'online_tutor', 'music', 'videographer', 'flowers', 'makeup', 'cleaning', 'pest', 'shifting']); // v464: Cleaning & more removed // v446/v447/v449: merged into Photography & Videography / Stage & Flower Decor / Beauty parlour
 const LS_MERGED = { videographer: 'photographer', flowers: 'decoration', makeup: 'beauty' };
 setInterval(() => { // v446: providers who chose 'videographer' now offer 'Photography & Videography' (runs until nothing is left to move)
   let ch = 0;
