@@ -537,7 +537,7 @@ app.get('/manifest.webmanifest', (req, res) => {
     shortcuts: [{ name: 'Maata AI', url: '/#chat=ai', icons: [{ src: '/icons/icon-192.png?v=5', sizes: '192x192' }] }, { name: 'Status', url: '/#tab=status', icons: [{ src: '/icons/icon-192.png?v=5', sizes: '192x192' }] }],
   });
 });
-const ICON_FILES = ['icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'badge-96.png', 'maata-logo.png', 'menu-icons.png', 'menu-auto.png', 'menu-settings.png', 'menu-secure.png', 'menu-communities.png', 'gs-lady.png', 'ls-mangala.webp', 'ls-purohit.webp', 'ls-catering.webp', 'ls-tent.webp', 'ls-sound.webp', 'ls-photo.webp', 'ls-decor.webp', 'ls-beauty.webp', 'ls-plumber.webp', 'ls-electrician.webp', 'ls-carpenter.webp', 'ls-painter.webp'];
+const ICON_FILES = ['icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'badge-96.png', 'maata-logo.png', 'menu-icons.png', 'menu-auto.png', 'menu-settings.png', 'menu-secure.png', 'menu-communities.png', 'gs-lady.png', 'ls-mangala.webp', 'ls-purohit.webp', 'ls-catering.webp', 'ls-tent.webp', 'ls-sound.webp', 'ls-photo.webp', 'ls-decor.webp', 'ls-beauty.webp', 'ls-plumber.webp', 'ls-electrician.webp', 'ls-carpenter.webp', 'ls-painter.webp', 'ls-ac.webp', 'ls-fridge.webp', 'ls-washing.webp', 'ls-dth.webp', 'ls-ro.webp', 'ls-tv.webp', 'ls-bike.webp', 'ls-car.webp'];
 app.get('/icons/:f', (req, res) => {
   if (!ICON_FILES.includes(req.params.f)) return res.status(404).end();
   const p1 = path.join(PAGES, 'icons', req.params.f), p2 = path.join(PAGES, req.params.f);
@@ -2551,7 +2551,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 454;
+const MAATA_VERSION = 463;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -8866,8 +8866,8 @@ const LS_CATS = [
   ['cleaning', 'other', '🧹', 'Home cleaning', 'ఇంటి క్లీనింగ్', 1000, 4000, 0, 90], ['pest', 'other', '🐜', 'Pest control', 'పెస్ట్ కంట్రోల్', 800, 3000, 0, 90],
   ['shifting', 'other', '🚚', 'Packers & shifting', 'ఇల్లు మార్చడం', 3000, 15000, 0, 0],
 ].map(([k, g, e, en, te, lo, hi, visit, remind, unit]) => ({ k, g, e, en, te, lo, hi, visit, remind, unit: unit || '' }));
-const LS_IMG = { mangala: '/icons/ls-mangala.webp', purohit: '/icons/ls-purohit.webp', catering: '/icons/ls-catering.webp', tent: '/icons/ls-tent.webp', sound: '/icons/ls-sound.webp', photographer: '/icons/ls-photo.webp', decoration: '/icons/ls-decor.webp', beauty: '/icons/ls-beauty.webp', plumber: '/icons/ls-plumber.webp', electrician: '/icons/ls-electrician.webp', carpenter: '/icons/ls-carpenter.webp', painter: '/icons/ls-painter.webp' }; // v440: a picture icon in place of the emoji (the emoji stays for titles and old phones)
-for (const c of LS_CATS) if (LS_IMG[c.k]) c.img = LS_IMG[c.k] + '?v=450'; // v450: new clearer pictures — the ?v makes phones fetch them again (icons are cached 7 days)
+const LS_IMG = { mangala: '/icons/ls-mangala.webp', purohit: '/icons/ls-purohit.webp', catering: '/icons/ls-catering.webp', tent: '/icons/ls-tent.webp', sound: '/icons/ls-sound.webp', photographer: '/icons/ls-photo.webp', decoration: '/icons/ls-decor.webp', beauty: '/icons/ls-beauty.webp', plumber: '/icons/ls-plumber.webp', electrician: '/icons/ls-electrician.webp', carpenter: '/icons/ls-carpenter.webp', painter: '/icons/ls-painter.webp', ac: '/icons/ls-ac.webp', fridge: '/icons/ls-fridge.webp', washing: '/icons/ls-washing.webp', dth: '/icons/ls-dth.webp', ro: '/icons/ls-ro.webp', tv: '/icons/ls-tv.webp', bike: '/icons/ls-bike.webp', car: '/icons/ls-car.webp' }; // v440: a picture icon in place of the emoji (the emoji stays for titles and old phones)
+for (const c of LS_CATS) if (LS_IMG[c.k]) c.img = LS_IMG[c.k] + '?v=458'; // v450: new clearer pictures — the ?v makes phones fetch them again (icons are cached 7 days)
 const LS_ST = ['REQUESTED', 'ACCEPTED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED'];
 function lsMeta() { let m = db.meta.find((x) => x.id === 'ls'); if (!m) { m = { id: 'ls', createdAt: now(), seq: 1000, cities: [{ name: 'Chittoor', on: true }], off: {} }; db.meta.push(m); } m.cities = m.cities || []; m.off = m.off || {}; return m; }
 // removed from Local Services (owner's choice): 📚 Education (home tutor, online tutor, music classes) and 💈 Salon / haircut.
