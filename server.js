@@ -9338,6 +9338,15 @@ app.post('/admin/api/ls/providers/:id/:act', adminAuth, (req, res) => {
   if (u && act !== 'idok') pushTo(u, { type: 'msg', title: act === 'approve' ? '🎉 You are live on Maata Local Services' : act === 'reject' ? '❌ Provider request not approved' : '⏸️ Your provider account is on hold', body: act === 'approve' ? 'Turn 🟢 Online to get jobs.' : reason, tag: 'lsprov' }).catch(() => {});
   if (u) io.to('user:' + u.id).emit('ls:me', {}); res.json(lsProOut(p));
 });
+// v470: 🗑️ admin deletes a provider profile for good (the Maata account stays; past bookings stay for records)
+app.delete('/admin/api/ls/providers/:id', adminAuth, (req, res) => {
+  const p = lsProv(req.params.id); if (!p) return res.status(404).json({ error: 'Provider not found.' });
+  const act = db.lsBookings.filter((b) => b.provId === p.id && ['ACCEPTED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS'].includes(b.status)).length;
+  if (act) return res.status(409).json({ error: act + ' booking(s) are going on with this provider. Finish or cancel them first.' });
+  for (const b of db.lsBookings) if (b.status === 'REQUESTED' && (b.offeredTo || []).includes?.(p.id)) b.offeredTo = b.offeredTo.filter((x) => x !== p.id);
+  db.providers = db.providers.filter((x) => x.id !== p.id); audit(req.admin, 'ls-delete', p.name, ''); save();
+  io.to('user:' + p.id).emit('ls:me', {}); res.json({ ok: true });
+});
 app.get('/admin/api/ls/bookings', adminAuth, (req, res) => {
   const st = String(req.query.status || ''); res.json(db.lsBookings.filter((b) => !st || b.status === st || (st === 'sos' && (b.sos || []).length) || (st === 'reopen' && b.reopenOf)).slice(-300).reverse()
     .map((b) => ({ ...lsOut(b, true), custName: (userById(b.custId) || {}).name || '', custPhone: (userById(b.custId) || {}).phone || '', provPhone: (userById(b.provId) || {}).phone || '', sos: b.sos || [] })));
@@ -9947,6 +9956,11 @@ app.post('/admin/api/jobs/:id', adminAuth, (req, res) => {
   if (was === 'held' && s === 'open') { jobTell(j.by, '✅ Your job is live', j.title, '/?job=' + j.id); jobAlertWorkers(j); save(); }
   if (s === 'removed') jobTell(j.by, '🚫 Your job was removed', j.title + ' · it broke the Local Jobs rules', '/?jobs=mine');
   res.json({ ok: true });
+});
+// v470: 🗑️ admin deletes a job post for good (with its applications)
+app.delete('/admin/api/jobs/:id', adminAuth, (req, res) => {
+  const j = jobById(req.params.id); if (!j) return res.status(404).json({ error: 'Job not found.' });
+  db.jobs = db.jobs.filter((x) => x.id !== j.id); db.jobApps = db.jobApps.filter((a) => a.jobId !== j.id); audit(req.admin || 'admin', 'job-delete', j.title); save(); res.json({ ok: true });
 });
 // ==================== 📍 TEAM TRACKING (field staff: loans, collections, sales, service) ====================
 // A company makes a team, adds staff, and admins (manager / general manager) see where on-duty staff are.
