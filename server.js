@@ -2551,7 +2551,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 464;
+const MAATA_VERSION = 466;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -8868,6 +8868,39 @@ const LS_CATS = [
 ].map(([k, g, e, en, te, lo, hi, visit, remind, unit]) => ({ k, g, e, en, te, lo, hi, visit, remind, unit: unit || '' }));
 const LS_IMG = { mangala: '/icons/ls-mangala.webp', purohit: '/icons/ls-purohit.webp', catering: '/icons/ls-catering.webp', tent: '/icons/ls-tent.webp', sound: '/icons/ls-sound.webp', photographer: '/icons/ls-photo.webp', decoration: '/icons/ls-decor.webp', beauty: '/icons/ls-beauty.webp', plumber: '/icons/ls-plumber.webp', electrician: '/icons/ls-electrician.webp', carpenter: '/icons/ls-carpenter.webp', painter: '/icons/ls-painter.webp', ac: '/icons/ls-ac.webp', fridge: '/icons/ls-fridge.webp', washing: '/icons/ls-washing.webp', dth: '/icons/ls-dth.webp', ro: '/icons/ls-ro.webp', tv: '/icons/ls-tv.webp', bike: '/icons/ls-bike.webp', car: '/icons/ls-car.webp' }; // v440: a picture icon in place of the emoji (the emoji stays for titles and old phones)
 for (const c of LS_CATS) if (LS_IMG[c.k]) c.img = LS_IMG[c.k] + '?v=458'; // v450: new clearer pictures — the ?v makes phones fetch them again (icons are cached 7 days)
+
+// v466: 💰 suggested jobs + usual prices for each service (filled in for the provider, who can change them),
+// the most a provider may ask as visit charge, and "package" services (events, beauty) that have no visit charge.
+const LS_PKG = new Set(['beauty', 'photographer', 'decoration', 'mangala', 'purohit', 'catering', 'tent', 'sound']);
+const LS_VMAX = { electrician: 300, plumber: 300, carpenter: 300, painter: 300, ac: 300, fridge: 300, washing: 300, tv: 300, ro: 300, dth: 300, bike: 200, car: 500, puncture: 100, towing: 500 };
+const LS_JOBS = {
+  ac: [['AC service (cleaning)', 400, 700], ['Gas filling', 2000, 3500], ['New AC fitting', 1200, 1800], ['AC removal', 500, 800], ['PCB repair', 1500, 4000]],
+  fridge: [['Gas filling', 1200, 2500], ['Thermostat change', 400, 800], ['Relay / capacitor', 300, 600], ['Compressor change', 3500, 7000]],
+  washing: [['Motor repair', 800, 2000], ['Drain / pump fix', 400, 900], ['Belt change', 250, 500], ['PCB repair', 1200, 3500]],
+  tv: [['Backlight repair', 800, 2500], ['Power board repair', 800, 2000], ['Wall mount fitting', 300, 600]],
+  dth: [['Dish setting / signal fix', 150, 300], ['New dish fitting', 300, 600], ['Cable / LNB change', 200, 500]],
+  ro: [['RO service', 300, 600], ['Filter set change', 800, 1800], ['Membrane change', 1500, 2500], ['New RO fitting', 300, 500]],
+  electrician: [['Fan fitting', 150, 300], ['Switch board repair', 100, 250], ['Wiring (per point)', 150, 400], ['Inverter fitting', 300, 800], ['Light fitting', 100, 250]],
+  plumber: [['Tap fitting', 100, 250], ['Leakage repair', 200, 600], ['Tank cleaning', 500, 1200], ['Motor fitting', 400, 900], ['Toilet / basin fitting', 500, 1200]],
+  carpenter: [['Door / lock repair', 200, 500], ['Furniture repair', 300, 1000], ['Kitchen cupboard work', 1500, 6000]],
+  painter: [['One room painting', 3000, 8000], ['Full house painting', 15000, 60000], ['Waterproofing (per sq ft)', 25, 60]],
+  bike: [['General service', 350, 700], ['Puncture', 80, 150], ['Clutch / brake work', 150, 400], ['Battery change (labour)', 100, 250]],
+  car: [['General service', 1500, 4000], ['Battery jump start', 300, 600], ['Brake pads change', 800, 2000], ['AC gas filling', 1500, 3000]],
+  puncture: [['Bike puncture', 80, 150], ['Car puncture (tubeless)', 150, 300]],
+  towing: [['Bike towing (city)', 500, 1200], ['Car towing (city)', 1500, 3500]],
+  beauty: [['Threading', 30, 60], ['Facial', 300, 1500], ['Hair cut', 150, 500], ['Party makeup', 1500, 4000], ['Bridal makeup', 5000, 25000]],
+  mangala: [['Small team (2–3 people)', 3000, 6000], ['Full team (5–7 people)', 8000, 20000], ['Procession (extra)', 2000, 5000]],
+  purohit: [['Satyanarayana vratham', 1500, 3000], ['Gruhapravesam', 3000, 7000], ['Marriage', 7000, 25000], ['Abdikam / taddinam', 1500, 4000]],
+  catering: [['Tiffin (per plate)', 60, 120], ['Veg meals (per plate)', 150, 300], ['Non-veg meals (per plate)', 250, 500], ['Cook only (per day)', 3000, 10000]],
+  tent: [['Small (50 chairs)', 3000, 6000], ['Medium', 8000, 15000], ['Big pandal', 20000, 50000], ['Chair (each)', 10, 15]],
+  sound: [['Mike set', 1500, 3000], ['DJ (4 hours)', 5000, 12000], ['DJ + lights', 8000, 25000], ['Extra hour', 1000, 2000]],
+  photographer: [['Photos only', 3000, 8000], ['Photo + video', 10000, 30000], ['Album (extra)', 3000, 10000], ['Drone (extra)', 3000, 8000]],
+  decoration: [['Small stage', 2000, 6000], ['Marriage stage', 10000, 50000], ['Car decoration', 1500, 4000]],
+};
+const LS_PKG_UNIT = { catering: 'plate', sound: 'event', beauty: 'event' };
+for (const c of LS_CATS) { c.pkg = LS_PKG.has(c.k); c.jobs = (LS_JOBS[c.k] || []).map(([name, from, to]) => ({ name, from, to })); c.vmaxDef = c.pkg ? 0 : LS_VMAX[c.k] ?? 300; c.unitDef = LS_PKG_UNIT[c.k] || 'event'; }
+function lsVmax(k) { const c = LS_CATS.find((x) => x.k === k); if (!c || c.pkg) return 0; const o = (lsMeta().vmax || {})[k]; return o != null ? o : c.vmaxDef; }
+function lsUsual(cats, name) { const n = String(name || '').trim().toLowerCase(); for (const k of cats || []) { const j = (LS_JOBS[k] || []).find((x) => x[0].toLowerCase() === n); if (j) return { lo: j[1], hi: j[2] }; } return null; }
 const LS_ST = ['REQUESTED', 'ACCEPTED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS', 'COMPLETED'];
 function lsMeta() { let m = db.meta.find((x) => x.id === 'ls'); if (!m) { m = { id: 'ls', createdAt: now(), seq: 1000, cities: [{ name: 'Chittoor', on: true }], off: {} }; db.meta.push(m); } m.cities = m.cities || []; m.off = m.off || {}; return m; }
 // removed from Local Services (owner's choice): 📚 Education (home tutor, online tutor, music classes) and 💈 Salon / haircut.
@@ -8900,7 +8933,7 @@ function lsCard(p, here) {
   const acc = st.offered ? st.accepted / st.offered : null, resp = st.respN ? Math.round(st.respSum / st.respN / 60000) : null;
   const badge = p.status === 'approved' ? (st.done >= 20 && r.avg >= 4.5 ? 'trusted' : p.idDoc && p.idOk ? 'id' : 'phone') : 'phone';
   return { id: p.id, name: p.name || u.name, photo: p.face ? p.face.fid : null, cats: p.cats, catNames: p.cats.map((k) => (lsCat(k) || {}).en).filter(Boolean), exp: p.exp || 0, distKm: d, areaKm: p.area?.km || 0,
-    covers: d == null ? null : d <= (p.area?.km || 0), visit: p.visit || 0, from: Math.min(...(p.prices || []).map((x) => x.from || 0).filter((x) => x > 0), 99999) % 99999 || null,
+    covers: d == null ? null : d <= (p.area?.km || 0), visit: p.visit || 0, visitWaive: !!p.visitWaive, pkg: p.cats.some((k) => (lsCat(k) || {}).pkg) ? p.pkg || null : null, from: Math.min(...(p.prices || []).map((x) => x.from || 0).filter((x) => x > 0), 99999) % 99999 || null,
     rating: r.n ? { avg: r.avg, n: r.n } : null, jobs: st.done, online: lsOnline(p), resp, acceptRate: acc == null ? null : Math.round(acc * 100), badge, gender: p.gender || '', warranty: p.warranty ?? 7, city: p.city || '', hours: p.hours || null };
 }
 function lsScore(c) { // 🎯 Smart matching: near + well rated + quick to accept + available now + fair visit charge
@@ -8971,7 +9004,7 @@ const lsImgRaw = express.raw({ type: ['image/*'], limit: '7mb' });
 // ---- config ----
 app.get('/api/ls/config', auth, (req, res) => {
   const m = lsMeta(), p = lsProv(req.user.id);
-  res.json({ groups: LS_GROUPS, cats: lsCatsOn().map((c) => ({ ...c, providers: db.providers.filter((x) => x.status === 'approved' && x.cats.includes(c.k) && lsCityOn(x.city)).length })), cities: m.cities.filter((c) => c.on !== false).map((c) => c.name),
+  res.json({ groups: LS_GROUPS, cats: lsCatsOn().map((c) => ({ ...c, vmax: lsVmax(c.k), providers: db.providers.filter((x) => x.status === 'approved' && x.cats.includes(c.k) && lsCityOn(x.city)).length })), cities: m.cities.filter((c) => c.on !== false).map((c) => c.name),
     provider: p ? { status: p.status, reason: p.reason || '', online: !!p.online, appeal: p.appeal || null } : null, ai: !!GEMINI_KEY });
 });
 // ---- provider registration ----
@@ -8981,13 +9014,19 @@ app.put('/api/ls/me/provider', auth, (req, res) => {
   const b = req.body || {}; let p = lsProv(req.user.id);
   if (!p) { p = { id: req.user.id, name: req.user.name, cats: [], prices: [], work: [], status: 'draft', online: false, createdAt: now(), warranty: 7 }; db.providers.push(p); }
   if (p.status === 'suspended') return res.status(403).json({ error: 'Your provider account is on hold. Send an appeal from this page.' });
+  { // v466: visit charge limit (Admin can change it) — package services (events, beauty) have no visit charge
+    const cs = Array.isArray(b.cats) ? b.cats.filter((k) => lsCat(k) && !LS_REMOVED.has(k)) : p.cats || [], rep = cs.filter((k) => !lsCat(k).pkg);
+    if (b.visit !== undefined && cs.length) { const v = Math.round(Number(b.visit) || 0), mx = rep.length ? Math.max(...rep.map(lsVmax)) : 0; if (!rep.length) b.visit = 0; else if (v > mx) return res.status(400).json({ error: '⚠️ Visit charge ₹' + v + ' is too high. The most for your work is ₹' + mx + '.', vmax: mx }); }
+  }
   if (b.name !== undefined) p.name = clip(b.name, 60) || req.user.name;
   if (Array.isArray(b.cats)) p.cats = [...new Set(b.cats.filter((k) => lsCat(k) && !LS_REMOVED.has(k)))].slice(0, 4);
   if (b.exp !== undefined) p.exp = Math.max(0, Math.min(60, Math.round(Number(b.exp) || 0)));
   if (b.about !== undefined) p.about = clip(b.about, 500);
   if (b.area) { const la = Number(b.area.lat), lo = Number(b.area.lng); p.area = { text: clip(b.area.text, 200), lat: Math.abs(la) <= 90 && la ? +la.toFixed(6) : p.area?.lat ?? null, lng: Math.abs(lo) <= 180 && lo ? +lo.toFixed(6) : p.area?.lng ?? null, km: Math.max(1, Math.min(50, Math.round(Number(b.area.km) || 8))) }; }
   if (b.city !== undefined) p.city = clip(b.city, 40);
-  if (Array.isArray(b.prices)) p.prices = b.prices.slice(0, 12).map((x) => ({ name: clip(x.name, 60), from: Math.max(0, Math.round(Number(x.from) || 0)), to: Math.max(0, Math.round(Number(x.to) || 0)) })).filter((x) => x.name);
+  if (Array.isArray(b.prices)) p.prices = b.prices.slice(0, 16).map((x) => ({ name: clip(x.name, 60), from: Math.max(0, Math.round(Number(x.from) || 0)), to: Math.max(0, Math.round(Number(x.to) || 0)) })).filter((x) => x.name);
+  if (b.visitWaive !== undefined) p.visitWaive = !!b.visitWaive; // v466: "visit charge is free if you give me the job"
+  if (b.pkg && typeof b.pkg === 'object') { const q = b.pkg, n = (v, mx) => Math.max(0, Math.min(mx, Math.round(Number(v) || 0))); p.pkg = { unit: ['event', 'plate', 'day', 'hour'].includes(q.unit) ? q.unit : 'event', minQty: n(q.minQty, 5000), freeKm: n(q.freeKm, 200), perKm: n(q.perKm, 200), adv: [0, 10, 25, 50].includes(Number(q.adv)) ? Number(q.adv) : 0, cancel: ['7d', '3d', 'none'].includes(q.cancel) ? q.cancel : '7d' }; }
   if (b.visit !== undefined) p.visit = Math.max(0, Math.min(5000, Math.round(Number(b.visit) || 0)));
   if (b.hours) { const d = (Array.isArray(b.hours.days) ? b.hours.days : []).map(Number).filter((x) => x >= 0 && x <= 6); const f = Math.max(0, Math.min(23, Math.round(Number(b.hours.from) || 9))), t = Math.max(f + 1, Math.min(24, Math.round(Number(b.hours.to) || 20))); p.hours = { days: d.length ? [...new Set(d)].sort() : [1, 2, 3, 4, 5, 6], from: f, to: t }; }
   if (b.gender !== undefined) p.gender = ['m', 'f'].includes(b.gender) ? b.gender : '';
@@ -9061,7 +9100,7 @@ app.get('/api/ls/providers/:id', auth, (req, res) => {
   const p = lsProv(req.params.id); if (!p || (p.status !== 'approved' && p.id !== req.user.id)) return res.status(404).json({ error: 'Provider not found.' });
   const la = Number(req.query.lat), lo = Number(req.query.lng), here = isFinite(la) && isFinite(lo) && (la || lo) ? { lat: la, lng: lo } : null;
   const key = lsKey(p.id), all = db.ratings.filter((x) => x.bizId === key && !x.hidden).sort((a, b) => (b.text ? 1 : 0) - (a.text ? 1 : 0) || b.at - a.at);
-  res.json({ ...lsCard(p, here), about: p.about || '', prices: p.prices || [], work: (p.work || []).map(lsFile), hours: p.hours || null, slots: lsSlots(p), upi: !!p.upi,
+  res.json({ ...lsCard(p, here), about: p.about || '', prices: (p.prices || []).map((x) => { const u = lsUsual(p.cats, x.name); if (!u) return x; const top = x.to || x.from; return { ...x, usual: u, fair: top > u.hi * 1.25 || x.from > u.hi ? 'high' : 'ok' }; }), work: (p.work || []).map(lsFile), hours: p.hours || null, slots: lsSlots(p), upi: !!p.upi,
     ratings: { summary: ratingSum(key), reviews: all.slice(0, 20).map((x) => rtOut(x)), mine: (() => { const m = db.ratings.find((x) => x.bizId === key && x.userId === req.user.id); return m ? rtOut(m) : null; })(), canRate: lsCanRate(req.user, p.id), good: RT_GOOD, bad: RT_BAD } });
 });
 function lsCanRate(u, pid) { return !!u && u.id !== pid && db.lsBookings.some((b) => b.custId === u.id && b.provId === pid && b.status === 'COMPLETED'); }
@@ -9200,7 +9239,7 @@ app.get('/api/ls/pro/jobs', auth, (req, res) => {
 app.post('/api/ls/pro/jobs/:id/accept', auth, (req, res) => {
   const p = lsPro(req, res); if (!p) return; const b = lsBk(req.params.id); if (!b || !(b.offeredTo || []).includes(p.id)) return res.status(404).json({ error: 'Job not found.' });
   if (b.status !== 'REQUESTED' || b.acceptBy < now() || !(b.offerNow || []).includes(p.id)) return res.status(409).json({ error: b.status === 'REQUESTED' ? 'Too late — this job went to another provider.' : 'Another provider took this job.' });
-  b.provId = p.id; b.visit = b.reopenOf ? 0 : p.visit || 0; b.status = 'ACCEPTED'; b.acceptedAt = now(); b.offerNow = [p.id]; lsHist(b, 'ACCEPTED', p.id);
+  b.provId = p.id; b.visit = b.reopenOf ? 0 : p.visit || 0; b.visitWaive = !!p.visitWaive; b.status = 'ACCEPTED'; b.acceptedAt = now(); b.offerNow = [p.id]; lsHist(b, 'ACCEPTED', p.id);
   const st = lsStats(p); st.accepted++; st.respSum += now() - (b.acceptBy - (b.emergency ? 3 : b.when.type === 'now' ? 2 : b.reopenOf ? 60 : 10) * 60000); st.respN++;
   save(); lsTell(b, 'cust', '✅ ' + p.name + ' accepted · ' + b.no, ((lsCat(b.cat) || {}).en || '') + ' · ' + lsSlotTxt(b.when) + '. Your code: ' + b.otp); lsTell(b, 'pro');
   res.json(lsOut(b, true));
@@ -9254,7 +9293,8 @@ app.post('/api/ls/pro/jobs/:id/complete', auth, (req, res) => {
   const p = lsPro(req, res); if (!p) return; const b = lsJob(req, res, p); if (!b) return; if (!['IN_PROGRESS', 'ARRIVED'].includes(b.status)) return res.status(400).json({ error: 'Start the work first.' });
   if (b.quote && b.quote.state === 'sent') return res.status(400).json({ error: 'The customer has not approved your price yet.' });
   const work = b.quote && b.quote.state === 'approved' ? b.quote.total : 0, paidBy = ['cash', 'upi'].includes(req.body?.paidBy) ? req.body.paidBy : null;
-  b.bill = { visit: b.visit || 0, work, items: b.quote && b.quote.state === 'approved' ? b.quote.items : [], total: (b.visit || 0) + work, paidBy, paidAt: paidBy ? now() : null };
+  const vis = (b.visitWaive ?? p.visitWaive) && work > 0 ? 0 : b.visit || 0; // v466: visit charge is free when the customer gave the job
+  b.bill = { visit: vis, waived: vis === 0 && (b.visit || 0) > 0 ? b.visit : 0, work, items: b.quote && b.quote.state === 'approved' ? b.quote.items : [], total: vis + work, paidBy, paidAt: paidBy ? now() : null };
   b.status = 'COMPLETED'; b.doneAt = now(); lsStats(p).done++; lsHist(b, 'COMPLETED', p.id, '₹' + b.bill.total + (paidBy ? ' · ' + paidBy : ''));
   const c = lsCat(b.cat), cu = userById(b.custId); if (c && c.remind && cu) { cu.lsRem = (cu.lsRem || []).filter((r) => r.cat !== c.k).concat([{ id: newId(), cat: c.k, provId: p.id, lastAt: now(), dueAt: now() + c.remind * 86400000, from: b.no }]).slice(-20); }
   save(); lsTell(b, 'cust', '✅ Work done · ' + b.no, 'Bill ₹' + b.bill.total + '. Please rate ' + p.name + '.');
@@ -9325,10 +9365,11 @@ app.post('/admin/api/ls/trust/explain', adminAuth, async (req, res) => {
   const g = await gemini('You help a small Indian app team review a service provider fairly. Summarise the facts in 3 short bullet points in simple English and suggest ONE fair next step (talk to provider / warn / suspend / no action). Never decide guilt; facts only.', [{ role: 'user', parts: [{ text: JSON.stringify({ name: p.name, stats: s, rating: r, lowReviews: bad, cancelsLate: db.lsBookings.filter((b) => b.provId === p.id && b.cancel?.by === 'provider').map((b) => b.cancel.reason).slice(-6) }) }] }], { maxTokens: 300, temperature: 0.2 });
   res.json({ text: g.text || AI_ERR[g.error] || 'AI is not available.' });
 });
-app.get('/admin/api/ls/config', adminAuth, (req, res) => { const m = lsMeta(); res.json({ cats: LS_LIVE.map((c) => ({ ...c, on: !m.off[c.k], providers: db.providers.filter((p) => p.status === 'approved' && p.cats.includes(c.k)).length })), groups: LS_GROUPS, cities: m.cities, stats: { providers: db.providers.filter((p) => p.status === 'approved').length, pending: db.providers.filter((p) => p.status === 'pending').length, bookings: db.lsBookings.length, done: db.lsBookings.filter((b) => b.status === 'COMPLETED').length, active: db.lsBookings.filter((b) => ['REQUESTED', 'ACCEPTED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS'].includes(b.status)).length } }); });
+app.get('/admin/api/ls/config', adminAuth, (req, res) => { const m = lsMeta(); res.json({ cats: LS_LIVE.map((c) => ({ ...c, on: !m.off[c.k], vmax: lsVmax(c.k), providers: db.providers.filter((p) => p.status === 'approved' && p.cats.includes(c.k)).length })), groups: LS_GROUPS, cities: m.cities, stats: { providers: db.providers.filter((p) => p.status === 'approved').length, pending: db.providers.filter((p) => p.status === 'pending').length, bookings: db.lsBookings.length, done: db.lsBookings.filter((b) => b.status === 'COMPLETED').length, active: db.lsBookings.filter((b) => ['REQUESTED', 'ACCEPTED', 'ON_THE_WAY', 'ARRIVED', 'IN_PROGRESS'].includes(b.status)).length } }); });
 app.put('/admin/api/ls/config', adminAuth, (req, res) => {
   const m = lsMeta(), b = req.body || {};
-  if (b.cat && lsCat(b.cat)) { if (b.on) delete m.off[b.cat]; else m.off[b.cat] = true; }
+  if (b.vmax && typeof b.vmax === 'object') { m.vmax = m.vmax || {}; for (const [k, v] of Object.entries(b.vmax)) if (lsCat(k) && !lsCat(k).pkg) m.vmax[k] = Math.max(0, Math.min(5000, Math.round(Number(v) || 0))); } // v466
+  else if (b.cat && lsCat(b.cat)) { if (b.on) delete m.off[b.cat]; else m.off[b.cat] = true; }
   if (b.city) { const n = clip(b.city, 40); const c = m.cities.find((x) => x.name.toLowerCase() === n.toLowerCase()); if (b.remove) m.cities = m.cities.filter((x) => x !== c); else if (c) c.on = b.on !== false; else if (n) m.cities.push({ name: n, on: b.on !== false }); }
   audit(req.admin, 'ls-config', b.cat || b.city || '', JSON.stringify(b).slice(0, 120)); save(); res.json({ ok: true });
 });
