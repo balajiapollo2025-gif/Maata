@@ -8912,6 +8912,10 @@ setInterval(() => { // v446: providers who chose 'videographer' now offer 'Photo
   for (const p of db.providers || []) {
     if ((p.cats || []).some((k) => LS_MERGED[k])) { p.cats = [...new Set(p.cats.map((k) => LS_MERGED[k] || k))]; ch++; }
     for (const x of p.prices || []) if (x && LS_MERGED[x.cat]) { x.cat = LS_MERGED[x.cat]; ch++; }
+    if (p.visit > 0 && (p.cats || []).length) { // v471: events / beauty have no visit charge, and an old charge above the limit is removed
+      const rep = p.cats.filter((k) => { const c = LS_CATS.find((x) => x.k === k); return c && !c.pkg; }), mx = rep.length ? Math.max(...rep.map(lsVmax)) : 0;
+      if (p.visit > mx) { p.visit = 0; ch++; }
+    }
   }
   if (ch) save();
 }, 60e3).unref?.();
