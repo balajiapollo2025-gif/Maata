@@ -9016,7 +9016,7 @@ app.put('/api/ls/me/provider', auth, (req, res) => {
   if (p.status === 'suspended') return res.status(403).json({ error: 'Your provider account is on hold. Send an appeal from this page.' });
   { // v466: visit charge limit (Admin can change it) — package services (events, beauty) have no visit charge
     const cs = Array.isArray(b.cats) ? b.cats.filter((k) => lsCat(k) && !LS_REMOVED.has(k)) : p.cats || [], rep = cs.filter((k) => !lsCat(k).pkg);
-    if (b.visit !== undefined && cs.length) { const v = Math.round(Number(b.visit) || 0), mx = rep.length ? Math.max(...rep.map(lsVmax)) : 0; if (!rep.length) b.visit = 0; else if (v > mx) return res.status(400).json({ error: '⚠️ Visit charge ₹' + v + ' is too high. The most for your work is ₹' + mx + '.', vmax: mx }); }
+    if (b.visit !== undefined && cs.length) { const v = Math.round(Number(b.visit) || 0), mx = rep.length ? Math.max(...rep.map(lsVmax)) : 0; if (!rep.length) b.visit = 0; else if (v > mx && v !== (p.visit || 0)) return res.status(400).json({ error: '⚠️ Visit charge ₹' + v + ' is too high. The most for your work is ₹' + mx + '.', vmax: mx }); }
   }
   if (b.name !== undefined) p.name = clip(b.name, 60) || req.user.name;
   if (Array.isArray(b.cats)) p.cats = [...new Set(b.cats.filter((k) => lsCat(k) && !LS_REMOVED.has(k)))].slice(0, 4);
