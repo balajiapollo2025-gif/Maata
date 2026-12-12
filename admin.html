@@ -245,6 +245,7 @@ textarea.input{min-height:110px;resize:vertical}
     <!-- CUSTOMERS -->
     <section data-page="customers" hidden>
       <div class="top"><h2>Customers</h2><button class="btn ghost" data-csv="/admin/api/users">⬇ Export CSV</button></div>
+      <div id="custTot" style="display:flex;align-items:center;gap:16px;margin:4px 0 16px"><div style="width:112px;height:112px;border-radius:50%;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;background:linear-gradient(135deg,#0E5A6B,#2E8B57);box-shadow:0 6px 18px rgba(0,0,0,.25),0 0 0 4px rgba(232,198,106,.85)"><b id="custTotN" style="font-size:34px;line-height:1">…</b><span style="font-size:11.5px;opacity:.92;margin-top:4px">Customers</span></div><div><div style="font-weight:700;font-size:17px">👥 Total customers</div><div class="muted" id="custTotSub" style="margin-top:4px;font-size:14px"></div></div></div>
       <div class="chips" id="custChips">
         <button class="chip" data-f="all" aria-pressed="true">All</button>
         <button class="chip" data-f="online" aria-pressed="false">Online now</button>
@@ -1090,8 +1091,14 @@ async function loadDash() {
 let custFilter = 'all';
 $$('#custChips .chip').forEach((c) => c.onclick = () => { custFilter = c.dataset.f; $$('#custChips .chip').forEach((x) => x.setAttribute('aria-pressed', String(x === c))); loadCustomers(); });
 $('#custQ').oninput = debounce(() => loadCustomers());
+let custTotal = null; // v465: total customers shown in a round badge
 async function loadCustomers() {
   const list = await api('/admin/api/users?' + new URLSearchParams({ q: $('#custQ').value, filter: custFilter }));
+  const all = custFilter === 'all' && !$('#custQ').value.trim();
+  if (all) custTotal = list.length; else if (custTotal == null) { try { custTotal = (await api('/admin/api/users?filter=all')).length; } catch {} }
+  $('#custTotN').textContent = custTotal == null ? '–' : Number(custTotal).toLocaleString('en-IN');
+  const lbl = { online: 'Online now', today: 'Logged in today', new: 'New this week', inactive: 'Inactive 30+ days', blocked: 'Blocked' }[custFilter];
+  $('#custTotSub').textContent = all ? 'Online now: ' + list.filter((u) => u.online).length : (lbl || 'Search') + ': ' + list.length.toLocaleString('en-IN') + ' shown';
   $('#custBody').innerHTML = list.length ? list.map((u) => `<tr class="click" data-id="${esc(u.id)}" tabindex="0">
     <td><div class="who">${av(u, u.online)}<div><b>${esc(u.name)}</b><br><span class="muted">${esc(u.phone)}</span>${u.email ? '<br><span class="muted" style="font-size:12.5px">✉️ ' + esc(u.email) + '</span>' : ''}</div></div></td>
     <td>${u.duplicate ? '<span class="tag t-amber" title="Same mobile number as another account (with +91 / 0). Delete one.">Duplicate</span> ' : ''}${u.status === 'blocked' ? '<span class="tag t-red">Blocked</span>' : u.online ? '<span class="tag t-green">Online</span>' : '<span class="tag t-grey">Offline · ' + ago(u.lastSeenAt || u.lastLoginAt) + '</span>'}</td>
