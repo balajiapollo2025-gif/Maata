@@ -537,7 +537,7 @@ app.get('/manifest.webmanifest', (req, res) => {
     shortcuts: [{ name: 'Maata AI', url: '/#chat=ai', icons: [{ src: '/icons/icon-192.png?v=5', sizes: '192x192' }] }, { name: 'Status', url: '/#tab=status', icons: [{ src: '/icons/icon-192.png?v=5', sizes: '192x192' }] }],
   });
 });
-const ICON_FILES = ['icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'badge-96.png', 'maata-logo.png', 'menu-icons.png', 'menu-auto.png', 'menu-settings.png', 'menu-secure.png', 'menu-communities.png', 'gs-lady.png', 'ls-mangala.webp', 'ls-purohit.webp', 'ls-catering.webp', 'ls-tent.webp', 'ls-sound.webp', 'ls-photo.webp', 'ls-decor.webp', 'ls-beauty.webp', 'ls-plumber.webp', 'ls-electrician.webp', 'ls-carpenter.webp', 'ls-painter.webp', 'ls-ac.webp', 'ls-fridge.webp', 'ls-washing.webp', 'ls-dth.webp', 'ls-ro.webp', 'ls-tv.webp', 'ls-bike.webp', 'ls-car.webp'];
+const ICON_FILES = ['icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'badge-96.png', 'maata-logo.png', 'menu-icons.png', 'menu-auto.png', 'menu-settings.png', 'menu-secure.png', 'menu-communities.png', 'gs-lady.png', 'ls-mangala.webp', 'menu-captain.webp', 'ls-purohit.webp', 'ls-catering.webp', 'ls-tent.webp', 'ls-sound.webp', 'ls-photo.webp', 'ls-decor.webp', 'ls-beauty.webp', 'ls-plumber.webp', 'ls-electrician.webp', 'ls-carpenter.webp', 'ls-painter.webp', 'ls-ac.webp', 'ls-fridge.webp', 'ls-washing.webp', 'ls-dth.webp', 'ls-ro.webp', 'ls-tv.webp', 'ls-bike.webp', 'ls-car.webp'];
 app.get('/icons/:f', (req, res) => {
   if (!ICON_FILES.includes(req.params.f)) return res.status(404).end();
   const p1 = path.join(PAGES, 'icons', req.params.f), p2 = path.join(PAGES, req.params.f);
@@ -2551,7 +2551,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 469;
+const MAATA_VERSION = 473;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
