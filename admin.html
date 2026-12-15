@@ -203,6 +203,7 @@ textarea.input{min-height:110px;resize:vertical}
     <button data-view="mcat"><svg class="ico" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>📚 Catalogue</button>
     <button data-view="tunes">🎵 Caller tunes</button>
     <button data-view="gs"><svg class="ico" viewBox="0 0 24 24"><path d="M3 21h18M4 10h16M12 3l9 7H3z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/></svg>🏛️ Grama Seva <span class="count" id="gsCount" hidden></span></button>
+    <button data-view="sch"><svg class="ico" viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-5h4v5M12 5V2"/></svg>🏫 Schools <span class="count" id="schCount" hidden></span></button>
     <button data-view="plans"><svg class="ico" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Plans &amp; payments <span class="count" id="plCount" hidden></span></button>
     <button data-view="sms"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>SMS &amp; OTP</button>
     <button data-view="smail"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Support mail <span class="count" id="smCount" hidden></span></button>
@@ -351,6 +352,11 @@ textarea.input{min-height:110px;resize:vertical}
       <div class="top"><h2>🛠️ Local Services &amp; 💼 Local Jobs</h2></div>
       <div class="tabs" id="lsTabs"><button class="on" data-t="over">Overview</button><button data-t="pending">⏳ Approvals</button><button data-t="providers">🧑‍🔧 Providers</button><button data-t="bookings">📅 Bookings</button><button data-t="trust">🛡️ Trust &amp; Safety</button><button data-t="appeal">📨 Appeals</button><button data-t="jobs">💼 Local Jobs &amp; Daily Labour</button></div>
       <div id="lsBox"></div>
+    </section>
+    <section data-page="sch" hidden>
+      <div class="top"><h2>🏫 Maata School — schools &amp; colleges</h2></div>
+      <p style="color:#64748B;margin-top:-6px">Call the office number to check the school is real, then approve. The school then uploads its students list; parents link by their phone number.</p>
+      <div id="schBox"></div>
     </section>
     <section data-page="plans" hidden>
       <div class="top"><h2>💳 Plans &amp; subscriptions</h2></div>
@@ -617,7 +623,7 @@ function boot() {
 }
 
 // ---------- navigation ----------
-const loaders = { tunes: loadTunes, mcat: loadMcat, gs: loadGsAdmin, plans: loadPlans, sms: loadSms, smail: loadSupportMail, mr: loadMr, ls: loadLs, files: loadFiles, bm: loadBmAdmin, coins: loadReferrals, features: loadFeaturesAdmin, helpdesk: loadHelpdesk, reels: loadReelsAdmin, channels: loadChannelsAdmin, ads: loadAds, dash: loadDash, customers: loadCustomers, calls: loadCalls, messages: loadMessages, logins: loadLogins, reports: loadReports, announce: loadAnnouncements, audit: loadAudit };
+const loaders = { sch: loadSchAdmin, tunes: loadTunes, mcat: loadMcat, gs: loadGsAdmin, plans: loadPlans, sms: loadSms, smail: loadSupportMail, mr: loadMr, ls: loadLs, files: loadFiles, bm: loadBmAdmin, coins: loadReferrals, features: loadFeaturesAdmin, helpdesk: loadHelpdesk, reels: loadReelsAdmin, channels: loadChannelsAdmin, ads: loadAds, dash: loadDash, customers: loadCustomers, calls: loadCalls, messages: loadMessages, logins: loadLogins, reports: loadReports, announce: loadAnnouncements, audit: loadAudit };
 
 // ---------- 🏛️ v358 Grama Seva: check sarpanch sign-ups ----------
 async function loadGsOff() { // 📊 v412 officer dashboard links
@@ -1000,6 +1006,19 @@ async function loadGsBcAdmin() { // 📢 v372
   $$('[data-gsbcrm]').forEach((b) => b.onclick = async () => { if (!confirm('Remove this announcement for everyone? The sender gets a notification.')) return; try { await api('/admin/api/gs/bc/' + b.dataset.gsbcrm + '/remove', { method: 'POST', body: '{}' }); toast('Removed'); loadGsBcAdmin(); } catch (e) { toast(e.message); } });
 }
 setTimeout(() => { if (token) api('/admin/api/gs').then((d) => { $('#gsCount').textContent = d.stats.pending; $('#gsCount').hidden = !d.stats.pending; }).catch(() => {}); }, 2500);
+async function loadSchAdmin() { // 🏫 v475
+  const l = await api('/admin/api/sch'), box = $('#schBox'); const p = l.filter((s) => s.status === 'pending').length; $('#schCount').textContent = p; $('#schCount').hidden = !p;
+  const st = { pending: '⏳ pending', approved: '✅ approved', rejected: '❌ rejected', suspended: '⏸️ suspended' };
+  box.innerHTML = l.length ? l.map((s) => `<div class="c ${s.status === 'approved' ? 'approved' : s.status === 'pending' ? 'pending' : 'rejected'}" style="background:var(--panel,#fff);border-radius:14px;padding:12px 14px;margin:0 0 10px;border:1px solid #e2e8f0">
+    <div><b>${esc(s.name)}</b> · <small>${esc(st[s.status] || s.status)} · ${esc(s.kind)}</small></div>
+    <div style="font-size:14px">${esc([s.village, s.mandal, s.district].filter(Boolean).join(', '))} · 👔 ${esc(s.principal)} · 📞 <a href="tel:${esc(s.phone)}">${esc(s.phone)}</a></div>
+    <small>Registered by ${esc(s.owner)} ${esc(s.ownerPhone)} · ${new Date(s.at).toLocaleString('en-IN')} · code ${esc(s.code)} · ${s.students} students · ${s.staff} staff · ${s.msgs} messages${s.reason ? ' · reason: ' + esc(s.reason) : ''}</small>
+    ${s.photo ? `<div><a href="${esc(s.photo)}" target="_blank"><img src="${esc(s.photo)}" style="max-height:120px;border-radius:10px;margin-top:6px"></a></div>` : ''}
+    <div class="act" style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">${s.status !== 'approved' ? `<button class="btn" data-sch="approve" data-id="${s.id}">✅ Approve</button>` : ''}${s.status === 'pending' ? `<button class="btn danger" data-sch="reject" data-id="${s.id}">❌ Reject…</button>` : ''}${s.status === 'approved' ? `<button class="btn danger" data-sch="suspend" data-id="${s.id}">⏸️ Suspend…</button>` : ''}<button class="btn danger" data-sch="remove" data-id="${s.id}">🗑️ Remove</button></div></div>`).join('') : '<p style="color:#64748B">No schools yet.</p>';
+  $$('[data-sch]').forEach((b) => b.onclick = async () => { const act = b.dataset.sch; let reason = ''; if (act === 'reject' || act === 'suspend') { reason = prompt('Reason (shown to the principal)'); if (reason === null) return; } if (act === 'remove' && !confirm('Remove this school from Maata?')) return;
+    try { await api('/admin/api/sch/' + b.dataset.id, { method: 'POST', body: JSON.stringify({ act, reason }) }); toast('Done'); loadSchAdmin(); } catch (e) { toast(e.message); } });
+}
+setTimeout(() => { if (token) api('/admin/api/sch').then((l) => { const p = l.filter((s) => s.status === 'pending').length; $('#schCount').textContent = p; $('#schCount').hidden = !p; }).catch(() => {}); }, 3000);
 function go(v) {
   if (!loaders[v]) v = 'dash';
   view = v; history.replaceState(null, '', '#' + v);

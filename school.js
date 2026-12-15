@@ -1,0 +1,472 @@
+/* 🏫 Maata School (v475) — loaded only when someone opens School, so the main app page stays small.
+   Uses the app's helpers: el, $, api, toast, odPage, gT, vaSpeak, secPos, loadLeaflet, token. */
+(() => {
+  if (window.SCH && window.SCH.v) return;
+  const T = (te, en) => (typeof gT === 'function' ? gT(te, en) : en);
+  const rs = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+  const when = (t) => (t ? new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+  const hm = (t) => (t ? new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '');
+  const day = (t = Date.now()) => new Date(t + 5.5 * 3600000).toISOString().slice(0, 10);
+  const btn = (cls, txt, fn) => { const b = el('button', cls, txt); b.type = 'button'; if (fn) b.onclick = fn; return b; };
+  const inp = (ph, v, type) => { const i = el('input', 'sc-in'); if (ph) i.placeholder = ph; if (v != null) i.value = v; if (type) i.type = type; return i; };
+  const lab = (t) => el('div', 'sc-lb', t);
+  const card = (cls) => el('div', 'sc-card' + (cls ? ' ' + cls : ''));
+  const KIND = { note: '📢', urgent: '🚨', fee: '💰', absent: '🚫', receipt: '🧾', staff: '👩‍🏫', bus: '🚌' };
+  const ROLE = { principal: ['👔', 'ప్రిన్సిపాల్', 'Principal'], office: ['🧾', 'ఆఫీస్', 'Office'], teacher: ['👩‍🏫', 'టీచర్', 'Teacher'], driver: ['🚌', 'బస్ డ్రైవర్', 'Bus driver'] };
+  const S = (window.SCH = { v: 475, me: null, desk: null, live: null });
+
+  // ---------- look ----------
+  if (!document.getElementById('scCss')) {
+    const st = document.createElement('style'); st.id = 'scCss';
+    st.textContent = `.sc .bz-body{padding:12px 12px 90px}.sc-card{background:var(--panel,#fff);border:1px solid var(--line,#E7DCC0);border-radius:16px;padding:12px 14px;margin:0 0 10px}
+.sc-card h3{margin:0 0 6px;font-size:16px}.sc-lb{font-weight:700;font-size:14px;margin:12px 0 6px}.sc-in,.sc-sel,.sc-ta{width:100%;box-sizing:border-box;border:1.5px solid var(--line,#E2D3AE);border-radius:12px;padding:10px 12px;font:inherit;background:var(--bg,#fff);color:inherit}
+.sc-ta{min-height:70px}.sc-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sc-row>*{flex:1;min-width:0}
+.sc-b{border:0;border-radius:12px;padding:11px 14px;font-weight:700;font:inherit;font-weight:700;background:#1A3E8C;color:#fff;cursor:pointer}.sc-b.g{background:#1DA05A}.sc-b.r{background:#D7263D}.sc-b.l{background:#E6ECF8;color:#1A3E8C}.sc-b.o{background:#E8A317;color:#1d1d1d}.sc-b.w{width:100%;margin-top:8px}.sc-b:disabled{opacity:.5}
+.sc-chips{display:flex;flex-wrap:wrap;gap:6px}.sc-chip{border:1.5px solid var(--line,#E2D3AE);background:transparent;color:inherit;border-radius:20px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer}.sc-chip.on{background:#1A3E8C;color:#fff;border-color:#1A3E8C}
+.sc-tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}.sc-tabs .sc-chip{white-space:nowrap}
+.sc-note{font-size:12.5px;opacity:.8;line-height:1.5;margin:6px 0}.sc-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}.sc-kpi div{border-radius:12px;padding:8px 2px;font-size:12px}.sc-kpi b{display:block;font-size:20px}
+.sc-li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line,#E7DCC0)}.sc-li:last-child{border:0}.sc-li .t{flex:1;min-width:0}.sc-li .t small{display:block;opacity:.75;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-ic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;background:#E6ECF8;flex:none}
+.sc-tag{display:inline-block;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700}.sc-ok{background:#DDF3E6;color:#1B7A43}.sc-w{background:#FFF0C8;color:#8A6400}.sc-bad{background:#FDE0DC;color:#C0392B}.sc-bl{background:#E1EAFB;color:#1A3E8C}
+.sc-att{min-width:84px;border:0;border-radius:10px;padding:7px 8px;font-weight:700;font:inherit;font-weight:700;cursor:pointer}.sc-att.P{background:#DDF3E6;color:#1B7A43}.sc-att.A{background:#FDE0DC;color:#C0392B;box-shadow:0 0 0 2px #E04F3A}.sc-att.L{background:#FFF0C8;color:#8A6400}.sc-att.V{background:#E1EAFB;color:#1A3E8C}
+.sc-big{width:180px;height:180px;border-radius:50%;margin:10px auto;display:flex;flex-direction:column;align-items:center;justify-content:center;border:0;color:#fff;font:inherit;font-weight:800;font-size:26px;background:radial-gradient(circle,#2BB673,#1A8F55);box-shadow:0 0 0 12px rgba(43,182,115,.18);cursor:pointer}.sc-big.out{background:radial-gradient(circle,#F0883E,#C9601C);box-shadow:0 0 0 12px rgba(240,136,62,.18)}.sc-big small{font-size:13px;font-weight:400}
+.sc-bar{height:9px;border-radius:6px;background:#EEE6D2;overflow:hidden;flex:1}.sc-bar i{display:block;height:100%;background:#1DA05A}
+.sc-rc{border:2px solid #1A3E8C;border-radius:14px;overflow:hidden;background:#fff;color:#1d1d1d}.sc-rc .h{background:#1A3E8C;color:#fff;padding:10px 12px}.sc-rc .b{padding:10px 12px;font-size:14px}.sc-rc .ln{display:flex;justify-content:space-between;padding:3px 0}.sc-rc .tot{border-top:1.5px solid #1A3E8C;margin-top:4px;padding-top:6px;font-weight:800}
+.sc-stamp{border:3px solid #1B7A43;color:#1B7A43;border-radius:10px;padding:2px 10px;font-weight:800;transform:rotate(-10deg);display:inline-block}
+.sc-tbl{width:100%;border-collapse:collapse;font-size:12.5px}.sc-tbl td,.sc-tbl th{padding:5px 4px;border-bottom:1px solid var(--line,#EEE6D2);text-align:left}.sc-tbl th{background:#E6ECF8;color:#1A3E8C}
+.sc-map{height:320px;border-radius:14px;overflow:hidden;margin:6px 0}.sc-rec{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sc-mic{width:56px;height:56px;border-radius:50%;border:0;background:#D7263D;color:#fff;font-size:24px;cursor:pointer}
+.sc-var{border:1px dashed #1A3E8C;color:#1A3E8C;background:transparent;border-radius:8px;padding:3px 8px;font:inherit;font-size:12.5px;cursor:pointer}
+@media print{body>*:not(#scRcpt){display:none!important}#scRcpt{position:static!important}#scRcpt .bz-top,#scRcpt .sc-noprint{display:none!important}}`;
+    document.head.append(st);
+  }
+  const page = (id, title, sub) => { const o = odPage(id, title, sub); o.pg.classList.add('sc'); return o; };
+  const fileTo = async (blob) => { const r = await fetch('/api/sch/upload', { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream', Authorization: 'Bearer ' + token }, body: blob }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Upload failed'); return d.id; };
+  const tell = (te, en) => { try { vaSpeak(te, 'te', en || te); } catch {} };
+
+  // ---------- 🎙️ recorder (60 s) ----------
+  function recorder(box, R) {
+    const draw = () => {
+      box.innerHTML = ''; const row = el('div', 'sc-rec');
+      if (R.blob) { const a = el('audio'); a.controls = true; a.src = URL.createObjectURL(R.blob); row.append(el('b', null, '✓ ' + R.sec + 's'), a, btn('sc-b l', '🔁 ' + T('మళ్ళీ', 'Again'), () => { R.blob = null; draw(); })); box.append(row); return; }
+      const mic = btn('sc-mic', '🎙️'), tm = el('b', null, '0:00'), hint = el('small', 'sc-note', T('నొక్కి మాట్లాడండి · మళ్ళీ నొక్కితే ఆగుతుంది (60 సె.)', 'Tap and speak · tap again to stop (60 s)'));
+      row.append(mic, tm, hint); box.append(row);
+      let stream, rec, parts = [], t0 = 0, iv = 0;
+      const stop = () => { clearInterval(iv); try { rec && rec.state !== 'inactive' && rec.stop(); } catch {} };
+      mic.onclick = async () => {
+        if (rec && rec.state === 'recording') return stop();
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return toast(T('మైక్ అనుమతి ఇవ్వండి', 'Allow the microphone')); }
+        const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+        try { rec = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), audioBitsPerSecond: 32000 }); } catch { stream.getTracks().forEach((x) => x.stop()); return toast('Recording is not supported'); }
+        parts = []; rec.ondataavailable = (e) => e.data && e.data.size && parts.push(e.data);
+        rec.onstop = () => { stream.getTracks().forEach((x) => x.stop()); const b = new Blob(parts, { type: (rec.mimeType || mime || 'audio/webm').split(';')[0] }); if (b.size > 800) { R.blob = b; R.sec = Math.max(1, Math.round((Date.now() - t0) / 1000)); } draw(); };
+        rec.start(); t0 = Date.now(); mic.textContent = '⏹'; hint.textContent = '🔴 ' + T('మాట్లాడండి…', 'Speak…');
+        iv = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); tm.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (s >= 60) stop(); }, 300);
+      };
+    };
+    draw();
+  }
+
+  // ---------- 📄 Excel / CSV ----------
+  let xlsxLoading = null;
+  const loadXlsx = () => window.XLSX ? Promise.resolve() : (xlsxLoading = xlsxLoading || new Promise((ok, bad) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = ok; sc.onerror = () => { xlsxLoading = null; bad(new Error('Could not load the Excel reader. Check internet.')); }; document.head.append(sc); }));
+  async function readSheet(file) {
+    if (/\.csv$/i.test(file.name) || file.type === 'text/csv') { const txt = await file.text(); return txt.split(/\r?\n/).filter((l) => l.trim()).map((l) => { const out = []; let cur = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === ',' && !q) { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out.map((x) => x.trim()); }); }
+    await loadXlsx(); const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' }); return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' });
+  }
+  const FIELD_RE = { name: /student|name|పేరు|విద్యార్థి/i, cls: /^class|class$|std|తరగతి|grade/i, sec: /sec|సెక్షన్|div/i, roll: /roll|adm|admission|హాల్/i, parent: /parent|father|mother|guardian|తండ్రి|తల్లి/i, phone: /phone|mobile|cell|contact|ఫోన్|whatsapp/i, phone2: /phone\s*2|mobile\s*2|alternate|second/i, bus: /^bus|route|బస్/i, stop: /stop|స్టాప్|pickup/i, due: /due|balance|pending|బాకీ|fee|amount/i, date: /date|తేదీ|last/i };
+  function mapper(box, rows, fields, done) { // auto-detect the header row and columns; the person can fix with dropdowns
+    let h = rows.findIndex((r) => r.filter((c) => String(c).trim()).length >= 2 && r.some((c) => FIELD_RE.name.test(String(c)))); if (h < 0) h = 0;
+    const head = rows[h].map((c) => String(c).trim()), data = rows.slice(h + 1).filter((r) => r.some((c) => String(c).trim()));
+    const map = {}; for (const f of fields) { const re = FIELD_RE[f]; let i = head.findIndex((c, j) => re.test(c) && !Object.values(map).includes(j) && !(f === 'phone' && FIELD_RE.phone2.test(c)) && !(f === 'name' && FIELD_RE.parent.test(c))); if (i >= 0) map[f] = i; }
+    box.innerHTML = ''; box.append(el('div', 'sc-note', '📄 ' + data.length + T(' వరుసలు చదివాం. కాలమ్‌లు సరిగ్గా ఉన్నాయో చూడండి:', ' rows read. Check the columns:')));
+    const NAMES = { name: T('విద్యార్థి పేరు *', 'Student name *'), cls: T('తరగతి *', 'Class *'), sec: T('సెక్షన్', 'Section'), roll: 'Roll', parent: T('పేరెంట్ పేరు', 'Parent name'), phone: T('పేరెంట్ ఫోన్ *', 'Parent phone *'), phone2: T('ఫోన్ 2', 'Phone 2'), bus: T('బస్', 'Bus'), stop: T('స్టాప్', 'Stop'), due: T('బాకీ *', 'Due *'), date: T('చివరి తేదీ', 'Last date') };
+    const grid = el('div'); grid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px';
+    for (const f of fields) { const w = el('label'); w.append(el('small', null, NAMES[f])); const s = el('select', 'sc-sel'); s.append(new Option('—', '')); head.forEach((c, i) => s.append(new Option(c || 'Col ' + (i + 1), i))); s.value = map[f] ?? ''; s.onchange = () => { if (s.value === '') delete map[f]; else map[f] = +s.value; prev(); }; w.append(s); grid.append(w); }
+    const pv = el('div'); pv.style.overflowX = 'auto';
+    const prev = () => { const t = el('table', 'sc-tbl'); t.innerHTML = '<tr>' + fields.map((f) => '<th>' + NAMES[f].replace(' *', '') + '</th>').join('') + '</tr>'; for (const r of data.slice(0, 4)) { const tr = el('tr'); for (const f of fields) tr.append(el('td', null, map[f] != null ? String(r[map[f]] ?? '') : '')); t.append(tr); } pv.innerHTML = ''; pv.append(t); };
+    prev(); box.append(grid, pv);
+    return () => data.map((r) => { const o = {}; for (const f of fields) if (map[f] != null) o[f] = String(r[map[f]] ?? '').trim(); return o; }).filter((o) => o.name);
+  }
+  function csvDownload(name, rows) { const esc = (v) => /[",\n]/.test(String(v ?? '')) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v ?? ''); const b = new Blob(['﻿' + rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv' }); const a = el('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); }
+  async function authDownload(url, name) { try { const r = await fetch(url, { headers: { Authorization: 'Bearer ' + token } }); if (!r.ok) throw new Error('Could not download'); const b = await r.blob(); const a = el('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); } catch (e) { toast(e.message); } }
+
+  // ================= 🏠 SCHOOL HOME =================
+  S.open = async (opt = {}) => {
+    let m; try { m = S.me = await api('/api/sch/me'); } catch (e) { return toast(e.message); }
+    const { body } = page('schHome', '🏫 ' + T('స్కూల్', 'School'), T('స్కూళ్ళు & కాలేజీలు', 'Schools & colleges'));
+    for (const a of m.ask) { // parent: say yes once
+      const c = card(); c.style.border = '2px solid #E8A317';
+      c.append(el('h3', null, '🏫 ' + a.name), el('div', null, T('మీ పిల్లలు: ', 'Your children: ') + a.kids.join(', ')), el('p', 'sc-note', T('స్కూల్ మెసేజ్‌లు, ఫీజు, హాజరు మీ ఫోన్‌కి రావడానికి అంగీకరించండి. మీ పిల్లల సమాచారం మీకు, స్కూల్‌కి మాత్రమే కనిపిస్తుంది.', 'Agree to get school messages, fees and attendance on your phone. Your child’s details are seen only by you and the school.')));
+      const r = el('div', 'sc-row'); r.append(btn('sc-b g', '✅ ' + T('అవును, నేనే పేరెంట్ · అంగీకరిస్తున్నా', 'Yes, I am the parent · I agree'), async () => { try { await api('/api/sch/consent', { method: 'POST', body: JSON.stringify({ sid: a.sid, yes: true }) }); toast('✅'); S.open(); } catch (e) { toast(e.message); } }), btn('sc-b l', T('నేను కాదు', 'Not me'), async () => { await api('/api/sch/consent', { method: 'POST', body: JSON.stringify({ sid: a.sid, yes: false }) }).catch(() => {}); S.open(); }));
+      c.append(r); body.append(c);
+    }
+    for (const s of m.own) { const c = card(); c.append(el('h3', null, '👔 ' + s.name)); const st = { pending: ['sc-w', '⏳ ' + T('Maata చెక్ చేస్తోంది', 'Maata is checking')], approved: ['sc-ok', '✅ ' + T('ఆమోదం', 'Approved')], rejected: ['sc-bad', '❌ ' + T('ఆమోదం లేదు', 'Not approved')], suspended: ['sc-bad', '⏸️ Suspended'] }[s.status] || ['sc-w', s.status];
+      c.append(el('span', 'sc-tag ' + st[0], st[1])); if (s.reason) c.append(el('div', 'sc-note', s.reason));
+      if (s.status === 'approved') c.append(el('div', 'sc-note', s.students + T(' విద్యార్థులు · ', ' students · ') + s.staff + T(' స్టాఫ్', ' staff')), btn('sc-b w', '🗂️ ' + T('స్కూల్ డెస్క్ తెరవండి', 'Open school desk'), () => S.desk(s.id, 'principal')));
+      else if (s.status === 'pending') c.append(el('p', 'sc-note', T('Maata team మీ ఆఫీస్ నంబర్‌కి కాల్ చేసి చెక్ చేస్తుంది. ఆమోదం అవ్వగానే నోటిఫికేషన్ వస్తుంది.', 'The Maata team calls your office number to check. You get a notification when it is approved.')));
+      body.append(c); }
+    for (const s of m.staff) { const r = ROLE[s.role] || ROLE.teacher, c = card(); c.append(el('h3', null, r[0] + ' ' + s.name), el('div', 'sc-note', T(r[1], r[2]) + (s.cls.length ? ' · ' + s.cls.join(', ') : '')), btn('sc-b w', T('తెరవండి', 'Open'), () => (s.role === 'driver' ? S.driver(s) : s.role === 'office' ? S.desk(s.id, 'office') : S.teacher(s)))); body.append(c); }
+    for (const k of m.kids) { const c = card(); c.style.cursor = 'pointer'; const t = { P: ['sc-ok', '🟢 ' + T('ఈరోజు హాజరు', 'Present today')], A: ['sc-bad', '🔴 ' + T('ఈరోజు రాలేదు', 'Absent today')], L: ['sc-w', '🟠 ' + T('లేట్', 'Late')], V: ['sc-bl', '🔵 ' + T('సెలవు', 'Leave')] }[k.today];
+      c.append(el('h3', null, '🧒 ' + k.name), el('div', 'sc-note', k.school + ' · ' + k.cls + (k.roll ? ' · Roll ' + k.roll : ''))); const r = el('div', 'sc-row'); r.style.flex = '0'; if (t) r.append(el('span', 'sc-tag ' + t[0], t[1])); if (k.due) r.append(el('span', 'sc-tag sc-w', '💰 ' + rs(k.due) + T(' బాకీ', ' due'))); c.append(r); c.onclick = () => S.kid(k.id); body.append(c); }
+    const inb = card(); inb.append(el('h3', null, '🔊 ' + T('మెసేజ్‌లు', 'Messages'))); body.append(inb);
+    api('/api/sch/inbox').then((l) => { if (!l.length) inb.append(el('div', 'sc-note', T('ఇంకా మెసేజ్‌లు లేవు.', 'No messages yet.'))); for (const x of l.slice(0, 30)) inb.append(msgRow(x)); }).catch(() => {});
+    const more = card(); more.append(el('h3', null, '➕')); more.append(btn('sc-b l w', '🏫 ' + T('మా స్కూల్ / కాలేజీ నమోదు (ప్రిన్సిపాల్)', 'Register our school / college (principal)'), S.register), btn('sc-b l w', '🔎 ' + T('స్కూల్ కోడ్ / QR తో చేరండి (పేరెంట్)', 'Join with school code / QR (parent)'), () => S.join()));
+    more.append(el('p', 'sc-note', '👩‍🏫 ' + T('టీచర్ / డ్రైవర్: స్కూల్ మీ నంబర్ చేర్చగానే ఇక్కడ కనిపిస్తుంది.', 'Teacher / driver: it shows here as soon as the school adds your number.'))); body.append(more);
+    if (opt.msg) S.openMsg(opt.msg);
+  };
+  function msgRow(x) {
+    const r = el('div', 'sc-li'); r.style.cursor = 'pointer'; const ic = el('span', 'sc-ic', KIND[x.kind] || '📢'); const t = el('div', 't');
+    t.append(el('b', null, (x.stu ? x.stu + ' · ' : '') + (x.title || x.school)), el('small', null, (x.voice ? '▶ ' : '') + (x.text || '') + ' · ' + when(x.at))); r.append(ic, t);
+    if (!x.heard && !x.stats) r.append(el('span', 'sc-tag sc-bad', T('కొత్త', 'New'))); if (x.stats) r.append(el('span', 'sc-tag sc-ok', '🎧 ' + x.stats.heard + '/' + x.stats.to));
+    r.onclick = () => S.openMsg(x.id); return r;
+  }
+  S.openMsg = async (id, d) => {
+    let x = d; if (!x) try { x = await api('/api/sch/msg/' + id + (S.deskSid ? '?who=1' : '')); } catch (e) { return toast(e.message); }
+    const { body } = page('schMsg', (KIND[x.kind] || '📢') + ' ' + (x.school || ''), when(x.at));
+    const c = card(); if (x.stu) c.append(el('div', 'sc-note', '🧒 ' + x.stu)); if (x.title) c.append(el('h3', null, x.title)); if (x.text) c.append(el('p', null, x.text));
+    if (x.voice) { const a = el('audio'); a.controls = true; a.src = x.voice; a.style.width = '100%'; c.append(a); a.onplay = () => api('/api/sch/msg/' + x.id + '/heard', { method: 'POST', body: '{}' }).catch(() => {}); }
+    c.append(el('div', 'sc-note', T('పంపింది: ', 'From: ') + (x.by || x.school)));
+    if (x.ask && !x.stats) { const r = el('div', 'sc-chips'); for (const v of x.ask) { const b = btn('sc-chip' + (x.my === v ? ' on' : ''), v, async () => {
+      if (/Pay|కట్టు/.test(v) && x.stu) { const k = (S.me && S.me.kids || []).find((y) => y.name === x.stu); if (k) return S.kid(k.id, 'pay'); }
+      if (/Call|కాల్/.test(v)) { const s = (S.me && S.me.kids || []).find((y) => y.school === x.school); }
+      try { await api('/api/sch/msg/' + x.id + '/reply', { method: 'POST', body: JSON.stringify({ v }) }); toast('✅ ' + v); r.querySelectorAll('.sc-chip').forEach((y) => y.classList.toggle('on', y === b)); } catch (e) { toast(e.message); } }); r.append(b); } c.append(lab(T('మీ జవాబు', 'Your answer')), r); }
+    if (x.rcpt) c.append(btn('sc-b w', '🧾 ' + T('రసీదు చూడండి', 'See receipt'), () => S.receipt(x.rcpt)));
+    body.append(c);
+    if (!x.stats) api('/api/sch/msg/' + x.id + '/heard', { method: 'POST', body: '{}' }).catch(() => {});
+    if (x.stats) { const s = card(); s.append(el('h3', null, '📊 ' + (x.stats.aud || '')), el('div', null, '📨 ' + x.stats.to + ' · 🎧 ' + x.stats.heard + ' ' + T('విన్నారు', 'heard') + Object.entries(x.stats.resp || {}).map(([k, v]) => ' · ' + k + ' ' + v).join('')));
+      if (x.who) { const t = el('table', 'sc-tbl'); t.innerHTML = '<tr><th>' + T('ఎవరు', 'Who') + '</th><th>' + T('విన్నారా', 'Heard') + '</th><th>' + T('జవాబు', 'Answer') + '</th></tr>'; for (const w of x.who) { const tr = el('tr'); tr.append(el('td', null, w.name + (w.parent && w.parent !== w.name ? ' · ' + w.parent : '')), el('td', null, w.heard ? '✅' : '⏳'), el('td', null, w.resp)); t.append(tr); } s.append(t); }
+      body.append(s); }
+  };
+  // a message arrived while Maata is open: say the line, then play the voice (never on top of each other)
+  S.onMsg = (d) => {
+    if (window.MaataAndroid && document.hidden) return; // the phone's alert service plays it
+    const { body } = page('schPop', (KIND[d.kind] || '📢') + ' ' + d.school, d.stu || ''); const c = card(); if (d.title) c.append(el('h3', null, d.title)); if (d.text) c.append(el('p', null, d.text));
+    let a = null; if (d.voice) { a = el('audio'); a.controls = true; a.src = d.voice; a.style.width = '100%'; c.append(a); }
+    if (d.ask) { const r = el('div', 'sc-chips'); for (const v of d.ask) r.append(btn('sc-chip', v, async () => { if (/Pay|కట్టు/.test(v)) { const k = (S.me && S.me.kids || []).find((y) => y.name === d.stu); if (k) return S.kid(k.id, 'pay'); } try { await api('/api/sch/msg/' + d.id + '/reply', { method: 'POST', body: JSON.stringify({ v }) }); toast('✅ ' + v); } catch (e) { toast(e.message); } })); c.append(r); }
+    if (d.rcpt) c.append(btn('sc-b w', '🧾 ' + T('రసీదు', 'Receipt'), () => S.receipt(d.rcpt)));
+    body.append(c); api('/api/sch/msg/' + d.id + '/heard', { method: 'POST', body: '{}' }).catch(() => {});
+    const after = d.say && typeof window.gsSpeakWait === 'function' ? window.gsSpeakWait(d) : Promise.resolve();
+    if (a) after.then(() => { if (a.isConnected) a.play().catch(() => {}); });
+  };
+  S.ev = (name, d) => {
+    if (name === 'sch:live' && S.liveDraw && d.sid === S.deskSid) S.liveDraw();
+    if (name === 'sch:bus' && S.busDraw) S.busDraw(d.bus);
+    if (name === 'sch:pay' && d.sid === S.deskSid) toast('💳 ' + T('కొత్త ఫీజు చెల్లింపు నిర్ధారించాలి', 'A fee payment to confirm'));
+    if (name === 'sch:leave') toast('🙏 ' + T('సెలవు అభ్యర్థన: ', 'Leave request: ') + d.name);
+    if (name === 'sch:me' && document.getElementById('schHome')) S.open();
+  };
+
+  // ---------- register / join ----------
+  S.register = () => {
+    const { pg, body } = page('schReg', '🏫 ' + T('స్కూల్ / కాలేజీ నమోదు', 'Register school / college'));
+    const f = { name: inp(T('స్కూల్ / కాలేజీ పేరు', 'School / college name')), village: inp(T('ఊరు / పట్టణం', 'Town / village')), mandal: inp(T('మండలం', 'Mandal')), district: inp(T('జిల్లా', 'District')), principal: inp(T('ప్రిన్సిపాల్ పేరు', 'Principal name')), phone: inp(T('ఆఫీస్ ఫోన్ (10 అంకెలు)', 'Office phone (10 digits)'), '', 'tel'), upi: inp(T('స్కూల్ UPI ID (ఐచ్ఛికం, ఫీజు కోసం)', 'School UPI ID (optional, for fees)')) };
+    const kind = el('div', 'sc-chips'); let K = 'school'; for (const [k, l] of [['school', T('స్కూల్', 'School')], ['jrcollege', T('జూనియర్ కాలేజీ', 'Junior college')], ['degree', T('డిగ్రీ కాలేజీ', 'Degree college')], ['other', T('ఇతర', 'Other')]]) { const b = btn('sc-chip' + (k === K ? ' on' : ''), l, () => { K = k; kind.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); }); kind.append(b); }
+    body.append(lab(T('రకం', 'Type')), kind); for (const [k, i] of Object.entries(f)) { body.append(lab(i.placeholder), i); }
+    let photo = null; const ph = el('input'); ph.type = 'file'; ph.accept = 'image/*'; ph.onchange = () => { photo = ph.files[0] || null; }; body.append(lab('📷 ' + T('స్కూల్ బోర్డ్ ఫోటో', 'Photo of the school board')), ph);
+    body.append(el('p', 'sc-note', '🔒 ' + T('Maata team మీ ఆఫీస్ నంబర్‌కి కాల్ చేసి చెక్ చేస్తుంది. Aadhaar, OTP, బ్యాంక్ వివరాలు అడగము.', 'The Maata team calls your office number to check. We never ask for Aadhaar, OTP or bank details.')));
+    const go = btn('sc-b g w', '✅ ' + T('Check కోసం పంపు', 'Send for check'), async () => {
+      go.disabled = true; try { const b = { kind: K }; for (const [k, i] of Object.entries(f)) b[k] = i.value.trim(); if (photo) b.photo = await fileTo(photo); await api('/api/sch/register', { method: 'POST', body: JSON.stringify(b) }); pg.remove(); toast('✅ ' + T('పంపాం. ఆమోదం అవ్వగానే నోటిఫికేషన్ వస్తుంది.', 'Sent. You get a notification when it is approved.')); S.open(); } catch (e) { toast(e.message); go.disabled = false; } });
+    body.append(go);
+  };
+  S.join = async (code) => {
+    if (!code) code = prompt(T('స్కూల్ కోడ్ (6 అక్షరాలు) రాయండి — బ్రోచర్ / QR కింద ఉంటుంది', 'Write the 6-letter school code (under the QR on the brochure)')); if (!code) return;
+    try { const s = await api('/api/sch/code/' + encodeURIComponent(code.trim())); if (s.mine) return S.open();
+      const { body } = page('schJoin', '🏫 ' + s.name, s.village); const c = card(); c.append(el('p', null, T('మీ ఫోన్ నంబర్ ఈ స్కూల్ లిస్ట్‌లో లేదు. మీ పిల్లల పేరు, తరగతి, ఈ నంబర్ స్కూల్ ఆఫీస్‌కి చెప్పండి — వాళ్ళు చేర్చగానే ఇక్కడ వస్తుంది.', 'Your number is not in this school’s list. Tell the school office your child’s name, class and this number — it shows here once they add it.')));
+      if (s.phone) { const a = el('a', 'sc-b w', '📞 ' + T('స్కూల్‌కి కాల్', 'Call the school') + ' · ' + s.phone); a.href = 'tel:' + s.phone; a.style.cssText = 'display:block;text-align:center;text-decoration:none'; c.append(a); } body.append(c);
+    } catch (e) { toast(e.message); }
+  };
+
+  // ================= 🧒 PARENT: one child =================
+  S.kid = async (id, focus) => {
+    let k; try { k = await api('/api/sch/kid/' + id); } catch (e) { return toast(e.message); }
+    const { body } = page('schKid', '🧒 ' + k.name, k.school + ' · ' + k.cls);
+    const at = card(); const pct = k.pct; at.append(el('h3', null, '📋 ' + T('ఈ నెల హాజరు', 'Attendance this month')));
+    const r = el('div', 'sc-row'); const ring = el('div'); ring.style.cssText = 'flex:0 0 74px;height:74px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;background:conic-gradient(' + (pct == null ? '#ccc 0 100%' : (pct < 75 ? '#D7263D' : '#1DA05A') + ' 0 ' + pct + '%,#EEE6D2 ' + pct + '%') + ')'; const inner = el('div', null, pct == null ? '–' : pct + '%'); inner.style.cssText = 'width:56px;height:56px;border-radius:50%;background:var(--panel,#fff);display:flex;align-items:center;justify-content:center'; ring.append(inner);
+    const cnt = (v) => k.month.filter((x) => x.v === v).length; r.append(ring, el('div', 'sc-note', '✅ ' + (cnt('P') + cnt('L')) + ' · 🔴 ' + cnt('A') + ' · 🟠 ' + cnt('L') + ' · 🔵 ' + cnt('V') + (pct != null && pct < 75 ? '\n⚠️ ' + T('75% కంటే తక్కువ', 'Below 75%') : ''))); at.append(r);
+    const days = el('div', 'sc-chips'); days.style.marginTop = '8px'; for (const x of k.month) days.append(el('span', 'sc-tag ' + { P: 'sc-ok', A: 'sc-bad', L: 'sc-w', V: 'sc-bl' }[x.v], x.d.slice(8) + ' ' + { P: '✓', A: '✗', L: 'L', V: 'S' }[x.v])); at.append(days);
+    at.append(btn('sc-b l w', '🙏 ' + T('సెలవు అడగండి', 'Ask for leave'), () => leaveForm({ stu: k.id, name: k.name }))); body.append(at);
+    const fee = card(); fee.id = 'scFee'; fee.append(el('h3', null, '💰 ' + T('ఫీజు', 'Fees')), el('div', null, k.due ? T('బాకీ: ', 'Due: ') + rs(k.due) + (k.dueDate ? ' · ' + T('చివరి తేదీ ', 'by ') + k.dueDate : '') : '✅ ' + T('బాకీ లేదు', 'Nothing due')));
+    if (k.upi) fee.append(btn('sc-b g w', '💳 ' + T('UPI తో స్కూల్‌కి కట్టండి', 'Pay the school by UPI'), () => payUpi(k)));
+    fee.append(btn('sc-b l w', '✅ ' + T('నేను కట్టాను — స్కూల్‌కి తెలియజేయండి', 'I paid — tell the school'), () => paidForm(k)));
+    if (k.receipts.length) { fee.append(lab('🧾 ' + T('రసీదులు', 'Receipts'))); for (const p of k.receipts) { const li = el('div', 'sc-li'); li.style.cursor = 'pointer'; li.append(el('span', 'sc-ic', p.state === 'ok' ? '🧾' : p.state === 'no' ? '❌' : '⏳'), el('div', 't')); li.lastChild.append(el('b', null, rs(p.amount) + ' · ' + (p.no || T('స్కూల్ చెక్ చేస్తోంది', 'School is checking'))), el('small', null, when(p.at) + (p.state === 'no' ? ' · ' + p.why : ''))); if (p.state === 'ok') li.onclick = () => S.receipt(p.id); fee.append(li); } }
+    body.append(fee);
+    if (k.busId) { const b = card(); b.append(el('h3', null, '🚌 ' + T('స్కూల్ బస్', 'School bus') + (k.stop ? ' · ' + k.stop : '')), btn('sc-b w', '🗺️ ' + T('బస్ ఎక్కడుందో చూడండి', 'Where is the bus'), () => S.busView(k.sid, k.busId))); body.append(b); }
+    if (focus === 'pay') setTimeout(() => fee.scrollIntoView({ behavior: 'smooth' }), 300);
+  };
+  async function payUpi(k) {
+    try { const d = await api('/api/sch/kid/' + k.id + '/upi?amount=' + (k.due || '')); const { body } = page('schUpi', '💳 ' + rs(d.amount), k.school); const c = card(); c.style.textAlign = 'center'; const q = el('div'); q.innerHTML = d.svg; q.style.cssText = 'width:220px;margin:auto;background:#fff;padding:8px;border-radius:12px'; const sv = q.querySelector('svg'); if (sv) { sv.style.width = '100%'; sv.style.height = 'auto'; } c.append(q, el('div', 'sc-note', 'UPI: ' + d.upi));
+      const a = el('a', 'sc-b g w', '📲 ' + T('UPI యాప్ తెరవండి', 'Open UPI app')); a.href = d.link; a.style.cssText = 'display:block;text-decoration:none;text-align:center'; c.append(a, el('p', 'sc-note', T('కట్టిన తర్వాత "నేను కట్టాను" నొక్కి UTR నంబర్ పంపండి — స్కూల్ చెక్ చేసి రసీదు పంపుతుంది.', 'After paying, tap “I paid” and send the UTR number — the school checks and sends the receipt.')), btn('sc-b l w', '✅ ' + T('నేను కట్టాను', 'I paid'), () => paidForm(k, d.amount))); body.append(c);
+    } catch (e) { toast(e.message); }
+  }
+  function paidForm(k, amt) {
+    const { pg, body } = page('schPaid', '✅ ' + T('ఫీజు కట్టాను', 'I paid the fee'), k.name); const a = inp(T('మొత్తం ₹', 'Amount ₹'), amt || k.due || '', 'number'), u = inp(T('UTR / UPI రెఫరెన్స్ నంబర్ (12 అంకెలు)', 'UTR / UPI reference number (12 digits)'));
+    let shot = null; const f = el('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = () => { shot = f.files[0] || null; };
+    body.append(lab(a.placeholder), a, lab(u.placeholder), u, lab('📷 ' + T('పేమెంట్ స్క్రీన్‌షాట్ (ఐచ్ఛికం)', 'Payment screenshot (optional)')), f, el('p', 'sc-note', T('UPI యాప్‌లో పేమెంట్ వివరాల్లో UTR / Transaction ID ఉంటుంది.', 'The UTR / Transaction ID is in the payment details of your UPI app.')));
+    const go = btn('sc-b g w', T('స్కూల్‌కి పంపు', 'Send to school'), async () => { go.disabled = true; try { const b = { stu: k.id, amount: Number(a.value), utr: u.value.trim() }; if (shot) b.shot = await fileTo(shot); await api('/api/sch/pay/claim', { method: 'POST', body: JSON.stringify(b) }); pg.remove(); toast('✅ ' + T('పంపాం. స్కూల్ చెక్ చేయగానే రసీదు వస్తుంది.', 'Sent. The receipt comes when the school checks.')); S.kid(k.id); } catch (e) { toast(e.message); go.disabled = false; } });
+    body.append(go);
+  }
+  function leaveForm(o) {
+    const { pg, body } = page('schLeave', '🙏 ' + T('సెలవు', 'Leave'), o.name || ''); let D = day(); const dd = el('div', 'sc-chips'); const d2 = inp('', D, 'date');
+    for (const [k, l] of [[day(), T('ఈరోజు', 'Today')], [day(Date.now() + 864e5), T('రేపు', 'Tomorrow')]]) { const b = btn('sc-chip' + (k === D ? ' on' : ''), l, () => { D = k; d2.value = k; dd.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); }); dd.append(b); }
+    d2.onchange = () => { D = d2.value; dd.querySelectorAll('.sc-chip').forEach((x) => x.classList.remove('on')); };
+    const why = el('textarea', 'sc-ta'); why.placeholder = T('కారణం — ఉదా: జ్వరం, ఊరికి వెళ్తున్నాం', 'Reason — e.g. fever, going to our village');
+    body.append(lab(T('ఎప్పుడు', 'When')), dd, d2, lab(T('కారణం', 'Reason')), why);
+    const go = btn('sc-b g w', '📨 ' + T('పంపు', 'Send'), async () => { go.disabled = true; try { await api('/api/sch/leave', { method: 'POST', body: JSON.stringify({ ...o, date: D, reason: why.value.trim() }) }); pg.remove(); toast('✅ ' + T('సెలవు పంపాం', 'Leave sent')); } catch (e) { toast(e.message); go.disabled = false; } });
+    body.append(go);
+  }
+  S.receipt = async (id) => {
+    let p; try { p = await api('/api/sch/receipt/' + id); } catch (e) { return toast(e.message); }
+    const { pg, body } = page('scRcpt', '🧾 ' + T('ఫీజు రసీదు', 'Fee receipt'), p.no);
+    const r = el('div', 'sc-rc'); r.innerHTML = '<div class="h"><b style="font-size:16px"></b><div style="font-size:12px;opacity:.9"></div></div><div class="b"></div>'; r.querySelector('.h b').textContent = '🏫 ' + p.school; r.querySelector('.h div').textContent = p.place + (p.phone ? ' · 📞 ' + p.phone : '');
+    const b = r.querySelector('.b'), ln = (a, v, cls) => { const d = el('div', 'ln' + (cls ? ' ' + cls : '')); d.append(el('span', null, a), el('b', null, v)); b.append(d); };
+    ln(T('రసీదు నం.', 'Receipt no.'), p.no); ln(T('తేదీ', 'Date'), new Date(p.at).toLocaleDateString('en-IN')); ln(T('విద్యార్థి', 'Student'), p.stu); ln(T('తరగతి', 'Class') + (p.roll ? ' / Roll' : ''), p.cls + (p.roll ? ' · ' + p.roll : ''));
+    b.append(el('hr')); if (p.heads.length) for (const h of p.heads) ln(h.name, rs(h.amt)); ln(T('కట్టింది', 'Paid'), rs(p.amount), 'tot'); ln(T('ఎలా', 'Mode'), p.mode.toUpperCase() + (p.utr ? ' · ' + p.utr : '')); ln(T('ఇంకా బాకీ', 'Still due'), p.balance ? rs(p.balance) : '₹0 ✓');
+    const f = el('div', 'ln'); f.style.marginTop = '8px'; f.append(el('small', null, T('ఆఫీస్: ', 'Office: ') + p.by + ' · Maata ద్వారా'), el('span', 'sc-stamp', 'PAID ✓')); b.append(f);
+    body.append(r); const row = el('div', 'sc-row sc-noprint'); row.style.marginTop = '10px';
+    row.append(btn('sc-b', '🖨️ PDF / Print', () => window.print()), btn('sc-b g', '📤 ' + T('షేర్', 'Share'), () => { const t = '🧾 ' + p.school + '\n' + T('రసీదు ', 'Receipt ') + p.no + '\n' + p.stu + ' (' + p.cls + ')\n' + T('కట్టింది ', 'Paid ') + rs(p.amount) + ' · ' + new Date(p.at).toLocaleDateString('en-IN') + '\n' + T('బాకీ ', 'Due ') + rs(p.balance); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else { navigator.clipboard.writeText(t); toast('Copied'); } }));
+    body.append(row);
+  };
+
+  // ================= 🗂️ PRINCIPAL / OFFICE DESK =================
+  S.desk = async (sid, role, tab) => {
+    S.deskSid = sid; const s = (S.me.own.find((x) => x.id === sid) || S.me.staff.find((x) => x.id === sid)); S.desk.s = s;
+    const { pg, body } = page('schDesk', '🗂️ ' + s.name, T(ROLE[role][1], ROLE[role][2]) + ' · ' + T('కోడ్ ', 'Code ') + s.code);
+    const obs = new MutationObserver(() => { if (!document.body.contains(pg)) { obs.disconnect(); S.deskSid = null; S.liveDraw = null; S.busDraw = null; } }); obs.observe(document.body, { childList: true });
+    const tabs = el('div', 'sc-tabs'), box = el('div'); body.append(tabs, box);
+    const TABS = [['live', '📊 ' + T('ఈరోజు', 'Today')], ['msg', '📢 ' + T('మెసేజ్', 'Message')], ['fees', '💰 ' + T('ఫీజు', 'Fees')], ['att', '📋 ' + T('హాజరు', 'Attendance')], ['lists', '👥 ' + T('లిస్టులు', 'Lists')], ['bus', '🚌 ' + T('బస్సులు', 'Buses')], ['rep', '📈 ' + T('రిపోర్టులు', 'Reports')], ['set', '⚙️ ' + T('సెట్టింగ్స్', 'Settings')]];
+    const show = (k) => { tabs.querySelectorAll('.sc-chip').forEach((b) => b.classList.toggle('on', b.dataset.k === k)); box.innerHTML = ''; S.liveDraw = null; S.busDraw = null; ({ live: tLive, msg: tMsg, fees: tFees, att: tAtt, lists: tLists, bus: tBus, rep: tRep, set: tSet })[k](box, s, role); };
+    for (const [k, l] of TABS) { if (k === 'set' && role !== 'principal') continue; const b = btn('sc-chip', l, () => show(k)); b.dataset.k = k; tabs.append(b); }
+    show(tab || 'live');
+  };
+  async function tLive(box, s) {
+    const draw = S.liveDraw = async () => {
+      let d; try { d = await api('/api/sch/' + s.id + '/live'); } catch (e) { box.textContent = e.message; return; } box.innerHTML = '';
+      const t = card(), c = (st) => d.teachers.filter((x) => x.st === st).length; t.append(el('h3', null, '👩‍🏫 ' + T('టీచర్లు', 'Teachers') + ' (' + d.teachers.length + ')'));
+      const k = el('div', 'sc-kpi'); k.innerHTML = `<div style="background:#DDF3E6"><b>${c('in')}</b>✅ ${T('వచ్చారు', 'In')}</div><div style="background:#FFF0C8"><b>${c('late')}</b>🟠 ${T('లేట్', 'Late')}</div><div style="background:#E1EAFB"><b>${c('leave')}</b>🔵 ${T('సెలవు', 'Leave')}</div><div style="background:#FDE0DC"><b>${c('absent')}</b>🔴 ${T('రాలేదు', 'Not in')}</div>`; t.append(k);
+      for (const x of d.teachers.filter((y) => y.st !== 'in')) { const r = el('div', 'sc-li'); r.append(el('span', 'sc-ic', { late: '🟠', leave: '🔵', absent: '🔴' }[x.st]), el('div', 't')); r.lastChild.append(el('b', null, x.name + (x.subject ? ' · ' + x.subject : '')), el('small', null, (x.st === 'late' ? T('వచ్చింది ', 'In at ') + hm(x.in) : x.st === 'leave' ? x.leave : T('ఇంకా రాలేదు', 'Not in yet')) + (x.cls.length ? ' · ' + x.cls.join(', ') : ''))); t.append(r); }
+      if (d.noTeacher.length) t.append(el('div', 'sc-note', '⚠️ ' + T('టీచర్ లేని తరగతులు: ', 'Classes without their teacher: ') + d.noTeacher.join(', ') + ' — ' + T('📢 మెసేజ్ ట్యాబ్ నుండి సబ్‌స్టిట్యూట్ టీచర్‌కి చెప్పండి', 'tell a substitute from the 📢 Message tab')));
+      box.append(t);
+      const st = card(); st.append(el('h3', null, '🧒 ' + T('విద్యార్థులు', 'Students') + ' · ' + (d.students.marked ? d.students.present + ' / ' + d.students.marked + ' (' + Math.round(d.students.present / Math.max(1, d.students.marked) * 100) + '%)' : T('హాజరు ఇంకా వేయలేదు', 'attendance not marked yet'))));
+      for (const x of d.classes) { const r = el('div', 'sc-row'); r.style.margin = '4px 0'; const bar = el('div', 'sc-bar'); const i = el('i'); i.style.width = x.done ? Math.round(x.present / Math.max(1, x.n) * 100) + '%' : '0'; bar.append(i); const a = el('b', null, x.cls); a.style.flex = '0 0 54px'; const v = el('small', null, x.done ? x.present + '/' + x.n : '⏳ ' + T('వేయలేదు', 'not marked')); v.style.flex = '0 0 90px'; if (!x.done) v.style.color = '#C0392B'; r.append(a, bar, v); st.append(r); }
+      box.append(st);
+      const f = card(); f.append(el('h3', null, '💰 ' + T('ఫీజు', 'Fees')), el('div', null, T('ఈరోజు వచ్చింది ', 'Today ') + rs(d.fees.today) + ' (' + d.fees.count + ') · ' + T('నిర్ధారించాల్సినవి ', 'To confirm ') + d.fees.claimed + ' · ' + T('మొత్తం బాకీ ', 'Total due ') + rs(d.fees.due))); box.append(f);
+      if (d.buses.length) { const b = card(); b.append(el('h3', null, '🚌 ' + T('బస్సులు', 'Buses'))); for (const x of d.buses) { const r = el('div', 'sc-li'); r.append(el('span', 'sc-ic', '🚌'), el('div', 't')); r.lastChild.append(el('b', null, x.name + (x.number ? ' · ' + x.number : '')), el('small', null, x.on ? (x.last ? '🟢 ' + (x.last.spd || 0) + ' km/h · ' + (x.next ? T('తర్వాత ', 'next ') + x.next : '') + ' · ' + hm(x.last.t) : '🟢 ' + T('ట్రిప్ మొదలైంది', 'Trip started')) : '⚪ ' + T('ట్రిప్ లేదు', 'No trip'))); const al = (x.alerts || []).slice(-1)[0]; if (al) r.append(el('span', 'sc-tag sc-bad', al.k === 'speed' ? '⚠️ ' + al.v + ' km/h' : al.k === 'sos' ? '🆘 SOS' : '⚠️ ' + T('ఆగి ఉంది', 'Stopped'))); b.append(r); } b.append(btn('sc-b l w', '🗺️ ' + T('లైవ్ మ్యాప్', 'Live map'), () => S.busMap(s))); box.append(b); }
+      box.append(el('div', 'sc-note', '🔄 ' + T('లైవ్ · ', 'Live · ') + hm(Date.now())));
+    };
+    draw();
+  }
+  // ---- 📢 compose ----
+  function compose(box, s, role, opt = {}) {
+    const st = { aud: opt.aud || 'parents', cls: [], ids: [], group: '', kind: 'note', ask: null, when: 0 }, R = {};
+    const head = S.desk.s ? (role === 'principal' || role === 'office') : false, classes = (opt.classes || []).length ? opt.classes : null;
+    const audC = el('div', 'sc-chips'), extra = el('div');
+    const AUD = head ? [['parents', '👨‍👩‍👧 ' + T('అందరు పేరెంట్స్', 'All parents')], ['class', '🏷️ ' + T('తరగతి', 'Class')], ['one', '👤 ' + T('ఒక్క పేరెంట్', 'One parent')], ['staff', '👩‍🏫 ' + T('అందరు స్టాఫ్', 'All staff')], ['group', '👥 ' + T('స్టాఫ్ గ్రూప్', 'Staff group')], ['staffone', '👤 ' + T('ఒక్క టీచర్', 'One teacher')]] : [['class', '🏷️ ' + T('నా తరగతి', 'My class')], ['one', '👤 ' + T('ఒక్క పేరెంట్', 'One parent')]];
+    if (!head) st.aud = 'class';
+    const drawExtra = async () => {
+      extra.innerHTML = '';
+      if (st.aud === 'class' || st.aud === 'group') { let cl = classes || (S.desk.s.classes || []).map((x) => x.cls); if (!cl.length) { const d = await api('/api/sch/' + s.id + '/students').catch(() => ({ students: [] })); cl = [...new Set(d.students.map((x) => x.cls))]; S.desk.s.classes = cl.map((c) => ({ cls: c })); } const ch = el('div', 'sc-chips');
+        if (st.aud === 'group') for (const [g, l] of [['#teacher', '👩‍🏫 ' + T('టీచర్లు', 'Teachers')], ['#office', '🧾 ' + T('ఆఫీస్', 'Office')], ['#driver', '🚌 ' + T('డ్రైవర్లు', 'Drivers')]]) { const b = btn('sc-chip', l, () => { st.group = g; st.cls = []; ch.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); }); ch.append(b); }
+        for (const c of cl) { const b = btn('sc-chip', c, () => { st.group = ''; const i = st.cls.indexOf(c); if (i >= 0) st.cls.splice(i, 1); else st.cls.push(c); b.classList.toggle('on'); }); ch.append(b); }
+        extra.append(el('div', 'sc-note', st.aud === 'group' ? T('గ్రూప్ లేదా తరగతుల టీచర్లు ఎంచుకోండి', 'Choose a group, or the teachers of some classes') : T('తరగతులు ఎంచుకోండి', 'Choose classes')), ch); }
+      if (st.aud === 'one' || st.aud === 'staffone') { const q = inp(st.aud === 'one' ? T('విద్యార్థి పేరు వెతకండి', 'Search student name') : T('టీచర్ పేరు', 'Teacher name')), res = el('div'); extra.append(q, res);
+        const list = st.aud === 'one' ? (await api('/api/sch/' + s.id + '/students' + (head ? '' : '?cls=' + encodeURIComponent((classes || [])[0] || ''))).catch(() => ({ students: [] }))).students : await api('/api/sch/' + s.id + '/staff').catch(() => []);
+        const draw = () => { res.innerHTML = ''; const v = q.value.trim().toLowerCase(); for (const x of list.filter((y) => !v || y.name.toLowerCase().includes(v)).slice(0, 8)) { const on = st.ids.includes(x.id); const b = btn('sc-chip' + (on ? ' on' : ''), (on ? '✓ ' : '') + x.name + ' · ' + (x.cls || (ROLE[x.role] || [])[2] || ''), () => { const i = st.ids.indexOf(x.id); if (i >= 0) st.ids.splice(i, 1); else st.ids.push(x.id); draw(); }); res.append(b); } };
+        q.oninput = draw; draw(); }
+    };
+    for (const [k, l] of AUD) { const b = btn('sc-chip' + (k === st.aud ? ' on' : ''), l, () => { st.aud = k; st.ids = []; st.cls = []; audC.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); drawExtra(); }); audC.append(b); }
+    box.append(lab(T('ఎవరికి?', 'To whom?')), audC, extra); drawExtra();
+    const kc = el('div', 'sc-chips'); for (const [k, l] of [['note', '📢 ' + T('మామూలు', 'Normal')], ['urgent', '🚨 ' + T('అత్యవసరం', 'Urgent')]]) { const b = btn('sc-chip' + (k === st.kind ? ' on' : ''), l, () => { st.kind = k; kc.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); }); kc.append(b); } box.append(lab(T('రకం', 'Type')), kc);
+    const rb = el('div'); box.append(lab('🎙️ ' + T('మీ గొంతుతో చెప్పండి', 'Say it in your voice')), rb); recorder(rb, R);
+    const tx = el('textarea', 'sc-ta'); tx.maxLength = 300; tx.placeholder = T('లేదా టైప్ చేయండి — Maata తెలుగులో చదివి చెబుతుంది. ఉదా: శనివారం ఉదయం 10 కి PTM.', 'Or type — Maata reads it out in Telugu. e.g. PTM on Saturday at 10 am.');
+    const vars = el('div', 'sc-chips'); for (const v of ['{విద్యార్థి}', '{తరగతి}']) vars.append(btn('sc-var', v, () => { tx.setRangeText(v, tx.selectionStart, tx.selectionEnd, 'end'); tx.focus(); }));
+    box.append(lab(T('మెసేజ్', 'Message')), tx, vars);
+    const ac = el('div', 'sc-chips'); for (const [k, l, a] of [['', T('జవాబు వద్దు', 'No answer'), null], ['yn', '✅ / ❌ ' + T('వస్తారా?', 'Coming?'), ['✅ Yes', '❌ No']], ['ok', '✅ ' + T('విన్నాను', 'Heard it'), ['✅ OK']]]) { const b = btn('sc-chip' + (!k ? ' on' : ''), l, () => { st.ask = a; ac.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); }); ac.append(b); } box.append(lab(T('జవాబు బటన్', 'Answer buttons')), ac);
+    const wc = el('div', 'sc-chips'), dt = inp('', '', 'datetime-local'); dt.hidden = true; const tm8 = (() => { const d = new Date(Date.now() + 864e5); d.setHours(8, 0, 0, 0); return d.getTime(); })();
+    for (const [k, l] of [[0, '⚡ ' + T('ఇప్పుడే', 'Now')], [tm8, '🌅 ' + T('రేపు ఉదయం 8', 'Tomorrow 8 am')], [-1, '🕘 ' + T('సమయం ఎంచుకో', 'Pick time')]]) { const b = btn('sc-chip' + (k === 0 ? ' on' : ''), l, () => { st.when = k; dt.hidden = k !== -1; wc.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); }); wc.append(b); } box.append(lab(T('ఎప్పుడు', 'When')), wc, dt);
+    const go = btn('sc-b g w', '📢 ' + T('పంపు', 'Send'), async () => {
+      if (!R.blob && tx.value.trim().length < 3) return toast(T('🎙️ రికార్డ్ చేయండి లేదా మెసేజ్ రాయండి', 'Record or write the message'));
+      if (['class'].includes(st.aud) && !st.cls.length && !classes) return toast(T('తరగతి ఎంచుకోండి', 'Choose a class')); if (['one', 'staffone'].includes(st.aud) && !st.ids.length) return toast(T('ఎవరికో ఎంచుకోండి', 'Choose who'));
+      go.disabled = true; go.textContent = T('పంపుతున్నాం…', 'Sending…');
+      try { const b = { aud: st.aud, cls: st.cls.length ? st.cls : classes || [], ids: st.ids, group: st.group, kind: ['staff', 'group', 'staffone'].includes(st.aud) && st.kind !== 'urgent' ? 'staff' : st.kind, text: tx.value.trim(), ask: st.ask, sendAt: st.when === -1 ? new Date(dt.value).getTime() : st.when, dur: R.sec || 0 };
+        if (R.blob) b.voice = await fileTo(R.blob); const r = await api('/api/sch/' + s.id + '/msg', { method: 'POST', body: JSON.stringify(b) });
+        toast('📢 ' + (r.stats.sent ? T('పంపాం · ', 'Sent · ') : T('సమయానికి పంపుతాం · ', 'Will be sent on time · ')) + r.stats.to); tell('మెసేజ్ పంపాం.', 'Message sent.'); opt.done && opt.done(); } catch (e) { toast(e.message); } go.disabled = false; go.textContent = '📢 ' + T('పంపు', 'Send'); });
+    box.append(go, el('p', 'sc-note', T('యాప్ మూసి ఉన్నా ఫోన్ తెలుగులో చెబుతుంది · రాత్రి 9 – ఉదయం 6 పంపదు (🚨 తప్ప) · వినని వాళ్ళకి 2 గంటల తర్వాత మళ్ళీ', 'Phones say it in Telugu even when Maata is closed · not sent 9 pm – 6 am (except 🚨) · rings again after 2 hours for those who did not hear')));
+  }
+  async function tMsg(box, s, role) {
+    const c = card(); c.append(el('h3', null, '🎙️ ' + T('కొత్త వాయిస్ మెసేజ్', 'New voice message'))); compose(c, s, role, { done: () => tMsg((box.innerHTML = '', box), s, role) }); box.append(c);
+    const l = card(); l.append(el('h3', null, '📨 ' + T('పంపినవి', 'Sent'))); box.append(l);
+    try { const L = await api('/api/sch/' + s.id + '/sent'); if (!L.length) l.append(el('div', 'sc-note', '—')); for (const x of L) l.append(msgRow(x)); } catch {}
+  }
+  // ---- 💰 fees ----
+  async function tFees(box, s) {
+    const cl = card(); cl.append(el('h3', null, '⏳ ' + T('నిర్ధారించాల్సిన చెల్లింపులు', 'Payments to confirm'))); box.append(cl);
+    const drawCl = async () => { cl.querySelectorAll('.sc-li,.sc-note').forEach((x) => x.remove()); const L = await api('/api/sch/' + s.id + '/pay?state=claimed').catch(() => []); if (!L.length) cl.append(el('div', 'sc-note', '✅ ' + T('ఏమీ లేవు', 'Nothing to confirm')));
+      for (const p of L) { const r = el('div', 'sc-li'); const t = el('div', 't'); t.append(el('b', null, p.stu + ' · ' + p.cls + ' · ' + rs(p.amount)), el('small', null, 'UPI · UTR ' + (p.utr || '—') + ' · ' + p.parent + ' · ' + when(p.at))); r.append(el('span', 'sc-ic', '💳'), t);
+        if (p.shot) { const a = el('a', 'sc-tag sc-bl', '📷'); a.href = p.shot; a.target = '_blank'; r.append(a); }
+        r.append(btn('sc-b g', '✅', async () => { try { await api('/api/sch/' + s.id + '/pay/' + p.id, { method: 'POST', body: JSON.stringify({ ok: true }) }); toast('🧾 ' + T('రసీదు పంపాం', 'Receipt sent')); drawCl(); } catch (e) { toast(e.message); } }), btn('sc-b r', '❌', async () => { const why = prompt(T('కారణం', 'Reason'), T('డబ్బు స్కూల్ ఖాతాకి ఇంకా రాలేదు', 'Money has not reached the school account yet')); if (why === null) return; await api('/api/sch/' + s.id + '/pay/' + p.id, { method: 'POST', body: JSON.stringify({ ok: false, why }) }).catch((e) => toast(e.message)); drawCl(); })); cl.append(r); } };
+    drawCl();
+    const ca = card(); ca.append(el('h3', null, '💵 ' + T('క్యాష్ / చెక్ — రసీదు ఇవ్వండి', 'Cash / cheque — give a receipt'))); const q = inp(T('విద్యార్థి పేరు వెతకండి', 'Search student')), res = el('div'); let pick = null; ca.append(q, res);
+    const studs = (await api('/api/sch/' + s.id + '/students').catch(() => ({ students: [] }))).students;
+    const heads = el('div'), addH = (n = '', a = '') => { const r = el('div', 'sc-row'); r.style.marginTop = '6px'; r.append(inp(T('ఫీజు రకం (ఉదా: ట్యూషన్ Term 2)', 'Fee type (e.g. Tuition Term 2)'), n), inp('₹', a, 'number')); r.lastChild.style.flex = '0 0 100px'; heads.append(r); };
+    q.oninput = () => { res.innerHTML = ''; const v = q.value.trim().toLowerCase(); if (v.length < 2) return; for (const x of studs.filter((y) => y.name.toLowerCase().includes(v)).slice(0, 6)) res.append(btn('sc-chip', x.name + ' · ' + x.cls + (x.due ? ' · ' + rs(x.due) : ''), () => { pick = x; q.value = x.name + ' · ' + x.cls; res.innerHTML = ''; })); };
+    addH(T('ట్యూషన్ ఫీజు', 'Tuition fee')); const mc = el('div', 'sc-chips'); let mode = 'cash'; for (const [k, l] of [['cash', '💵 Cash'], ['cheque', '🧾 Cheque'], ['upi', '📲 UPI'], ['bank', '🏦 Bank']]) { const b = btn('sc-chip' + (k === mode ? ' on' : ''), l, () => { mode = k; mc.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); }); mc.append(b); }
+    ca.append(heads, btn('sc-var', '➕ ' + T('ఇంకో రకం', 'Another type'), () => addH()), lab(T('ఎలా', 'Mode')), mc);
+    ca.append(btn('sc-b g w', '🧾 ' + T('రసీదు ఇవ్వు', 'Give receipt'), async () => { if (!pick) return toast(T('విద్యార్థిని ఎంచుకోండి', 'Choose the student')); const H = [...heads.children].map((r) => ({ name: r.children[0].value.trim(), amt: Number(r.children[1].value) })).filter((h) => h.name && h.amt > 0); if (!H.length) return toast(T('మొత్తం రాయండి', 'Write the amount'));
+      try { const p = await api('/api/sch/' + s.id + '/cash', { method: 'POST', body: JSON.stringify({ stu: pick.id, heads: H, mode }) }); toast('🧾 ' + p.no); S.receipt(p.id); } catch (e) { toast(e.message); } }));
+    box.append(ca);
+    const fr = card(); fr.append(el('h3', null, '🔔 ' + T('ఫీజు రిమైండర్ — బాకీ లిస్ట్ (Excel) అప్‌లోడ్', 'Fee reminder — upload the dues list (Excel)')), el('p', 'sc-note', T('కాలమ్‌లు: విద్యార్థి పేరు, తరగతి, (Roll), బాకీ, చివరి తేదీ. ప్రతి పేరెంట్‌కి వాళ్ళ పిల్లల పేరు, బాకీతో వేరే వాయిస్ వెళ్తుంది.', 'Columns: student name, class, (roll), due, last date. Each parent gets their own child’s name and amount.')));
+    fr.append(btn('sc-var', '⬇️ ' + T('టెంప్లేట్', 'Template'), () => csvDownload('fee-dues-template.csv', [['Student name', 'Class', 'Section', 'Roll', 'Due', 'Last date'], ['Ravi Kumar', '7', 'A', '8', '4500', '20-12-2026']])));
+    const f = el('input'); f.type = 'file'; f.accept = '.xlsx,.xls,.csv'; const mb = el('div'); fr.append(f, mb); let getRows = null;
+    const tx = el('textarea', 'sc-ta'); tx.value = 'నమస్కారం. {విద్యార్థి} గారి తల్లిదండ్రులకు, ' + s.name + ' నుండి. {బాకీ} ఫీజు బాకీ ఉంది. దయచేసి {తేదీ} లోపు కట్టండి.';
+    const vars = el('div', 'sc-chips'); for (const v of ['{విద్యార్థి}', '{తరగతి}', '{బాకీ}', '{తేదీ}']) vars.append(btn('sc-var', v, () => { tx.setRangeText(v, tx.selectionStart, tx.selectionEnd, 'end'); tx.focus(); }));
+    const pv = el('div'); const R = {}; const rb = el('div');
+    fr.append(lab(T('మెసేజ్ (ఒక్కసారి రాస్తే చాలు)', 'Message (write once)')), tx, vars, lab('🎙️ ' + T('ప్రిన్సిపాల్ గొంతు (ఐచ్ఛికం — మెసేజ్ తర్వాత వినిపిస్తుంది)', 'Principal’s voice (optional — plays after the message)')), rb, pv); recorder(rb, R);
+    f.onchange = async () => { try { const rows = await readSheet(f.files[0]); getRows = mapper(mb, rows, ['name', 'cls', 'sec', 'roll', 'due', 'date'], null); } catch (e) { toast(e.message); } };
+    const prev = btn('sc-b l w', '▶️ ' + T('ప్రివ్యూ', 'Preview'), async () => { if (!getRows) return toast(T('ముందు Excel ఎంచుకోండి', 'Choose the Excel file first')); try { const d = await api('/api/sch/' + s.id + '/fees', { method: 'POST', body: JSON.stringify({ rows: getRows(), text: tx.value, preview: true }) }); pv.innerHTML = '';
+      pv.append(el('div', 'sc-note', '✅ ' + d.hit + T(' మంది సరిపోయారు · 📲 ', ' matched · 📲 ') + d.reach + T(' మంది పేరెంట్స్ Maata లో', ' parents on Maata') + (d.miss.length ? ' · ⚠️ ' + d.miss.length + T(' లిస్ట్‌లో దొరకలేదు: ', ' not found: ') + d.miss.slice(0, 6).map((x) => x.name + ' ' + x.cls).join(', ') : '')));
+      for (const x of d.sample) { const c = el('div', 'sc-card'); c.append(el('b', null, x.name + ' · ' + x.cls + ' · ' + rs(x.due)), el('div', 'sc-note', '🔊 "' + x.text + '"')); const b = btn('sc-var', '▶ ' + T('విను', 'Listen'), () => tell(x.text, x.text)); c.append(b); pv.append(c); } send.hidden = false; } catch (e) { toast(e.message); } });
+    const send = btn('sc-b g w', '🔔 ' + T('బాకీ ఉన్న అందరికీ పంపు', 'Send to everyone with dues'), async () => { if (!confirm(T('పంపాలా?', 'Send now?'))) return; send.disabled = true; try { const b = { rows: getRows(), text: tx.value, dur: R.sec || 0 }; if (R.blob) b.voice = await fileTo(R.blob); const d = await api('/api/sch/' + s.id + '/fees', { method: 'POST', body: JSON.stringify(b) }); toast('🔔 ' + d.sent + T(' మందికి పంపాం', ' sent')); pv.innerHTML = ''; send.hidden = true; } catch (e) { toast(e.message); } send.disabled = false; });
+    send.hidden = true; fr.append(prev, send); box.append(fr);
+    const td = card(); td.append(el('h3', null, '📅 ' + T('ఈరోజు వసూలు', 'Collected today'))); box.append(td);
+    api('/api/sch/' + s.id + '/pay?state=ok&day=' + day()).then((L) => { td.append(el('b', null, rs(L.reduce((a, p) => a + p.amount, 0)) + ' · ' + L.length + T(' రసీదులు', ' receipts'))); for (const p of L) { const r = el('div', 'sc-li'); r.style.cursor = 'pointer'; r.append(el('span', 'sc-ic', '🧾'), el('div', 't')); r.lastChild.append(el('b', null, p.no + ' · ' + rs(p.amount)), el('small', null, p.stu + ' · ' + p.cls + ' · ' + p.mode)); r.onclick = () => S.receipt(p.id); td.append(r); } }).catch(() => {});
+  }
+  // ---- 📋 attendance ----
+  async function tAtt(box, s) {
+    const d = await api('/api/sch/' + s.id + '/live').catch(() => null); if (!d) return; const c = card(); c.append(el('h3', null, '📋 ' + T('ఈరోజు తరగతుల హాజరు', 'Class attendance today')));
+    for (const x of d.classes) { const r = el('div', 'sc-li'); r.style.cursor = 'pointer'; r.append(el('span', 'sc-ic', x.done ? '✅' : '⏳'), el('div', 't')); r.lastChild.append(el('b', null, x.cls + ' · ' + x.n), el('small', null, (x.done ? x.present + T(' హాజరు · ', ' present · ') + x.absent + T(' గైర్హాజరు', ' absent') : T('ఇంకా వేయలేదు', 'Not marked yet')) + (x.teacher ? ' · ' + x.teacher : ''))); r.onclick = () => S.attClass(s, x.cls); c.append(r); }
+    if (!d.classes.length) c.append(el('div', 'sc-note', T('ముందు 👥 లిస్టులు ట్యాబ్‌లో విద్యార్థుల లిస్ట్ అప్‌లోడ్ చేయండి.', 'First upload the students list in the 👥 Lists tab.')));
+    box.append(c);
+  }
+  S.attClass = async (s, cls) => {
+    let d; try { d = await api('/api/sch/' + s.id + '/students?cls=' + encodeURIComponent(cls)); } catch (e) { return toast(e.message); }
+    const { pg, body } = page('schAtt', '📋 ' + cls + ' ' + T('హాజరు', 'attendance'), new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' }));
+    const M = {}; for (const x of d.students) M[x.id] = d.att && d.att.marks[x.id] ? d.att.marks[x.id] : x.leave ? 'V' : 'P';
+    const sum = el('div', 'sc-kpi'), list = card();
+    const drawSum = () => { const n = (v) => Object.values(M).filter((x) => x === v).length; sum.innerHTML = `<div style="background:#DDF3E6"><b>${n('P')}</b>✅ ${T('హాజరు', 'Present')}</div><div style="background:#FDE0DC"><b>${n('A')}</b>🔴 ${T('గైర్హాజరు', 'Absent')}</div><div style="background:#FFF0C8"><b>${n('L')}</b>🟠 ${T('లేట్', 'Late')}</div><div style="background:#E1EAFB"><b>${n('V')}</b>🔵 ${T('సెలవు', 'Leave')}</div>`; };
+    const NEXT = { P: 'A', A: 'L', L: 'P', V: 'P' }, LBL = { P: '✅ ' + T('హాజరు', 'Present'), A: '🔴 ' + T('గైర్హాజరు', 'Absent'), L: '🟠 ' + T('లేట్', 'Late'), V: '🔵 ' + T('సెలవు', 'Leave') };
+    for (const x of d.students) { const r = el('div', 'sc-li'); const t = el('div', 't'); t.append(el('b', null, (x.roll ? x.roll + '. ' : '') + x.name), el('small', null, x.leave ? '🙏 ' + x.leave : '')); const b = btn('sc-att ' + M[x.id], LBL[M[x.id]], () => { M[x.id] = NEXT[M[x.id]]; b.className = 'sc-att ' + M[x.id]; b.textContent = LBL[M[x.id]]; drawSum(); }); r.append(t, b); list.append(r); }
+    drawSum(); body.append(card().appendChild(sum).parentNode, el('p', 'sc-note', d.att ? '✅ ' + T('వేశారు ', 'Marked at ') + hm(d.att.at) + ' · ' + d.att.by + ' — ' + T('మార్చి మళ్ళీ సేవ్ చేయొచ్చు', 'you can change and save again') : T('అందరూ ముందే ✅ — రాని వాళ్ళ మీద నొక్కండి (1 సారి 🔴, 2 సార్లు 🟠)', 'Everyone is ✅ — tap those who did not come (once 🔴, twice 🟠)')), list);
+    const go = btn('sc-b g w', '💾 ' + T('సేవ్', 'Save'), async () => { go.disabled = true; const marks = {}; for (const [k, v] of Object.entries(M)) if (v !== 'P') marks[k] = v;
+      const put = async () => { const r = await api('/api/sch/' + s.id + '/att', { method: 'POST', body: JSON.stringify({ cls, marks }) }); toast('✅ ' + T('సేవ్ అయింది', 'Saved') + (r.told ? ' · 🔊 ' + r.told + T(' పేరెంట్స్‌కి అలర్ట్', ' parents alerted') : '')); pg.remove(); };
+      try { await put(); } catch (e) { if (e.offline) { const q = JSON.parse(store.get('maata_sch_attq') || '[]'); q.push({ sid: s.id, cls, marks, at: Date.now() }); store.set('maata_sch_attq', JSON.stringify(q)); toast('📶 ' + T('నెట్ లేదు — నెట్ రాగానే పంపుతాం', 'No internet — will send when online')); pg.remove(); } else { toast(e.message); go.disabled = false; } } });
+    body.append(go, el('p', 'sc-note', '🔊 ' + T('గైర్హాజరు పిల్లల పేరెంట్స్‌కి వెంటనే వాయిస్ వెళ్తుంది (ఒక్కసారే).', 'Parents of absent children get a voice alert right away (once).')));
+  };
+  S.flushAtt = async () => { const q = JSON.parse(store.get('maata_sch_attq') || '[]'); if (!q.length) return; const left = []; for (const x of q) { try { await api('/api/sch/' + x.sid + '/att', { method: 'POST', body: JSON.stringify({ cls: x.cls, marks: x.marks, alert: Date.now() - x.at < 4 * 3600e3 }) }); } catch (e) { if (e.offline) left.push(x); } } store.set('maata_sch_attq', JSON.stringify(left)); };
+  window.addEventListener('online', () => S.flushAtt());
+  // ---- 👥 lists ----
+  async function tLists(box, s) {
+    const up = card(); up.append(el('h3', null, '🧒 ' + T('విద్యార్థుల లిస్ట్ (Excel / CSV)', 'Students list (Excel / CSV)')), el('p', 'sc-note', T('కాలమ్‌లు: విద్యార్థి పేరు, తరగతి, సెక్షన్, Roll, పేరెంట్ పేరు, పేరెంట్ ఫోన్, (ఫోన్ 2, బస్, స్టాప్). పేరెంట్ ఈ ఫోన్ నంబర్‌తో Maata లో లాగిన్ అవ్వగానే పిల్లలు ఆటోమేటిక్‌గా లింక్ అవుతారు.', 'Columns: student name, class, section, roll, parent name, parent phone, (phone 2, bus, stop). When the parent logs in to Maata with that number, the children link by themselves.')));
+    up.append(btn('sc-var', '⬇️ ' + T('టెంప్లేట్', 'Template'), () => csvDownload('students-template.csv', [['Student name', 'Class', 'Section', 'Roll', 'Parent name', 'Parent phone', 'Phone 2', 'Bus', 'Stop'], ['Ravi Kumar', '7', 'A', '8', 'K. Suresh', '9876543210', '', 'Bus 1', 'Gudipala']])));
+    const f = el('input'); f.type = 'file'; f.accept = '.xlsx,.xls,.csv'; const mb = el('div'); let getRows = null; up.append(f, mb);
+    const rep = el('label', 'sc-note'); const cb = el('input'); cb.type = 'checkbox'; rep.append(cb, ' ' + T('ఈ లిస్ట్‌లో లేని పాత విద్యార్థులను తీసేయి (కొత్త సంవత్సరం)', 'Remove old students who are not in this list (new year)'));
+    const save = btn('sc-b g w', '💾 ' + T('లిస్ట్ సేవ్ చేయండి', 'Save list'), async () => { if (!getRows) return toast(T('ముందు ఫైల్ ఎంచుకోండి', 'Choose the file first')); save.disabled = true; try { const d = await api('/api/sch/' + s.id + '/students', { method: 'POST', body: JSON.stringify({ rows: getRows(), replace: cb.checked }) }); toast('✅ ' + d.total); mb.innerHTML = ''; mb.append(el('div', 'sc-note', '✅ ' + T('కొత్త ', 'New ') + d.add + ' · ' + T('మారినవి ', 'Updated ') + d.upd + (d.gone ? ' · ' + T('తీసేసినవి ', 'Removed ') + d.gone : '') + ' · ' + T('మొత్తం ', 'Total ') + d.total + (d.bad.length ? '\n⚠️ ' + d.bad.map((b) => T('వరుస ', 'Row ') + b.row + ' ' + (b.name || '') + ': ' + b.why).join(' · ') : ''))); S.desk.s.classes = d.classes; } catch (e) { toast(e.message); } save.disabled = false; });
+    f.onchange = async () => { try { getRows = mapper(mb, await readSheet(f.files[0]), ['name', 'cls', 'sec', 'roll', 'parent', 'phone', 'phone2', 'bus', 'stop']); } catch (e) { toast(e.message); } };
+    up.append(rep, save); box.append(up);
+    const cl = card(); cl.append(el('h3', null, '🏷️ ' + T('తరగతులు', 'Classes'))); box.append(cl);
+    api('/api/sch/' + s.id + '/students').then((d) => { const m = new Map(); for (const x of d.students) { const o = m.get(x.cls) || { n: 0, j: 0 }; o.n++; if (x.joined) o.j++; m.set(x.cls, o); } for (const [c, o] of m) { const r = el('div', 'sc-li'); r.append(el('span', 'sc-ic', '🏷️'), el('div', 't')); r.lastChild.append(el('b', null, c + ' · ' + o.n), el('small', null, '📲 ' + o.j + T(' పేరెంట్స్ Maata లో', ' parents on Maata'))); cl.append(r); } if (!m.size) cl.append(el('div', 'sc-note', '—')); }).catch(() => {});
+    const sf = card(); sf.append(el('h3', null, '👩‍🏫 ' + T('స్టాఫ్ — టీచర్లు, ఆఫీస్, డ్రైవర్లు', 'Staff — teachers, office, drivers'))); box.append(sf);
+    const lst = el('div'); sf.append(lst); const drawStaff = (L) => { lst.innerHTML = ''; for (const m of L) { const r = el('div', 'sc-li'); r.append(el('span', 'sc-ic', (ROLE[m.role] || ROLE.teacher)[0]), el('div', 't')); r.lastChild.append(el('b', null, m.name + (m.subject ? ' · ' + m.subject : '')), el('small', null, m.phone + ' · ' + T((ROLE[m.role] || ROLE.teacher)[1], (ROLE[m.role] || ROLE.teacher)[2]) + (m.cls.length ? ' · ' + m.cls.join(', ') : '') + (m.busId ? ' · 🚌 ' + ((s.buses || []).find((b) => b.id === m.busId) || {}).name : '') + ' · ' + (m.joined ? '✅ Maata' : '⏳ ' + T('Maata లో ఇంకా లేరు', 'not on Maata yet')))); r.append(btn('sc-b l', '🗑️', async () => { if (!confirm(T('తీసేయాలా?', 'Remove?'))) return; drawStaff(await api('/api/sch/' + s.id + '/staff/' + m.id, { method: 'DELETE' })); })); lst.append(r); } };
+    api('/api/sch/' + s.id + '/staff').then(drawStaff).catch(() => {});
+    const nm = inp(T('పేరు', 'Name')), ph = inp(T('Maata నంబర్', 'Maata number'), '', 'tel'), cls = inp(T('తరగతులు (ఉదా: 7-A, 7-B)', 'Classes (e.g. 7-A, 7-B)')), sub = inp(T('సబ్జెక్ట్', 'Subject')); let role = 'teacher', bus = '';
+    const rc = el('div', 'sc-chips'), bc = el('div', 'sc-chips'); bc.hidden = true;
+    for (const k of ['teacher', 'office', 'driver']) { const b = btn('sc-chip' + (k === role ? ' on' : ''), ROLE[k][0] + ' ' + T(ROLE[k][1], ROLE[k][2]), () => { role = k; rc.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); bc.hidden = k !== 'driver'; cls.hidden = sub.hidden = k !== 'teacher'; }); rc.append(b); }
+    for (const b0 of s.buses || []) { const b = btn('sc-chip', '🚌 ' + b0.name, () => { bus = b0.id; bc.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); }); bc.append(b); } if (!(s.buses || []).length) bc.append(el('small', 'sc-note', T('ముందు 🚌 బస్సులు ట్యాబ్‌లో బస్ చేర్చండి', 'First add a bus in the 🚌 Buses tab')));
+    sf.append(lab('➕ ' + T('స్టాఫ్ చేర్చండి', 'Add staff')), rc, nm, ph, cls, sub, bc, btn('sc-b g w', '➕ ' + T('చేర్చు', 'Add'), async () => { try { drawStaff(await api('/api/sch/' + s.id + '/staff', { method: 'POST', body: JSON.stringify({ name: nm.value, phone: ph.value, role, cls: cls.value, subject: sub.value, busId: bus }) })); nm.value = ph.value = cls.value = sub.value = ''; toast('✅'); } catch (e) { toast(e.message); } }));
+    sf.append(el('p', 'sc-note', T('వాళ్ళ నంబర్ Maata లో ఉంటే వెంటనే నోటిఫికేషన్ వెళ్తుంది. లేకపోతే Maata లో చేరగానే వాళ్ళ ఫోన్‌లో School కనిపిస్తుంది.', 'If their number is on Maata they get a notification now; otherwise School shows on their phone when they join Maata.')));
+  }
+  // ---- 🚌 buses ----
+  async function tBus(box, s) {
+    const c = card(); c.append(el('h3', null, '🚌 ' + T('బస్సులు & స్టాప్‌లు', 'Buses & stops'))); box.append(c);
+    const B = JSON.parse(JSON.stringify(s.buses || [])); const list = el('div'); c.append(list);
+    const draw = () => { list.innerHTML = ''; B.forEach((b, i) => { const bc = card(); const n = inp(T('బస్ పేరు (ఉదా: Bus 1)', 'Bus name (e.g. Bus 1)'), b.name), no = inp(T('నంబర్ ప్లేట్', 'Number plate'), b.number); n.oninput = () => (b.name = n.value); no.oninput = () => (b.number = no.value);
+      bc.append(el('div', 'sc-row'), lab(T('స్టాప్‌లు (వరుసగా)', 'Stops (in order)'))); bc.firstChild.append(n, no, btn('sc-b l', '🗑️', () => { B.splice(i, 1); draw(); }));
+      b.stops.forEach((st, j) => { const r = el('div', 'sc-row'); r.style.marginTop = '6px'; const sn = inp(T('స్టాప్ పేరు', 'Stop name'), st.name); sn.oninput = () => (st.name = sn.value); const pin = btn('sc-b ' + (st.lat != null ? 'g' : 'l'), st.lat != null ? '📍✓' : '📍', async () => { const p = await secPos(); if (!p.lat) return toast(T('లొకేషన్ ఆన్ చేయండి', 'Switch on location')); st.lat = p.lat; st.lng = p.lng; pin.className = 'sc-b g'; pin.textContent = '📍✓'; toast(T('ఈ స్టాప్ ప్రదేశం సేవ్ — బస్ ఇక్కడికి 1 km దూరంలో ఉన్నప్పుడు పేరెంట్స్‌కి అలర్ట్', 'Stop place saved — parents get an alert when the bus is 1 km away')); }); pin.style.flex = '0 0 56px'; const del = btn('sc-b l', '✖', () => { b.stops.splice(j, 1); draw(); }); del.style.flex = '0 0 44px'; r.append(sn, pin, del); bc.append(r); });
+      bc.append(btn('sc-var', '➕ ' + T('స్టాప్', 'Stop'), () => { b.stops.push({ name: '', lat: null, lng: null }); draw(); })); list.append(bc); }); };
+    draw(); c.append(btn('sc-var', '➕ ' + T('బస్ చేర్చు', 'Add bus'), () => { B.push({ name: 'Bus ' + (B.length + 1), number: '', stops: [] }); draw(); }),
+      btn('sc-b g w', '💾 ' + T('సేవ్', 'Save'), async () => { try { const o = await api('/api/sch/' + s.id, { method: 'PUT', body: JSON.stringify({ buses: B.map((b) => ({ ...b, stops: b.stops.filter((x) => x.name.trim()) })) }) }); Object.assign(S.desk.s, o); toast('✅'); } catch (e) { toast(e.message); } }),
+      el('p', 'sc-note', T('📍 స్టాప్ దగ్గర నిలబడి 📍 నొక్కితే ఆ ప్రదేశం సేవ్ అవుతుంది (లేదా డ్రైవర్ మొదటి ట్రిప్‌లో). విద్యార్థుల లిస్ట్‌లో "బస్", "స్టాప్" కాలమ్‌లు ఈ పేర్లతో సరిపోవాలి. డ్రైవర్‌ని 👥 లిస్టులు → స్టాఫ్‌లో చేర్చండి.', 'Stand at the stop and tap 📍 to save its place. The "Bus" and "Stop" columns of the students list must match these names. Add the driver in 👥 Lists → Staff.')));
+    if (B.length) box.append(btn('sc-b w', '🗺️ ' + T('లైవ్ మ్యాప్', 'Live map'), () => S.busMap(s)));
+  }
+  S.busMap = async (s) => {
+    const { body } = page('schBusMap', '🗺️ ' + T('బస్సులు · లైవ్', 'Buses · live'), s.name); const mp = el('div', 'sc-map'); mp.style.height = '58vh'; const info = el('div'); body.append(mp, info);
+    try { await loadLeaflet(); } catch { return toast('Map could not load'); }
+    const map = L.map(mp).setView([s.lat || 13.21, s.lng || 79.1], 13); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+    if (s.lat != null) L.marker([s.lat, s.lng]).addTo(map).bindTooltip('🏫 ' + s.name);
+    const mk = {}; const put = (b) => { if (!b || !b.last) return; const ic = L.divIcon({ className: '', html: '<div style="background:' + ((b.alerts || []).length ? '#E04F3A' : '#F5B700') + ';border-radius:10px;padding:2px 7px;font-weight:700;font-size:12px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.3)">🚌 ' + b.name + ' · ' + (b.last.spd || 0) + '</div>' }); if (mk[b.id]) mk[b.id].setLatLng([b.last.lat, b.last.lng]).setIcon(ic); else mk[b.id] = L.marker([b.last.lat, b.last.lng], { icon: ic }).addTo(map); };
+    const load = async () => { const d = await api('/api/sch/' + s.id + '/live').catch(() => null); if (!d) return; info.innerHTML = ''; const pts = []; for (const b of d.buses) { put(b); if (b.last) pts.push([b.last.lat, b.last.lng]); const r = el('div', 'sc-li'); r.append(el('span', 'sc-ic', '🚌'), el('div', 't')); r.lastChild.append(el('b', null, b.name + ' · ' + (b.driver || '')), el('small', null, b.on ? (b.last ? (b.last.spd || 0) + ' km/h · ' + (b.next ? T('తర్వాత ', 'next ') + b.next + ' · ' : '') + b.kids + T(' పిల్లలు', ' kids') + ' · ' + hm(b.last.t) : T('లొకేషన్ కోసం ఎదురుచూస్తున్నాం', 'Waiting for location')) : T('ట్రిప్ లేదు', 'No trip'))); info.append(r); } if (pts.length && !load.fit) { load.fit = 1; map.fitBounds(pts.concat(s.lat != null ? [[s.lat, s.lng]] : []), { padding: [30, 30], maxZoom: 15 }); } };
+    load(); S.busDraw = (b) => put(b); const iv = setInterval(() => { if (!document.body.contains(mp)) return clearInterval(iv); load(); }, 15000);
+  };
+  S.busView = async (sid, bid) => { // parent: one bus
+    const { body } = page('schBusOne', '🚌 ' + T('స్కూల్ బస్', 'School bus')); const mp = el('div', 'sc-map'), info = el('div', 'sc-card'); mp.style.height = '55vh'; body.append(mp, info);
+    try { await loadLeaflet(); } catch { return; } let map, mk;
+    const load = async () => { let b; try { b = await api('/api/sch/bus/' + sid + '/' + bid); } catch (e) { info.textContent = e.message; return; }
+      if (!map) { map = L.map(mp).setView(b.last ? [b.last.lat, b.last.lng] : [b.school.lat || 13.21, b.school.lng || 79.1], 14); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map); if (b.school.lat != null) L.marker([b.school.lat, b.school.lng]).addTo(map).bindTooltip('🏫'); for (const st of b.stops) if (st.lat != null) L.circleMarker([st.lat, st.lng], { radius: 6 }).addTo(map).bindTooltip(st.name); }
+      if (b.last) { const ic = L.divIcon({ className: '', html: '<div style="background:#F5B700;border-radius:10px;padding:2px 7px;font-weight:700;white-space:nowrap">🚌 ' + b.name + '</div>' }); if (mk) mk.setLatLng([b.last.lat, b.last.lng]); else { mk = L.marker([b.last.lat, b.last.lng], { icon: ic }).addTo(map); map.setView([b.last.lat, b.last.lng], 15); } }
+      info.innerHTML = ''; info.append(el('h3', null, '🚌 ' + b.name + (b.number ? ' · ' + b.number : '')), el('div', null, b.on ? (b.last ? '🟢 ' + T('దారిలో · ', 'On the way · ') + (b.next ? T('తర్వాతి స్టాప్ ', 'next stop ') + b.next + ' · ' : '') + hm(b.last.t) : '🟢 ' + T('ట్రిప్ మొదలైంది', 'Trip started')) : '⚪ ' + T('ఇప్పుడు ట్రిప్ లేదు', 'No trip now')), el('div', 'sc-note', '👨‍✈️ ' + (b.driver || ''))); };
+    load(); S.busDraw = (b) => { if (b && b.id === bid) load(); }; const iv = setInterval(() => { if (!document.body.contains(mp)) return clearInterval(iv); load(); }, 15000);
+  };
+  // ---- 📈 reports ----
+  async function tRep(box, s) {
+    const mon = inp('', day().slice(0, 7), 'month'); box.append(lab(T('నెల', 'Month')), mon); const sum = card(); box.append(sum);
+    const drawSum = async () => { sum.innerHTML = ''; try { const d = await api('/api/sch/' + s.id + '/report?type=summary&mon=' + mon.value); const k = el('div', 'sc-kpi'); k.style.gridTemplateColumns = 'repeat(2,1fr)';
+      k.innerHTML = `<div style="background:#DDF3E6"><b>${d.attPct == null ? '–' : d.attPct + '%'}</b>📋 ${T('హాజరు', 'Attendance')}</div><div style="background:#E1EAFB"><b>${d.joined}/${d.students}</b>📲 ${T('పేరెంట్స్ Maata లో', 'Parents on Maata')}</div><div style="background:#DDF3E6"><b>${rs(d.collected)}</b>💰 ${T('వసూలు', 'Collected')} (${d.receipts})</div><div style="background:#FFF0C8"><b>${rs(d.due)}</b>⏳ ${T('బాకీ', 'Due')} (${d.dueN})</div><div style="background:#E6ECF8"><b>${d.msgs}</b>📢 ${T('మెసేజ్‌లు', 'Messages')}</div><div style="background:#E6ECF8"><b>${d.sentTo ? Math.round(d.heard / d.sentTo * 100) : 0}%</b>🎧 ${T('విన్నారు', 'Heard')}</div>`; sum.append(el('h3', null, '📊 ' + T('నెల సారాంశం', 'Month summary')), k); } catch (e) { sum.textContent = e.message; } };
+    mon.onchange = drawSum; drawSum();
+    const R = [['dues', '⏳ ' + T('ఫీజు బాకీల లిస్ట్', 'Fee dues list')], ['collect', '💳 ' + T('వసూలు / రసీదుల రిజిస్టర్', 'Collections / receipts register')], ['att', '🧒 ' + T('విద్యార్థుల నెలవారీ హాజరు (75% హెచ్చరిక)', 'Students monthly attendance (75% warning)')], ['tatt', '👩‍🏫 ' + T('టీచర్ల హాజరు, లేట్‌లు', 'Teachers attendance, late')], ['reach', '📵 ' + T('Maata లో చేరని పేరెంట్స్', 'Parents not on Maata')]];
+    const out = el('div'); for (const [k, l] of R) { const r = el('div', 'sc-row'); r.style.marginTop = '6px'; r.append(btn('sc-b l', l, async () => { try { const d = await api('/api/sch/' + s.id + '/report?type=' + k + '&mon=' + mon.value); out.innerHTML = ''; const t = el('table', 'sc-tbl'); t.innerHTML = '<tr>' + d.head.map((h) => '<th>' + h + '</th>').join('') + '</tr>'; for (const row of d.rows.slice(0, 300)) { const tr = el('tr'); for (const v of row) tr.append(el('td', null, String(v ?? ''))); if (k === 'att' && row[8] !== '' && row[8] < 75) tr.style.background = '#FDE0DC'; t.append(tr); } const w = el('div'); w.style.overflowX = 'auto'; w.append(t); out.append(el('h3', null, l + ' · ' + d.rows.length), w); out.scrollIntoView({ behavior: 'smooth' }); } catch (e) { toast(e.message); } }), btn('sc-b', '⬇️ Excel', () => authDownload('/api/sch/' + s.id + '/report?type=' + k + '&mon=' + mon.value + '&csv=1', k + '-' + mon.value + '.csv'))); r.lastChild.style.flex = '0 0 96px'; box.append(r); }
+    box.append(out);
+  }
+  // ---- ⚙️ settings ----
+  async function tSet(box, s) {
+    const c = card(); const upi = inp('UPI ID', s.upi), ph = inp(T('ఆఫీస్ ఫోన్', 'Office phone'), s.phone, 'tel'), st = inp('', s.start, 'time'), en = inp('', s.end, 'time'), rad = inp('', s.radius, 'number');
+    c.append(el('h3', null, '⚙️ ' + T('స్కూల్ సెట్టింగ్స్', 'School settings')), lab('💳 ' + T('స్కూల్ UPI ID (ఫీజు నేరుగా స్కూల్ ఖాతాకి)', 'School UPI ID (fees go straight to the school account)')), upi, lab('📞 ' + T('ఆఫీస్ ఫోన్', 'Office phone')), ph, lab('🕘 ' + T('స్కూల్ మొదలు / ముగింపు (టీచర్ లేట్ లెక్కకి)', 'School starts / ends (for teacher late marks)')), el('div', 'sc-row'));
+    c.lastChild.append(st, en); c.append(lab('📍 ' + T('హాజరు పరిధి (మీటర్లు)', 'Attendance area (metres)')), rad);
+    const loc = el('div', 'sc-note', s.lat != null ? '📍 ' + T('స్కూల్ ప్రదేశం సేవ్ అయింది ✓', 'School place saved ✓') + ' (' + s.lat.toFixed(4) + ', ' + s.lng.toFixed(4) + ')' : '⚠️ ' + T('స్కూల్ ప్రదేశం ఇంకా లేదు — టీచర్ హాజరుకి అవసరం', 'School place not set — needed for teacher attendance'));
+    c.append(loc, btn('sc-b l w', '📍 ' + T('నేను స్కూల్‌లో ఉన్నాను — ఈ ప్రదేశం సేవ్ చేయి', 'I am at the school — save this place'), async () => { const p = await secPos(); if (!p.lat) return toast(T('లొకేషన్ ఆన్ చేయండి', 'Switch on location')); try { const o = await api('/api/sch/' + s.id, { method: 'PUT', body: JSON.stringify({ lat: p.lat, lng: p.lng, acc: p.acc }) }); Object.assign(S.desk.s, o); loc.textContent = '📍 ' + T('సేవ్ ✓', 'Saved ✓') + ' (±' + Math.round(p.acc) + ' m)'; } catch (e) { toast(e.message); } }));
+    c.append(btn('sc-b g w', '💾 ' + T('సేవ్', 'Save'), async () => { try { const o = await api('/api/sch/' + s.id, { method: 'PUT', body: JSON.stringify({ upi: upi.value.trim(), phone: ph.value, start: st.value, end: en.value, radius: Number(rad.value) }) }); Object.assign(S.desk.s, o); toast('✅'); } catch (e) { toast(e.message); } })); box.append(c);
+    const q = card(); q.append(el('h3', null, '📄 ' + T('పేరెంట్స్ కోసం QR / కోడ్', 'QR / code for parents'))); box.append(q);
+    try { const d = await api('/api/sch/' + s.id + '/qr'); const w = el('div'); w.innerHTML = d.svg; w.style.cssText = 'width:200px;margin:auto;background:#fff;padding:8px;border-radius:12px'; const sv = w.querySelector('svg'); if (sv) { sv.style.width = '100%'; sv.style.height = 'auto'; } q.append(w, el('div', null, T('కోడ్: ', 'Code: ') + d.code), el('p', 'sc-note', T('ఈ QR / కోడ్ స్కూల్ WhatsApp గ్రూప్‌లో, నోటీస్ బోర్డ్ మీద పెట్టండి. పేరెంట్స్ Maata ఇన్‌స్టాల్ చేసి, స్కూల్‌కి ఇచ్చిన నంబర్‌తో లాగిన్ అయితే చాలు.', 'Share this QR / code in the school WhatsApp group and on the notice board. Parents install Maata and log in with the number they gave the school.')), btn('sc-b w', '📤 ' + T('షేర్', 'Share'), () => { const t = '🏫 ' + s.name + '\n' + T('స్కూల్ మెసేజ్‌లు, ఫీజు, హాజరు మీ ఫోన్‌లో — Maata యాప్ ఇన్‌స్టాల్ చేసి స్కూల్‌కి ఇచ్చిన నంబర్‌తో లాగిన్ అవ్వండి:\n', 'School messages, fees and attendance on your phone — install Maata and log in with the number you gave the school:\n') + d.link; if (navigator.share) navigator.share({ text: t }).catch(() => {}); else { navigator.clipboard.writeText(t); toast('Copied'); } })); } catch {}
+  }
+
+  // ================= 👩‍🏫 TEACHER =================
+  S.teacher = async (s) => {
+    S.desk.s = s; const { body } = page('schTeach', '👩‍🏫 ' + s.name, (s.cls || []).join(', '));
+    const tc = card(); body.append(tc);
+    const drawT = async () => { tc.innerHTML = ''; let d; try { d = await api('/api/sch/' + s.id + '/tatt/me'); } catch (e) { tc.textContent = e.message; return; }
+      tc.append(el('h3', null, '🕘 ' + T('నా హాజరు', 'My attendance')));
+      if (d.school.lat == null) { tc.append(el('div', 'sc-note', '⚠️ ' + T('ప్రిన్సిపాల్ ఇంకా స్కూల్ ప్రదేశం సెట్ చేయలేదు.', 'The principal has not set the school place yet.'))); return; }
+      const t = d.today; const act = !t || !t.in ? 'in' : !t.out ? 'out' : '';
+      if (act) { const big = btn('sc-big' + (act === 'out' ? ' out' : ''), ''); big.append(document.createTextNode(act === 'in' ? '👆 IN' : '👋 OUT'), el('small', null, act === 'in' ? T('హాజరు వేయండి', 'Mark attendance') : T('వెళ్తున్నాను', 'Leaving'))); tc.append(big);
+        big.onclick = async () => { big.disabled = true; const p = await secPos(); if (!p.lat) { big.disabled = false; return toast('📍 ' + T('లొకేషన్ (GPS) ఆన్ చేసి మళ్ళీ నొక్కండి', 'Switch on location (GPS) and tap again')); }
+          const send = async (early) => { try { await api('/api/sch/' + s.id + '/tatt', { method: 'POST', body: JSON.stringify({ act, lat: p.lat, lng: p.lng, acc: p.acc, early }) }); tell(act === 'in' ? 'హాజరు వేశాం.' : 'బయటికి వెళ్ళినట్టు నమోదు చేశాం.', act === 'in' ? 'Attendance marked.' : 'Out marked.'); drawT(); } catch (e) { if (e.data && e.data.early && confirm(e.message)) return send(true); toast(e.message); big.disabled = false; } };
+          send(false); }; }
+      const ln = (a, v) => { const r = el('div', 'sc-li'); r.append(el('div', 't', a), el('b', null, v)); tc.append(r); };
+      if (t && t.in) ln('👆 IN', hm(t.in.t) + (t.late ? ' · 🟠 ' + T('లేట్', 'late') : ' · ✅ ' + T('సమయానికి', 'on time')) + ' · ' + t.in.d + ' m');
+      if (t && t.out) ln('👋 OUT', hm(t.out.t));
+      ln('🗓️ ' + T('ఈ నెల', 'This month'), '✅ ' + d.month.days + ' · 🟠 ' + d.month.late + ' · 🔵 ' + d.month.leave);
+      tc.append(el('p', 'sc-note', '📍 ' + T('స్కూల్ ' + d.school.radius + ' m లోపల ఉంటేనే పనిచేస్తుంది · స్కూల్ టైమ్ ', 'Works only within ' + d.school.radius + ' m of the school · school time ') + d.school.start + '–' + d.school.end + ' · ' + T('లొకేషన్ IN / OUT నొక్కినప్పుడు మాత్రమే తీసుకుంటాం', 'location is taken only when you tap IN / OUT')), btn('sc-b l w', '🙏 ' + T('నాకు సెలవు కావాలి', 'I need leave'), () => leaveForm({ stu: 'me', sid: s.id, name: s.name })));
+    };
+    drawT();
+    if ((s.cls || []).length) { const ac = card(); ac.append(el('h3', null, '📋 ' + T('తరగతి హాజరు', 'Class attendance'))); for (const c of s.cls) ac.append(btn('sc-b w', '📋 ' + c, () => S.attClass(s, c))); body.append(ac);
+      const mc = card(); mc.append(el('h3', null, '📢 ' + T('నా తరగతి పేరెంట్స్‌కి మెసేజ్', 'Message my class parents'))); compose(mc, s, 'teacher', { classes: s.cls }); body.append(mc); }
+    const inb = card(); inb.append(el('h3', null, '🔊 ' + T('స్కూల్ నుండి మెసేజ్‌లు', 'Messages from school'))); body.append(inb);
+    api('/api/sch/inbox?sid=' + s.id).then((l) => { if (!l.length) inb.append(el('div', 'sc-note', '—')); for (const x of l.slice(0, 20)) inb.append(msgRow(x)); }).catch(() => {});
+  };
+
+  // ================= 🚌 DRIVER =================
+  S.driver = async (s) => {
+    const bus = (s.buses || []).find((b) => b.id === s.busId); const { body } = page('schDrive', '🚌 ' + (bus ? bus.name : T('బస్', 'Bus')), s.name);
+    if (!bus) { body.append(el('p', 'sc-note', T('స్కూల్ మీకు ఇంకా బస్ కేటాయించలేదు.', 'The school has not given you a bus yet.'))); return; }
+    const c = card(); body.append(c); const A = window.MaataAndroid; let dir = new Date().getHours() < 12 ? 'am' : 'pm', web = null;
+    const sendWeb = (p) => api('/api/sch/' + s.id + '/bus/' + bus.id + '/loc', { method: 'POST', body: JSON.stringify({ pts: [p] }) }).then((r) => { if (r.on === false) stop(true); }).catch(() => {});
+    const stop = async (quiet) => { if (A && A.trackStop && S.tripNative) try { A.trackStop(); } catch {} S.tripNative = false; if (web != null) { navigator.geolocation.clearWatch(web); web = null; } if (!quiet) await api('/api/sch/' + s.id + '/bus/' + bus.id + '/trip', { method: 'POST', body: JSON.stringify({ act: 'end' }) }).catch(() => {}); store.del('maata_sch_trip'); draw(); };
+    const draw = () => { c.innerHTML = ''; const on = !!store.get('maata_sch_trip');
+      c.append(el('h3', null, on ? '🟢 ' + T('లొకేషన్ షేర్ అవుతోంది', 'Sharing location') : '⚪ ' + T('ట్రిప్ లేదు', 'No trip')), el('div', 'sc-note', on ? T('ఫోన్ లాక్ చేసినా పనిచేస్తుంది · ట్రిప్ ముగించగానే ఆగుతుంది', 'Works with the phone locked · stops when you end the trip') : T('బయలుదేరే ముందు "ట్రిప్ మొదలు" నొక్కండి', 'Tap “Start trip” before you leave')));
+      if (!on) { const dc = el('div', 'sc-chips'); for (const [k, l] of [['am', '🌅 ' + T('ఉదయం (స్కూల్‌కి)', 'Morning (to school)')], ['pm', '🌇 ' + T('సాయంత్రం (ఇంటికి)', 'Evening (home)')]]) { const b = btn('sc-chip' + (k === dir ? ' on' : ''), l, () => { dir = k; dc.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); }); dc.append(b); } c.append(dc);
+        c.append(btn('sc-b g w', '▶️ ' + T('ట్రిప్ మొదలు', 'Start trip'), async () => { try { const r = await api('/api/sch/' + s.id + '/bus/' + bus.id + '/trip', { method: 'POST', body: JSON.stringify({ act: 'start', dir }) }); store.set('maata_sch_trip', JSON.stringify({ sid: s.id, bid: bus.id }));
+          if (A && A.trackStart) { try { if (A.trackBgStatus && JSON.parse(A.trackBgStatus()).bgLoc === false && A.trackAskBgLocation) A.trackAskBgLocation(); } catch {} S.tripNative = !!A.trackStart(JSON.stringify({ base: location.origin, token, teamId: r.teamId, team: '🚌 ' + bus.name + ' · ' + s.name, interval: 30, endAt: Date.now() + 4 * 3600e3 })); }
+          if (!S.tripNative && navigator.geolocation) web = navigator.geolocation.watchPosition((p) => sendWeb({ t: Date.now(), lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy, spd: p.coords.speed }), () => {}, { enableHighAccuracy: true, maximumAge: 5000 });
+          tell('ట్రిప్ మొదలైంది. జాగ్రత్తగా నడపండి.', 'Trip started. Drive safely.'); draw(); } catch (e) { toast(e.message); } })); }
+      else { c.append(el('div', 'sc-note', '📍 ' + (bus.stops || []).map((x) => x.name).join(' → '))); const r = el('div', 'sc-row'); r.append(btn('sc-b r', '🆘 SOS', async () => { if (!confirm(T('ప్రిన్సిపాల్‌కి అత్యవసర అలర్ట్ పంపాలా?', 'Send an emergency alert to the principal?'))) return; await api('/api/sch/' + s.id + '/bus/' + bus.id + '/trip', { method: 'POST', body: JSON.stringify({ act: 'sos' }) }).catch((e) => toast(e.message)); toast('🆘 ' + T('పంపాం', 'Sent')); }), btn('sc-b', '🏁 ' + T('ట్రిప్ ముగించు', 'End trip'), () => stop())); c.append(r); } };
+    draw();
+  };
+})();
