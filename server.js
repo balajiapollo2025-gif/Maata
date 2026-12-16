@@ -10108,13 +10108,17 @@ app.post('/api/sch/:sid/students', auth, (req, res) => {
     if (!name || !cls) return bad.push({ row: i + 2, why: 'name / class missing' });
     if (phone.length !== 10) bad.push({ row: i + 2, why: 'phone ' + (r.phone || 'missing'), name });
     const key = cls + '|' + schNameKey(name); seen.add(key);
-    let x = have.find((h) => h.cls + '|' + schNameKey(h.name) === key) || (r.roll ? have.find((h) => h.cls === cls && String(h.roll) === String(r.roll)) : null);
+    let x = (r.id && have.find((h) => h.id === String(r.id))) || have.find((h) => h.cls + '|' + schNameKey(h.name) === key) || (r.roll ? have.find((h) => h.cls === cls && String(h.roll) === String(r.roll)) : null);
     if (!x) { x = { id: newId(), sid: s.id, createdAt: now() }; db.schStudents.push(x); add++; } else upd++;
     Object.assign(x, { name, cls, roll: clip(r.roll, 10), parent: clip(r.parent, 60), phone: phone.length === 10 ? phone : x.phone || '', phone2: phone2.length === 10 ? phone2 : x.phone2 || '', left: false });
     if (r.bus) { const bus = (s.buses || []).find((bb) => schNameKey(bb.name) === schNameKey(r.bus) || schNameKey(bb.number) === schNameKey(r.bus)); x.busId = bus ? bus.id : ''; x.stop = clip(r.stop, 40); }
   });
   let gone = 0; if (replace) for (const h of have) if (!seen.has(h.cls + '|' + schNameKey(h.name))) { h.left = true; gone++; }
   save(); res.json({ add, upd, gone, bad: bad.slice(0, 50), total: db.schStudents.filter((x) => x.sid === s.id && !x.left).length, classes: schClasses(s.id) });
+});
+app.delete('/api/sch/:sid/students/:id', auth, (req, res) => { // v476: remove one student (left school / entered by mistake)
+  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const x = db.schStudents.find((h) => h.id === req.params.id && h.sid === c.s.id && !h.left); if (!x) return res.status(404).json({ error: 'Student not found.' });
+  x.left = true; x.leftAt = now(); save(); res.json({ ok: true, total: db.schStudents.filter((h) => h.sid === c.s.id && !h.left).length });
 });
 app.get('/api/sch/:sid/students', auth, (req, res) => {
   if (!schOn(res)) return; const c = schCtx(req, res); if (!c) return; const { s, st } = c, cls = req.query.cls ? schCls(req.query.cls) : '';
@@ -10123,7 +10127,7 @@ app.get('/api/sch/:sid/students', auth, (req, res) => {
   const leaves = db.schLeave.filter((l) => l.sid === s.id && l.date === day && l.state !== 'no');
   const list = db.schStudents.filter((x) => x.sid === s.id && !x.left && (!cls || x.cls === cls)).sort((a, b) => a.cls.localeCompare(b.cls, 'en', { numeric: true }) || (Number(a.roll) || 999) - (Number(b.roll) || 999) || a.name.localeCompare(b.name));
   const att = cls ? db.schAtt.find((a) => a.id === s.id + '|' + cls + '|' + day) : null;
-  res.json({ students: list.map((x) => ({ id: x.id, name: x.name, cls: x.cls, roll: x.roll, parent: x.parent, phone: schIsHead(st) ? x.phone : x.phone ? x.phone.slice(0, 2) + 'xxxxxx' + x.phone.slice(-2) : '', joined: joined.has(x.phone) || joined.has(x.phone2), due: x.due || 0, dueDate: x.dueDate || '', busId: x.busId || '', stop: x.stop || '',
+  res.json({ students: list.map((x) => ({ id: x.id, name: x.name, cls: x.cls, roll: x.roll, parent: x.parent, phone: schIsHead(st) ? x.phone : x.phone ? x.phone.slice(0, 2) + 'xxxxxx' + x.phone.slice(-2) : '', phone2: schIsHead(st) ? x.phone2 || '' : '', joined: joined.has(x.phone) || joined.has(x.phone2), due: x.due || 0, dueDate: x.dueDate || '', busId: x.busId || '', stop: x.stop || '',
     leave: (leaves.find((l) => l.stu === x.id) || {}).reason || null })), att: att ? { marks: att.marks, at: att.at, by: (userById(att.by) || {}).name || '' } : null, day });
 });
 app.post('/api/sch/:sid/staff', auth, (req, res) => {

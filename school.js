@@ -360,11 +360,54 @@
     up.append(btn('sc-var', '⬇️ ' + T('టెంప్లేట్', 'Template'), () => csvDownload('students-template.csv', [['Student name', 'Class', 'Section', 'Roll', 'Parent name', 'Parent phone', 'Phone 2', 'Bus', 'Stop'], ['Ravi Kumar', '7', 'A', '8', 'K. Suresh', '9876543210', '', 'Bus 1', 'Gudipala']])));
     const f = el('input'); f.type = 'file'; f.accept = '.xlsx,.xls,.csv'; const mb = el('div'); let getRows = null; up.append(f, mb);
     const rep = el('label', 'sc-note'); const cb = el('input'); cb.type = 'checkbox'; rep.append(cb, ' ' + T('ఈ లిస్ట్‌లో లేని పాత విద్యార్థులను తీసేయి (కొత్త సంవత్సరం)', 'Remove old students who are not in this list (new year)'));
-    const save = btn('sc-b g w', '💾 ' + T('లిస్ట్ సేవ్ చేయండి', 'Save list'), async () => { if (!getRows) return toast(T('ముందు ఫైల్ ఎంచుకోండి', 'Choose the file first')); save.disabled = true; try { const d = await api('/api/sch/' + s.id + '/students', { method: 'POST', body: JSON.stringify({ rows: getRows(), replace: cb.checked }) }); toast('✅ ' + d.total); mb.innerHTML = ''; mb.append(el('div', 'sc-note', '✅ ' + T('కొత్త ', 'New ') + d.add + ' · ' + T('మారినవి ', 'Updated ') + d.upd + (d.gone ? ' · ' + T('తీసేసినవి ', 'Removed ') + d.gone : '') + ' · ' + T('మొత్తం ', 'Total ') + d.total + (d.bad.length ? '\n⚠️ ' + d.bad.map((b) => T('వరుస ', 'Row ') + b.row + ' ' + (b.name || '') + ': ' + b.why).join(' · ') : ''))); S.desk.s.classes = d.classes; } catch (e) { toast(e.message); } save.disabled = false; });
+    const save = btn('sc-b g w', '💾 ' + T('లిస్ట్ సేవ్ చేయండి', 'Save list'), async () => { if (!getRows) return toast(T('ముందు ఫైల్ ఎంచుకోండి', 'Choose the file first')); save.disabled = true; try { const d = await api('/api/sch/' + s.id + '/students', { method: 'POST', body: JSON.stringify({ rows: getRows(), replace: cb.checked }) }); toast('✅ ' + d.total); mb.innerHTML = ''; mb.append(el('div', 'sc-note', '✅ ' + T('కొత్త ', 'New ') + d.add + ' · ' + T('మారినవి ', 'Updated ') + d.upd + (d.gone ? ' · ' + T('తీసేసినవి ', 'Removed ') + d.gone : '') + ' · ' + T('మొత్తం ', 'Total ') + d.total + (d.bad.length ? '\n⚠️ ' + d.bad.map((b) => T('వరుస ', 'Row ') + b.row + ' ' + (b.name || '') + ': ' + b.why).join(' · ') : ''))); S.desk.s.classes = d.classes; drawClasses(); } catch (e) { toast(e.message); } save.disabled = false; });
     f.onchange = async () => { try { getRows = mapper(mb, await readSheet(f.files[0]), ['name', 'cls', 'sec', 'roll', 'parent', 'phone', 'phone2', 'bus', 'stop']); } catch (e) { toast(e.message); } };
-    up.append(rep, save); box.append(up);
-    const cl = card(); cl.append(el('h3', null, '🏷️ ' + T('తరగతులు', 'Classes'))); box.append(cl);
-    api('/api/sch/' + s.id + '/students').then((d) => { const m = new Map(); for (const x of d.students) { const o = m.get(x.cls) || { n: 0, j: 0 }; o.n++; if (x.joined) o.j++; m.set(x.cls, o); } for (const [c, o] of m) { const r = el('div', 'sc-li'); r.append(el('span', 'sc-ic', '🏷️'), el('div', 't')); r.lastChild.append(el('b', null, c + ' · ' + o.n), el('small', null, '📲 ' + o.j + T(' పేరెంట్స్ Maata లో', ' parents on Maata'))); cl.append(r); } if (!m.size) cl.append(el('div', 'sc-note', '—')); }).catch(() => {});
+    up.append(rep, save);
+    // ---- v476 ➕ one student at a time (new admission / small school) ----
+    const one = card(); one.id = 'scOne'; let editId = '', oBus = '';
+    const oT = el('h3', null, '➕ ' + T('ఒక విద్యార్థిని చేర్చు', 'Add one student'));
+    const oN = inp(T('విద్యార్థి పేరు *', 'Student name *')), oC = inp(T('తరగతి * (ఉదా: 5)', 'Class * (e.g. 5)')), oS = inp(T('సెక్షన్ (ఉదా: A)', 'Section (e.g. A)')), oR = inp(T('రోల్ నంబర్', 'Roll number'), '', 'number');
+    const oP = inp(T('పేరెంట్ పేరు', 'Parent name')), oF = inp(T('పేరెంట్ ఫోన్ *', 'Parent phone *'), '', 'tel'), oF2 = inp(T('రెండో ఫోన్ (ఉంటే)', 'Second phone (optional)'), '', 'tel'), oSt = inp(T('బస్ స్టాప్ (ఉంటే)', 'Bus stop (optional)'));
+    oF.maxLength = oF2.maxLength = 13; oF.inputMode = oF2.inputMode = 'numeric';
+    const row2 = (a, b) => { const g = el('div'); g.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:6px'; g.append(a, b); return g; };
+    const oBc = el('div', 'sc-chips'); const drawBus = () => { oBc.innerHTML = ''; if (!(s.buses || []).length) return; oBc.append(el('small', 'sc-note', '🚌 ' + T('బస్ (ఉంటే):', 'Bus (optional):'))); for (const b0 of [{ id: '', name: T('బస్ లేదు', 'No bus') }, ...(s.buses || [])]) { const b = btn('sc-chip' + (b0.id === oBus ? ' on' : ''), b0.id ? '🚌 ' + b0.name : b0.name, () => { oBus = b0.id; drawBus(); }); oBc.append(b); } }; drawBus();
+    const oMsg = el('div', 'sc-note');
+    const oClear = () => { editId = ''; oBus = ''; for (const i of [oN, oC, oS, oR, oP, oF, oF2, oSt]) i.value = ''; oT.textContent = '➕ ' + T('ఒక విద్యార్థిని చేర్చు', 'Add one student'); oGo.textContent = '➕ ' + T('చేర్చు', 'Add'); oCancel.hidden = true; drawBus(); };
+    const oGo = btn('sc-b g w', '➕ ' + T('చేర్చు', 'Add'), async () => {
+      const ph = oF.value.replace(/\D/g, '').slice(-10), ph2 = oF2.value.replace(/\D/g, '').slice(-10);
+      if (!oN.value.trim()) return toast(T('విద్యార్థి పేరు పెట్టండి', 'Enter the student name'));
+      if (!oC.value.trim()) return toast(T('తరగతి పెట్టండి', 'Enter the class'));
+      if (ph.length !== 10) return toast(T('పేరెంట్ ఫోన్ 10 అంకెలు ఉండాలి', 'Parent phone must be 10 digits'));
+      if (oF2.value.trim() && ph2.length !== 10) return toast(T('రెండో ఫోన్ 10 అంకెలు ఉండాలి', 'Second phone must be 10 digits'));
+      const bus = (s.buses || []).find((b) => b.id === oBus);
+      oGo.disabled = true;
+      try { const d = await api('/api/sch/' + s.id + '/students', { method: 'POST', body: JSON.stringify({ rows: [{ id: editId, name: oN.value.trim(), cls: oC.value.trim(), sec: oS.value.trim(), roll: oR.value.trim(), parent: oP.value.trim(), phone: ph, phone2: ph2, bus: bus ? bus.name : '', stop: bus ? oSt.value.trim() : '' }] }) });
+        const nm = oN.value.trim(); toast('✅ ' + nm); S.desk.s.classes = d.classes || S.desk.s.classes; oClear();
+        oMsg.textContent = '✅ ' + nm + ' · ' + (d.add ? T('చేర్చాం', 'added') : T('మార్చాం', 'updated')) + ' · ' + T('మొత్తం ', 'Total ') + d.total + ' · ' + T('పేరెంట్ ఈ నంబర్‌తో Maata తెరవగానే పిల్లలు కనిపిస్తారు', 'the parent sees the child on opening Maata with this number');
+        drawClasses();
+      } catch (e) { toast(e.message); } finally { oGo.disabled = false; }
+    });
+    const oCancel = btn('sc-b l w', '✖ ' + T('మార్పు రద్దు', 'Cancel edit'), oClear); oCancel.hidden = true;
+    one.append(oT, row2(oN, oR), row2(oC, oS), oP, row2(oF, oF2), oBc, oSt, oGo, oCancel, oMsg);
+    const oEdit = (x) => { editId = x.id; const m = /^(.*?)-([A-Z0-9]{1,3})$/.exec(x.cls || ''); oN.value = x.name; oC.value = m ? m[1] : x.cls; oS.value = m ? m[2] : ''; oR.value = x.roll || ''; oP.value = x.parent || ''; oF.value = x.phone || ''; oF2.value = x.phone2 || ''; oBus = x.busId || ''; oSt.value = x.stop || ''; drawBus(); oT.textContent = '✏️ ' + T('విద్యార్థి వివరాలు మార్చు', 'Edit student'); oGo.textContent = '💾 ' + T('సేవ్', 'Save'); oCancel.hidden = false; oMsg.textContent = ''; one.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    box.append(one, up);
+    // ---- classes → tap to see the students (edit / remove one) ----
+    const cl = card(); box.append(cl);
+    const drawClasses = () => api('/api/sch/' + s.id + '/students').then((d) => {
+      cl.innerHTML = ''; cl.append(el('h3', null, '🏷️ ' + T('తరగతులు', 'Classes') + ' · ' + d.students.length), el('p', 'sc-note', T('తరగతి నొక్కితే విద్యార్థులు కనిపిస్తారు — ✏️ మార్చు · 🗑️ తీసేయి', 'Tap a class to see its students — ✏️ edit · 🗑️ remove')));
+      const m = new Map(); for (const x of d.students) { const o = m.get(x.cls) || { n: 0, j: 0, L: [] }; o.n++; if (x.joined) o.j++; o.L.push(x); m.set(x.cls, o); }
+      for (const [c, o] of m) {
+        const r = el('div', 'sc-li'); r.style.cursor = 'pointer'; r.append(el('span', 'sc-ic', '🏷️'), el('div', 't'), el('span', 'sc-note', '▾')); r.children[1].append(el('b', null, c + ' · ' + o.n), el('small', null, '📲 ' + o.j + T(' పేరెంట్స్ Maata లో', ' parents on Maata')));
+        const kids = el('div'); kids.hidden = true; kids.style.cssText = 'padding:0 0 6px 14px';
+        r.onclick = () => { kids.hidden = !kids.hidden; r.lastChild.textContent = kids.hidden ? '▾' : '▴'; if (kids.childElementCount) return;
+          for (const x of o.L) { const k = el('div', 'sc-li'); k.append(el('div', 't')); k.firstChild.append(el('b', null, (x.roll ? x.roll + '. ' : '') + x.name), el('small', null, (x.parent ? x.parent + ' · ' : '') + (x.phone || '—') + ' · ' + (x.joined ? '✅ Maata' : '⏳ ' + T('Maata లో ఇంకా లేరు', 'not on Maata yet')))); k.firstChild.style.flex = '1';
+            k.append(btn('sc-b l', '✏️', () => oEdit(x)), btn('sc-b l', '🗑️', async () => { if (!confirm(x.name + ' — ' + T('లిస్ట్ నుండి తీసేయాలా?', 'remove from the list?'))) return; try { await api('/api/sch/' + s.id + '/students/' + x.id, { method: 'DELETE' }); toast('🗑️ ' + x.name); drawClasses(); } catch (e) { toast(e.message); } }));
+            kids.append(k); } };
+        cl.append(r, kids);
+      }
+      if (!m.size) cl.append(el('div', 'sc-note', T('ఇంకా విద్యార్థులు లేరు — పైన ఒక్కొక్కరిని చేర్చండి లేదా Excel అప్‌లోడ్ చేయండి', 'No students yet — add one above or upload Excel')));
+    }).catch(() => {});
+    drawClasses();
     const sf = card(); sf.append(el('h3', null, '👩‍🏫 ' + T('స్టాఫ్ — టీచర్లు, ఆఫీస్, డ్రైవర్లు', 'Staff — teachers, office, drivers'))); box.append(sf);
     const lst = el('div'); sf.append(lst); const drawStaff = (L) => { lst.innerHTML = ''; for (const m of L) { const r = el('div', 'sc-li'); r.append(el('span', 'sc-ic', (ROLE[m.role] || ROLE.teacher)[0]), el('div', 't')); r.lastChild.append(el('b', null, m.name + (m.subject ? ' · ' + m.subject : '')), el('small', null, m.phone + ' · ' + T((ROLE[m.role] || ROLE.teacher)[1], (ROLE[m.role] || ROLE.teacher)[2]) + (m.cls.length ? ' · ' + m.cls.join(', ') : '') + (m.busId ? ' · 🚌 ' + ((s.buses || []).find((b) => b.id === m.busId) || {}).name : '') + ' · ' + (m.joined ? '✅ Maata' : '⏳ ' + T('Maata లో ఇంకా లేరు', 'not on Maata yet')))); r.append(btn('sc-b l', '🗑️', async () => { if (!confirm(T('తీసేయాలా?', 'Remove?'))) return; drawStaff(await api('/api/sch/' + s.id + '/staff/' + m.id, { method: 'DELETE' })); })); lst.append(r); } };
     api('/api/sch/' + s.id + '/staff').then(drawStaff).catch(() => {});
