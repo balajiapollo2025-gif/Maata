@@ -420,6 +420,31 @@
     sf.append(lab('➕ ' + T('స్టాఫ్ చేర్చండి', 'Add staff')), rc, nm, ph, cls, sub, bc, btn('sc-b g w', '➕ ' + T('చేర్చు', 'Add'), async () => { try { drawStaff(await api('/api/sch/' + s.id + '/staff', { method: 'POST', body: JSON.stringify({ name: nm.value, phone: ph.value, role, cls: cls.value, subject: sub.value, busId: bus }) })); nm.value = ph.value = cls.value = sub.value = ''; toast('✅'); } catch (e) { toast(e.message); } }));
     sf.append(el('p', 'sc-note', T('వాళ్ళ నంబర్ Maata లో ఉంటే వెంటనే నోటిఫికేషన్ వెళ్తుంది. లేకపోతే Maata లో చేరగానే వాళ్ళ ఫోన్‌లో School కనిపిస్తుంది.', 'If their number is on Maata they get a notification now; otherwise School shows on their phone when they join Maata.')));
   }
+  // v477: share the QR as a picture (school name + QR with logo + code) with the join text — WhatsApp, etc.
+  const loadImg = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = src; });
+  async function qrCard(s, d) {
+    const W = 900, H = 1180, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    g.fillStyle = '#FBF6EA'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff'; g.beginPath(); g.roundRect ? g.roundRect(40, 40, W - 80, H - 80, 36) : g.rect(40, 40, W - 80, H - 80); g.fill();
+    g.textAlign = 'center'; g.fillStyle = '#1A3E8C'; g.font = 'bold 54px sans-serif'; g.fillText('🏫 ' + s.name, W / 2, 140, W - 140);
+    g.fillStyle = '#5b5348'; g.font = '34px sans-serif'; g.fillText(T('స్కూల్ మెసేజ్‌లు · ఫీజు · హాజరు — Maata లో', 'School messages · fees · attendance — on Maata'), W / 2, 200, W - 140);
+    const q = await loadImg('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg)); const Q = 640, qx = (W - Q) / 2, qy = 250; g.imageSmoothingEnabled = false; g.drawImage(q, qx, qy, Q, Q); g.imageSmoothingEnabled = true;
+    try { const L = await loadImg('/icons/icon-192.png'), ls = Math.round(Q * 0.24); g.fillStyle = '#fff'; g.beginPath(); g.arc(W / 2, qy + Q / 2, ls / 2 + 6, 0, Math.PI * 2); g.fill(); g.save(); g.beginPath(); g.arc(W / 2, qy + Q / 2, ls / 2, 0, Math.PI * 2); g.clip(); g.drawImage(L, W / 2 - ls / 2, qy + Q / 2 - ls / 2, ls, ls); g.restore(); } catch { }
+    g.fillStyle = '#1d1b16'; g.font = 'bold 60px sans-serif'; g.fillText(T('కోడ్: ', 'Code: ') + d.code, W / 2, qy + Q + 90);
+    g.fillStyle = '#5b5348'; g.font = '32px sans-serif'; g.fillText(T('Maata ఇన్‌స్టాల్ చేసి, స్కూల్‌కి ఇచ్చిన నంబర్‌తో లాగిన్ అవ్వండి', 'Install Maata and log in with the number you gave the school'), W / 2, qy + Q + 150, W - 140);
+    g.fillStyle = '#1F9D55'; g.font = 'bold 34px sans-serif'; g.fillText('maataapp.com', W / 2, qy + Q + 205);
+    return new Promise((ok) => c.toBlob(ok, 'image/png'));
+  }
+  async function qrShare(s, d) {
+    const t = '🏫 ' + s.name + '\n' + T('స్కూల్ మెసేజ్‌లు, ఫీజు, హాజరు మీ ఫోన్‌లో — Maata యాప్ ఇన్‌స్టాల్ చేసి స్కూల్‌కి ఇచ్చిన నంబర్‌తో లాగిన్ అవ్వండి:\n', 'School messages, fees and attendance on your phone — install Maata and log in with the number you gave the school:\n') + d.link + '\n' + T('స్కూల్ కోడ్: ', 'School code: ') + d.code;
+    const name = 'Maata-School-QR-' + d.code + '.png';
+    let blob = null; try { blob = await qrCard(s, d); } catch { }
+    if (blob && typeof nativeShareBlob === 'function') { try { if (await nativeShareBlob(blob, name, 'image/png', T('షేర్', 'Share'), t)) return; } catch { } }
+    if (blob && navigator.canShare && typeof File === 'function') { const f = new File([blob], name, { type: 'image/png' }); if (navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } } }
+    if (typeof nativeShareText === 'function' && nativeShareText(t, T('షేర్', 'Share'))) return;
+    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    if (blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); }
+    try { await navigator.clipboard.writeText(t); toast(T('లింక్ కాపీ అయింది · QR బొమ్మ డౌన్‌లోడ్ అయింది', 'Link copied · QR picture downloaded')); } catch { }
+  }
   // ---- 🚌 buses ----
   async function tBus(box, s) {
     const c = card(); c.append(el('h3', null, '🚌 ' + T('బస్సులు & స్టాప్‌లు', 'Buses & stops'))); box.append(c);
@@ -470,7 +495,7 @@
     c.append(loc, btn('sc-b l w', '📍 ' + T('నేను స్కూల్‌లో ఉన్నాను — ఈ ప్రదేశం సేవ్ చేయి', 'I am at the school — save this place'), async () => { const p = await secPos(); if (!p.lat) return toast(T('లొకేషన్ ఆన్ చేయండి', 'Switch on location')); try { const o = await api('/api/sch/' + s.id, { method: 'PUT', body: JSON.stringify({ lat: p.lat, lng: p.lng, acc: p.acc }) }); Object.assign(S.desk.s, o); loc.textContent = '📍 ' + T('సేవ్ ✓', 'Saved ✓') + ' (±' + Math.round(p.acc) + ' m)'; } catch (e) { toast(e.message); } }));
     c.append(btn('sc-b g w', '💾 ' + T('సేవ్', 'Save'), async () => { try { const o = await api('/api/sch/' + s.id, { method: 'PUT', body: JSON.stringify({ upi: upi.value.trim(), phone: ph.value, start: st.value, end: en.value, radius: Number(rad.value) }) }); Object.assign(S.desk.s, o); toast('✅'); } catch (e) { toast(e.message); } })); box.append(c);
     const q = card(); q.append(el('h3', null, '📄 ' + T('పేరెంట్స్ కోసం QR / కోడ్', 'QR / code for parents'))); box.append(q);
-    try { const d = await api('/api/sch/' + s.id + '/qr'); const w = qrBox(d.svg, 220, true); q.append(w, el('div', null, T('కోడ్: ', 'Code: ') + d.code), el('p', 'sc-note', T('ఈ QR / కోడ్ స్కూల్ WhatsApp గ్రూప్‌లో, నోటీస్ బోర్డ్ మీద పెట్టండి. పేరెంట్స్ Maata ఇన్‌స్టాల్ చేసి, స్కూల్‌కి ఇచ్చిన నంబర్‌తో లాగిన్ అయితే చాలు.', 'Share this QR / code in the school WhatsApp group and on the notice board. Parents install Maata and log in with the number they gave the school.')), btn('sc-b w', '📤 ' + T('షేర్', 'Share'), () => { const t = '🏫 ' + s.name + '\n' + T('స్కూల్ మెసేజ్‌లు, ఫీజు, హాజరు మీ ఫోన్‌లో — Maata యాప్ ఇన్‌స్టాల్ చేసి స్కూల్‌కి ఇచ్చిన నంబర్‌తో లాగిన్ అవ్వండి:\n', 'School messages, fees and attendance on your phone — install Maata and log in with the number you gave the school:\n') + d.link; if (navigator.share) navigator.share({ text: t }).catch(() => {}); else { navigator.clipboard.writeText(t); toast('Copied'); } })); } catch {}
+    try { const d = await api('/api/sch/' + s.id + '/qr'); const w = qrBox(d.svg, 220, true); q.append(w, el('div', null, T('కోడ్: ', 'Code: ') + d.code), el('p', 'sc-note', T('ఈ QR / కోడ్ స్కూల్ WhatsApp గ్రూప్‌లో, నోటీస్ బోర్డ్ మీద పెట్టండి. పేరెంట్స్ Maata ఇన్‌స్టాల్ చేసి, స్కూల్‌కి ఇచ్చిన నంబర్‌తో లాగిన్ అయితే చాలు.', 'Share this QR / code in the school WhatsApp group and on the notice board. Parents install Maata and log in with the number they gave the school.')), btn('sc-b w', '📤 ' + T('షేర్ (WhatsApp)', 'Share (WhatsApp)'), async (ev) => { const b0 = ev.currentTarget; b0.disabled = true; try { await qrShare(s, d); } finally { b0.disabled = false; } })); } catch {}
   }
 
   // ================= 👩‍🏫 TEACHER =================
