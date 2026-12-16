@@ -27,7 +27,7 @@ if (!ADMIN_HASH) console.warn('[warn] ADMIN_PASSWORD is not set. Admin panel is 
 // Without it, data goes to data/db.json (fine for testing only).
 const { MongoClient, GridFSBucket } = require('mongodb');
 const MONGODB_URI = process.env.MONGODB_URI || '';
-const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot', 'smsAudit', 'gsOffMsg', 'schools', 'schStudents', 'schStaff', 'schMsgs', 'schPay', 'schAtt', 'schLeave', 'schTAtt'];
+const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot', 'smsAudit', 'gsOffMsg', 'schools', 'schStudents', 'schStaff', 'schMsgs', 'schPay', 'schAtt', 'schLeave', 'schComp', 'schTAtt'];
 const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt', kot: 'createdAt', smsAudit: 'createdAt' };
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
@@ -2560,7 +2560,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 480;
+const MAATA_VERSION = 481;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -10339,6 +10339,48 @@ app.post('/api/sch/leave', auth, (req, res) => { // parent asks leave for a chil
 });
 app.post('/api/sch/:sid/leave/:id', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const l = db.schLeave.find((x) => x.id === req.params.id && x.sid === c.s.id); if (!l) return res.status(404).json({ error: 'Not found.' }); l.state = req.body?.ok ? 'ok' : 'no'; save(); res.json(l); });
 
+// ---- 📝 v481: parents' complaints / suggestions → principal & office (private; teachers do not see them) ----
+const SCH_COMP_CAT = { teacher: ['👩‍🏫', 'టీచర్', 'Teacher'], study: ['📚', 'చదువు', 'Studies'], fees: ['💰', 'ఫీజు', 'Fees'], bus: ['🚌', 'బస్', 'Bus'], food: ['🍲', 'భోజనం / నీళ్ళు', 'Food / water'], clean: ['🚻', 'శుభ్రత / టాయిలెట్', 'Cleanliness'], safety: ['🛡️', 'భద్రత / గొడవ', 'Safety / bullying'], idea: ['💡', 'సూచన', 'Suggestion'], other: ['📝', 'ఇతర', 'Other'] };
+const SCH_COMP_ST = { open: ['🆕', 'కొత్తది', 'New'], seen: ['👀', 'చూస్తున్నాం', 'Looking into it'], done: ['✅', 'పరిష్కారమైంది', 'Solved'] };
+function schHeadUsers(s) { const ids = new Set([s.ownerId]); for (const m of db.schStaff) if (m.sid === s.id && schIsHead(m) && m.userId && m.status !== 'removed') ids.add(m.userId); return [...ids].map(userById).filter((u) => u && !u.deleted); }
+function schCompOut(c, head) {
+  const k = db.schStudents.find((x) => x.id === c.stu) || {};
+  return { id: c.id, sid: c.sid, stu: c.stu, kid: k.name || c.kid, cls: c.cls, cat: c.cat, catName: (SCH_COMP_CAT[c.cat] || SCH_COMP_CAT.other).slice(0, 3), text: c.text, voice: c.voice || '', photo: c.photo || '', state: c.state, at: c.at, replies: c.replies || [], ...(head ? { who: c.who, phone: c.phone } : {}) };
+}
+app.post('/api/sch/complaint', auth, (req, res) => {
+  if (!schOn(res)) return; const b = req.body || {}, u = req.user;
+  const k = schStu(String(b.stu || '')); if (!k || !schKidsOf(u).some((x) => x.id === k.id)) return res.status(404).json({ error: 'Student not found.' });
+  const s = sch(k.sid); if (!s) return res.status(404).json({ error: 'School not found.' });
+  const cat = SCH_COMP_CAT[b.cat] ? b.cat : 'other', text = clip(b.text, 600);
+  const voice = b.voice ? schKeep(schFile(b.voice, u, ['audio'])) : '', photo = b.photo ? schKeep(schFile(b.photo, u, ['image'])) : '';
+  if (text.length < 3 && !voice) return res.status(400).json({ error: 'Write your complaint or say it in your voice.' });
+  if (db.schComp.filter((c) => c.by === u.id && now() - c.at < 864e5).length >= 5) return res.status(429).json({ error: 'You can send 5 complaints a day. Please call the school.' });
+  const c = { id: newId(), sid: s.id, stu: k.id, kid: k.name, cls: k.cls, by: u.id, who: u.name, phone: last10(u.phone), cat, text, voice, photo, state: 'open', at: now(), replies: [] };
+  db.schComp.push(c); save();
+  const cn = SCH_COMP_CAT[cat], say = 'కొత్త ఫిర్యాదు. ' + k.name + ', ' + k.cls + ' తరగతి పేరెంట్ నుండి, ' + cn[1] + ' గురించి.';
+  for (const h of schHeadUsers(s)) { io.to('user:' + h.id).emit('sch:live', { sid: s.id }); if (hasPush(h)) pushTo(h, { type: 'order_alert', kind: 'gsbc', title: '📝 ' + s.name + ' · ' + cn[2], body: cn[0] + ' ' + k.name + ' (' + k.cls + ') · ' + (text || '🎙️ Voice').slice(0, 120), tag: 'sch-comp-' + c.id, url: '/?schcomp=' + c.id, say, sayEn: 'New complaint from a parent of ' + k.name + '.', lang: 'te', audio: '' }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {}); }
+  res.json(schCompOut(c));
+});
+app.get('/api/sch/complaints/mine', auth, (req, res) => { if (!schOn(res)) return; const kids = new Set(schKidsOf(req.user).map((k) => k.id)); res.json({ list: db.schComp.filter((c) => c.by === req.user.id || kids.has(c.stu)).slice(-60).reverse().map((c) => schCompOut(c)) }); });
+app.get('/api/sch/complaint/:id', auth, (req, res) => {
+  if (!schOn(res)) return; const c = db.schComp.find((x) => x.id === req.params.id); if (!c) return res.status(404).json({ error: 'Not found.' });
+  const s = sch(c.sid), st = s && schStaffOf(req.user, s);
+  if (schIsHead(st)) return res.json({ ...schCompOut(c, true), head: true });
+  if (c.by === req.user.id || schKidsOf(req.user).some((k) => k.id === c.stu)) return res.json(schCompOut(c));
+  res.status(404).json({ error: 'Not found.' });
+});
+app.get('/api/sch/:sid/complaints', auth, (req, res) => { if (!schOn(res)) return; const x = schCtx(req, res, true); if (!x) return; const L = db.schComp.filter((c) => c.sid === x.s.id); res.json({ open: L.filter((c) => c.state === 'open').length, seen: L.filter((c) => c.state === 'seen').length, list: L.slice(-200).reverse().map((c) => schCompOut(c, true)) }); });
+app.post('/api/sch/:sid/complaints/:id', auth, (req, res) => {
+  if (!schOn(res)) return; const x = schCtx(req, res, true); if (!x) return; const c = db.schComp.find((y) => y.id === req.params.id && y.sid === x.s.id); if (!c) return res.status(404).json({ error: 'Not found.' });
+  const b = req.body || {}, reply = clip(b.reply, 500), prev = c.state;
+  if (SCH_COMP_ST[b.state]) c.state = b.state; else if (c.state === 'open') c.state = 'seen';
+  if (reply) c.replies.push({ t: reply, by: req.user.name, at: now() });
+  c.upd = now(); save();
+  if (reply || (c.state !== prev && c.state === 'done')) { const u = userById(c.by); if (u && hasPush(u)) { const say = x.s.name + ' మీ ఫిర్యాదుకు జవాబు ఇచ్చింది. ' + (c.state === 'done' ? 'సమస్య పరిష్కారమైంది. ' : '') + (reply ? reply.slice(0, 200) : ''); pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '📝 ' + x.s.name, body: (c.state === 'done' ? '✅ ' : '💬 ') + (reply || 'Your complaint is solved.').slice(0, 140), tag: 'sch-comp-' + c.id, url: '/?schcomp=' + c.id, say, sayEn: x.s.name + ' replied to your complaint.', lang: 'te', audio: '' }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {}); } io.to('user:' + c.by).emit('sch:me', {}); }
+  for (const h of schHeadUsers(x.s)) io.to('user:' + h.id).emit('sch:live', { sid: x.s.id });
+  res.json(schCompOut(c, true));
+});
+
 // ---- 👩‍🏫 teacher attendance inside the school (location) ----
 app.post('/api/sch/:sid/tatt', auth, (req, res) => {
   if (!schOn(res)) return; const c = schCtx(req, res); if (!c) return; const { s, st } = c, b = req.body || {}, act = b.act === 'out' ? 'out' : 'in', day = schIst();
@@ -10375,7 +10417,7 @@ app.get('/api/sch/:sid/live', auth, (req, res) => {
     return { cls, n, done: !!a, present: a ? n - ab - Object.values(a.marks).filter((v) => v === 'V').length : null, absent: a ? ab : null, teacher: (staff.find((m) => m.role === 'teacher' && (m.cls || []).includes(cls)) || {}).name || '' }; });
   const free = new Set(T.filter((t) => t.st === 'absent' || t.st === 'leave').flatMap((t) => t.cls));
   const pays = db.schPay.filter((p) => p.sid === s.id && p.state === 'ok' && schIst(p.okAt) === day);
-  res.json({ day, teachers: T, classes, noTeacher: [...free], students: { n: classes.reduce((a, x) => a + x.n, 0), present: classes.reduce((a, x) => a + (x.present || 0), 0), marked: classes.filter((x) => x.done).reduce((a, x) => a + x.n, 0) },
+  res.json({ comp: { open: db.schComp.filter((c) => c.sid === s.id && c.state === 'open').length, seen: db.schComp.filter((c) => c.sid === s.id && c.state === 'seen').length }, day, teachers: T, classes, noTeacher: [...free], students: { n: classes.reduce((a, x) => a + x.n, 0), present: classes.reduce((a, x) => a + (x.present || 0), 0), marked: classes.filter((x) => x.done).reduce((a, x) => a + x.n, 0) },
     fees: { today: pays.reduce((a, p) => a + p.amount, 0), count: pays.length, claimed: db.schPay.filter((p) => p.sid === s.id && p.state === 'claimed').length, due: db.schStudents.filter((x) => x.sid === s.id && !x.left).reduce((a, x) => a + (x.due || 0), 0) },
     buses: (s.buses || []).map((b) => schBusOut(s, b)) });
 });
