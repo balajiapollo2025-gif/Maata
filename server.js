@@ -10467,7 +10467,7 @@ app.get('/api/sch/:sid/report', auth, (req, res) => {
 
 app.get('/api/sch/:sid/qr', auth, async (req, res) => { // school join QR for the parents' brochure
   if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const link = PUB() + '/?schcode=' + c.s.code;
-  res.json({ link, code: c.s.code, svg: await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) });
+  res.json({ link, code: c.s.code, svg: await /* H: still scans with the Maata logo in the middle */ QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'H' }) });
 });
 app.get('/api/sch/kid/:id/upi', auth, async (req, res) => { // parent: pay the school by UPI (the link + QR)
   const k = schStu(req.params.id); if (!k || !schKidsOf(req.user).some((x) => x.id === k.id)) return res.status(404).json({ error: 'Student not found.' });
