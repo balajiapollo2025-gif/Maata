@@ -23,7 +23,7 @@
 .sc-ta{min-height:70px}.sc-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sc-row>*{flex:1;min-width:0}
 .sc-b{border:0;border-radius:12px;padding:11px 14px;font-weight:700;font:inherit;font-weight:700;background:#1A3E8C;color:#fff;cursor:pointer}.sc-b.g{background:#1DA05A}.sc-b.r{background:#D7263D}.sc-b.l{background:#E6ECF8;color:#1A3E8C}.sc-b.o{background:#E8A317;color:#1d1d1d}.sc-b.w{width:100%;margin-top:8px}.sc-b:disabled{opacity:.5}
 .sc-chips{display:flex;flex-wrap:wrap;gap:6px}.sc-chip{border:1.5px solid var(--line,#E2D3AE);background:transparent;color:inherit;border-radius:20px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer}.sc-chip.on{background:#1A3E8C;color:#fff;border-color:#1A3E8C}
-.sc .bz-body>*{flex-shrink:0}.sc-tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0 10px;scrollbar-width:none;position:sticky;top:-12px;z-index:4;background:var(--paper,#F1E8D4);margin:-8px 0 0;box-shadow:0 6px 8px -6px rgba(0,0,0,.15)}.sc-tabs .sc-chip{flex:none}.sc-tabs .sc-chip{white-space:nowrap}
+.sc .bz-body>*{flex-shrink:0}.sc-tabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0 10px;scrollbar-width:none;position:sticky;top:-12px;z-index:4;background:var(--paper,#F1E8D4);margin:-8px 0 0;box-shadow:0 6px 8px -6px rgba(0,0,0,.15)}.sc-tabs .sc-chip{flex:none}.sc-tabs-top{position:relative;top:auto;margin:0;flex:0 0 auto!important;min-height:54px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line,#E7DCC0);box-shadow:none}.sc-tabs .sc-chip{white-space:nowrap}
 .sc-note{font-size:12.5px;opacity:.8;line-height:1.5;margin:6px 0}.sc-kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center}.sc-kpi div{border-radius:12px;padding:8px 2px;font-size:12px}.sc-kpi b{display:block;font-size:20px}
 .sc-li{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line,#E7DCC0)}.sc-li:last-child{border:0}.sc-li .t{flex:1;min-width:0}.sc-li .t small{display:block;opacity:.75;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sc-ic{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;background:#E6ECF8;flex:none}
@@ -233,9 +233,9 @@
     S.deskSid = sid; const s = (S.me.own.find((x) => x.id === sid) || S.me.staff.find((x) => x.id === sid)); S.desk.s = s;
     const { pg, body } = page('schDesk', '🗂️ ' + s.name, T(ROLE[role][1], ROLE[role][2]) + ' · ' + T('కోడ్ ', 'Code ') + s.code);
     const obs = new MutationObserver(() => { if (!document.body.contains(pg)) { obs.disconnect(); S.deskSid = null; S.liveDraw = null; S.busDraw = null; } }); obs.observe(document.body, { childList: true });
-    const tabs = el('div', 'sc-tabs'), box = el('div'); body.append(tabs, box);
+    const tabs = el('div', 'sc-tabs sc-tabs-top'), box = el('div'); pg.insertBefore(tabs, body); body.append(box);
     const TABS = [['live', '📊 ' + T('ఈరోజు', 'Today')], ['msg', '📢 ' + T('మెసేజ్', 'Message')], ['fees', '💰 ' + T('ఫీజు', 'Fees')], ['att', '📋 ' + T('హాజరు', 'Attendance')], ['lists', '👥 ' + T('లిస్టులు', 'Lists')], ['bus', '🚌 ' + T('బస్సులు', 'Buses')], ['rep', '📈 ' + T('రిపోర్టులు', 'Reports')], ['set', '⚙️ ' + T('సెట్టింగ్స్', 'Settings')]];
-    const show = (k) => { tabs.querySelectorAll('.sc-chip').forEach((b) => b.classList.toggle('on', b.dataset.k === k)); box.innerHTML = ''; S.liveDraw = null; S.busDraw = null; ({ live: tLive, msg: tMsg, fees: tFees, att: tAtt, lists: tLists, bus: tBus, rep: tRep, set: tSet })[k](box, s, role); };
+    const show = (k) => { tabs.querySelectorAll('.sc-chip').forEach((b) => b.classList.toggle('on', b.dataset.k === k)); box.innerHTML = ''; S.liveDraw = null; S.busDraw = null; ({ live: tLive, msg: tMsg, fees: tFees, att: tAtt, lists: tLists, bus: tBus, rep: tRep, set: tSet })[k](box, s, role); body.scrollTop = 0; const on = tabs.querySelector('.sc-chip.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); };
     for (const [k, l] of TABS) { if (k === 'set' && role !== 'principal') continue; const b = btn('sc-chip', l, () => show(k)); b.dataset.k = k; tabs.append(b); }
     show(tab || 'live');
   };
