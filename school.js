@@ -225,9 +225,54 @@
     b.append(el('hr')); if (p.heads.length) for (const h of p.heads) ln(h.name, rs(h.amt)); ln(T('కట్టింది', 'Paid'), rs(p.amount), 'tot'); ln(T('ఎలా', 'Mode'), p.mode.toUpperCase() + (p.utr ? ' · ' + p.utr : '')); ln(T('ఇంకా బాకీ', 'Still due'), p.balance ? rs(p.balance) : '₹0 ✓');
     const f = el('div', 'ln'); f.style.marginTop = '8px'; f.append(el('small', null, T('ఆఫీస్: ', 'Office: ') + p.by + ' · Maata ద్వారా'), el('span', 'sc-stamp', 'PAID ✓')); b.append(f);
     body.append(r); const row = el('div', 'sc-row sc-noprint'); row.style.marginTop = '10px';
-    row.append(btn('sc-b', '🖨️ PDF / Print', () => window.print()), btn('sc-b g', '📤 ' + T('షేర్', 'Share'), () => { const t = '🧾 ' + p.school + '\n' + T('రసీదు ', 'Receipt ') + p.no + '\n' + p.stu + ' (' + p.cls + ')\n' + T('కట్టింది ', 'Paid ') + rs(p.amount) + ' · ' + new Date(p.at).toLocaleDateString('en-IN') + '\n' + T('బాకీ ', 'Due ') + rs(p.balance); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else { navigator.clipboard.writeText(t); toast('Copied'); } }));
+    const busy = (fn) => async (ev) => { const b0 = ev.currentTarget; b0.disabled = true; try { await fn(); } catch (e) { toast(T('మళ్ళీ ప్రయత్నించండి', 'Try again')); } finally { b0.disabled = false; } };
+    row.append(btn('sc-b', '📄 PDF', busy(() => rcptPdf(p))), btn('sc-b g', '📤 ' + T('షేర్ (WhatsApp)', 'Share (WhatsApp)'), busy(() => rcptShare(p))));
     body.append(row);
   };
+
+  // v480: the receipt as a picture / PDF — works inside the Maata app (no browser print / share there)
+  const rcptText = (p) => '🧾 ' + p.school + '\n' + T('రసీదు ', 'Receipt ') + p.no + '\n' + p.stu + ' (' + p.cls + ')\n' + T('కట్టింది ', 'Paid ') + rs(p.amount) + ' · ' + new Date(p.at).toLocaleDateString('en-IN') + '\n' + T('బాకీ ', 'Due ') + (p.balance ? rs(p.balance) : '₹0 ✓');
+  function rcptCanvas(p) {
+    const W = 1240, M = 90, F = (w, sz) => w + ' ' + sz + 'px system-ui, Roboto, "Noto Sans Telugu", sans-serif';
+    const lines = [[T('రసీదు నం.', 'Receipt no.'), p.no], [T('తేదీ', 'Date'), new Date(p.at).toLocaleDateString('en-IN')], [T('విద్యార్థి', 'Student'), p.stu], [T('తరగతి', 'Class') + (p.roll ? ' / Roll' : ''), p.cls + (p.roll ? ' · ' + p.roll : '')]];
+    const heads = (p.heads || []).map((h) => [h.name, rs(h.amt)]);
+    const H = 420 + lines.length * 74 + heads.length * 74 + 3 * 74 + 260;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#1A3E8C'; g.fillRect(0, 0, W, 230);
+    g.fillStyle = '#fff'; g.font = F(700, 58); g.fillText('🏫 ' + p.school, M, 105, W - 2 * M); g.font = F(400, 36); g.globalAlpha = .9; g.fillText((p.place || '') + (p.phone ? ' · 📞 ' + p.phone : ''), M, 170, W - 2 * M); g.globalAlpha = 1;
+    g.fillStyle = '#1d1b16'; g.font = F(700, 44); g.fillText('🧾 ' + T('ఫీజు రసీదు', 'Fee receipt'), M, 310);
+    let y = 400; const ln = (a, v, bold, col) => { g.textAlign = 'left'; g.fillStyle = '#5b5348'; g.font = F(bold ? 700 : 400, 38); g.fillText(a, M, y, 520); g.textAlign = 'right'; g.fillStyle = col || '#1d1b16'; g.font = F(700, 40); g.fillText(v, W - M, y, W - 2 * M - 540); g.textAlign = 'left'; y += 74; };
+    for (const [a, v] of lines) ln(a, v);
+    g.strokeStyle = '#d9d2c3'; g.lineWidth = 3; g.beginPath(); g.moveTo(M, y - 40); g.lineTo(W - M, y - 40); g.stroke(); y += 20;
+    for (const [a, v] of heads) ln(a, v);
+    g.strokeStyle = '#1A3E8C'; g.lineWidth = 5; g.beginPath(); g.moveTo(M, y - 40); g.lineTo(W - M, y - 40); g.stroke(); y += 20;
+    ln(T('కట్టింది', 'Paid'), rs(p.amount), true); ln(T('ఎలా', 'Mode'), String(p.mode || '').toUpperCase() + (p.utr ? ' · ' + p.utr : '')); ln(T('ఇంకా బాకీ', 'Still due'), p.balance ? rs(p.balance) : '₹0 ✓', false, p.balance ? '#B3261E' : '#1F9D55');
+    g.fillStyle = '#5b5348'; g.font = F(400, 32); g.fillText(T('ఆఫీస్: ', 'Office: ') + (p.by || '') + ' · Maata ద్వారా', M, H - 120, 700);
+    g.save(); g.translate(W - M - 170, H - 150); g.rotate(-0.17); g.strokeStyle = '#1F9D55'; g.lineWidth = 8; g.beginPath(); g.roundRect ? g.roundRect(-150, -55, 300, 110, 55) : g.rect(-150, -55, 300, 110); g.stroke(); g.fillStyle = '#1F9D55'; g.font = F(800, 54); g.textAlign = 'center'; g.fillText('PAID ✓', 0, 20); g.restore();
+    g.fillStyle = '#1F9D55'; g.font = F(700, 28); g.fillText('maataapp.com', M, H - 55);
+    return c;
+  }
+  const rcptName = (p, ext) => 'Receipt-' + String(p.no || 'fee').replace(/[^A-Za-z0-9-]/g, '_') + ext;
+  async function rcptShare(p) {
+    const blob = await new Promise((ok) => rcptCanvas(p).toBlob(ok, 'image/png')), t = rcptText(p);
+    if (typeof shareFileAny === 'function' && await shareFileAny(blob, rcptName(p, '.png'), 'image/png', t, T('రసీదు షేర్', 'Share receipt'))) return;
+    if (navigator.canShare && typeof File === 'function') { const f = new File([blob], rcptName(p, '.png'), { type: 'image/png' }); if (navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f], text: t }); } catch { } return; } }
+    if (typeof nativeShareText === 'function' && nativeShareText(t, T('రసీదు షేర్', 'Share receipt'))) return;
+    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = rcptName(p, '.png'); document.body.append(a); a.click(); a.remove(); toast(T('రసీదు బొమ్మ డౌన్‌లోడ్ అయింది', 'Receipt picture downloaded'));
+  }
+  async function rcptPdf(p) {
+    if (typeof pdfFromPages !== 'function') return window.print(); // office computer page: the browser prints / saves PDF
+    toast('📄 ' + T('PDF తయారవుతోంది…', 'Making the PDF…'));
+    const blob = await pdfFromPages([rcptCanvas(p)]), name = rcptName(p, '.pdf'), A = window.MaataAndroid;
+    if (A && A.saveFileEnd && A.shareFileStart && A.shareFileStart(name)) {
+      const buf = new Uint8Array(await blob.arrayBuffer()), step = 768 * 1024; let ok = true;
+      for (let k = 0; k < buf.length && ok; k += step) { let s2 = ''; const part = buf.subarray(k, k + step); for (let i = 0; i < part.length; i += 8192) s2 += String.fromCharCode.apply(null, part.subarray(i, i + 8192)); ok = A.shareFileChunk(btoa(s2)); }
+      if (ok && A.saveFileEnd('application/pdf') === 'ok') { toast('📥 ' + T('PDF సేవ్ అయింది — Download › Maata', 'PDF saved — Download › Maata')); if (confirm(T('PDF సేవ్ అయింది. షేర్ కూడా చేయాలా?', 'PDF saved. Share it too?'))) await shareFileAny(blob, name, 'application/pdf', rcptText(p), T('రసీదు PDF', 'Receipt PDF')); return; }
+    }
+    if (typeof shareFileAny === 'function' && await shareFileAny(blob, name, 'application/pdf', rcptText(p), T('రసీదు PDF', 'Receipt PDF'))) return;
+    if (typeof downloadBlob === 'function') { downloadBlob(blob, name); toast('📥 ' + T('PDF డౌన్‌లోడ్ అయింది', 'PDF downloaded')); } else window.print();
+  }
 
   // ================= 🗂️ PRINCIPAL / OFFICE DESK =================
   S.desk = async (sid, role, tab) => {
