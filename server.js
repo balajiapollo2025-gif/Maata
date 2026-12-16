@@ -661,6 +661,7 @@ self.addEventListener('fetch', (e) => {
   if (u.pathname.startsWith('/api/chat/file/')) return;
   if (r.mode === 'navigate') { if (u.pathname === '/' || u.pathname === '/index.html') e.respondWith(pageFetch(r)); return; }
   if (u.pathname.startsWith('/api/')) { if (!NO_API_CACHE.test(u.pathname) && !r.headers.get('range')) e.respondWith(apiFetch(r)); return; }
+  if (u.pathname === '/school.js') { e.respondWith(caches.open(CACHE).then((c) => fetch(r).then((res) => { if (res.ok) c.put(r, res.clone()).catch(() => {}); return res; }).catch(() => c.match(r)))); return; } /* v475: School fixes show on the very next open — network first, cache only when offline */
   if (u.pathname === '/socket.io/socket.io.js' || u.pathname.startsWith('/icons/') || /\\.(png|svg|webp|ico|js|css|woff2?)$/.test(u.pathname)) { if (!u.pathname.startsWith('/socket.io/') || u.pathname.endsWith('.js')) e.respondWith(assetFetch(r)); }
 });
 self.addEventListener('push', (e) => {
