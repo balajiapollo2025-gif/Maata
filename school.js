@@ -16,7 +16,8 @@
   const S = (window.SCH = { v: 475, me: null, desk: null, live: null });
 
   // ---------- look ----------
-  if (!document.getElementById('scCss')) {
+  { const old = document.getElementById('scCss'); if (old) old.remove(); } /* a newer school.js brings its own CSS */
+  {
     const st = document.createElement('style'); st.id = 'scCss';
     st.textContent = `.sc .bz-body{padding:12px 12px 90px}.sc-card{background:var(--panel,#fff);border:1px solid var(--line,#E7DCC0);border-radius:16px;padding:12px 14px;margin:0 0 10px}
 .sc-card h3{margin:0 0 6px;font-size:16px}.sc-lb{font-weight:700;font-size:14px;margin:12px 0 6px}.sc-in,.sc-sel,.sc-ta{width:100%;box-sizing:border-box;border:1.5px solid var(--line,#E2D3AE);border-radius:12px;padding:10px 12px;font:inherit;background:var(--bg,#fff);color:inherit}

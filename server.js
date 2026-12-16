@@ -684,6 +684,11 @@ self.addEventListener('notificationclick', (e) => {
 });`;
 
 app.get(['/', '/index.html'], (req, res) => sendPage(req, res, path.join(PAGES, 'index.html')));
+let SCH_JSV = { m: 0, h: '' };
+app.get('/api/sch/jsv', (req, res) => { // v477: fingerprint of school.js — the app reloads School when it changes
+  try { const st = fs.statSync(path.join(PAGES, 'school.js')); if (st.mtimeMs !== SCH_JSV.m) SCH_JSV = { m: st.mtimeMs, h: require('crypto').createHash('md5').update(fs.readFileSync(path.join(PAGES, 'school.js'))).digest('hex').slice(0, 10) }; } catch { }
+  res.set('Cache-Control', 'no-store'); res.json({ h: SCH_JSV.h });
+});
 app.get('/school.js', (req, res) => sendPage(req, res, path.join(PAGES, 'school.js'), 'application/javascript; charset=utf-8')); // v475 🏫 loaded only when someone opens School (keeps the app page small)
 app.get(['/school', '/school.html'], (req, res) => { res.set('X-Robots-Tag', 'noindex'); sendPage(req, res, path.join(PAGES, 'school.html')); });
 // Newest Android app version (written by the GitHub build next to maata.apk) — installed apps compare with it
@@ -2555,7 +2560,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 476;
+const MAATA_VERSION = 477;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
