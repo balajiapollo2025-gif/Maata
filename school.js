@@ -43,7 +43,7 @@
   }
   const page = (id, title, sub) => { const o = odPage(id, title, sub); o.pg.classList.add('sc'); return o; };
   const fileTo = async (blob) => { const r = await fetch('/api/sch/upload', { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream', Authorization: 'Bearer ' + token }, body: blob }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Upload failed'); return d.id; };
-  const tell = (te, en) => { try { vaSpeak(te, 'te', en || te); } catch {} };
+  const tell = (te, en) => { try { const L = typeof me !== 'undefined' && me && me.lang && me.lang !== 'te' ? 'en' : 'te'; vaSpeak(L === 'te' ? te : en || te, L, en || te); } catch {} };
 
   // ---------- 🎙️ recorder (60 s) ----------
   function recorder(box, R) {

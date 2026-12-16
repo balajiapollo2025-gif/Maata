@@ -2560,7 +2560,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 482;
+const MAATA_VERSION = 483;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -4605,7 +4605,7 @@ function gsTell(users, ev, data, push, opt) {
     const speak = !!(opt && opt.voice) && gsVoiceOk(u, opt.c);
     io.to('user:' + u.id).emit(ev, speak || !(opt && opt.voice) ? data : { ...data, say: '', sayEn: '' });
     if (!push) continue;
-    if (speak) pushTo(u, { type: 'order_alert', kind: opt.audio ? 'gsbc' : 'gsnew', /* v430: 'gsbc' = every app since 1.0.59 plays the recorded voice after the spoken line */ title: push.title, body: push.body, tag: 'gs-' + data.id, url: '/?gs=' + data.id, say: data.say || '', sayEn: data.sayEn || '', lang: 'te', audio: opt.audio || '' }, { urgency: 'high', ttl: 3 * 3600 }).catch(() => {});
+    if (speak) pushTo(u, { type: 'order_alert', kind: opt.audio ? 'gsbc' : 'gsnew', /* v430: 'gsbc' = every app since 1.0.59 plays the recorded voice after the spoken line */ title: push.title, body: push.body, tag: 'gs-' + data.id, url: '/?gs=' + data.id, ...(vLang(u) === 'te' ? { say: data.say || '', sayEn: data.sayEn || '', lang: 'te' } : { say: data.sayEn || data.say || '', sayEn: data.sayEn || '', lang: 'en' }), audio: opt.audio || '' }, { urgency: 'high', ttl: 3 * 3600 }).catch(() => {});
     else pushTo(u, { type: 'msg', title: push.title, body: push.body, tag: 'gs-' + data.id, url: '/?gs=' + data.id }).catch(() => {});
   }
 }
@@ -5215,20 +5215,30 @@ function gsBcSay(bc, p, again) { // v373: what the phone says out loud — the s
   const sayEn = (again ? 'Reminder. ' : '') + whoEn + ' has posted a new announcement about ' + c[2].toLowerCase() + '.' + (bc.voice ? ' Listen to the message.' : '');
   return { say, sayEn, town };
 }
+const GS_BC_CAT_L = { water: ['पानी', 'ನೀರು', 'தண்ணீர்'], power: ['बिजली', 'ವಿದ್ಯುತ್', 'மின்சாரம்'], meeting: ['ग्राम सभा', 'ಗ್ರಾಮ ಸಭೆ', 'கிராம சபை'], health: ['स्वास्थ्य', 'ಆರೋಗ್ಯ', 'சுகாதாரம்'], scheme: ['योजनाएँ', 'ಯೋಜನೆಗಳು', 'திட்டங்கள்'], urgent: ['आपातकालीन', 'ತುರ್ತು', 'அவசரம்'], other: ['सूचना', 'ಮಾಹಿತಿ', 'தகவல்'] };
+function gsBcSayL(bc, p, again, L) { // v483: the same announcement in Hindi · English · Kannada · Tamil (Telugu stays gsBcSay)
+  const base = gsBcSay(bc, p, again); if (L === 'te') return base.say;
+  const c = gsBcCat(bc.cat), town = p.kind === 'town', i = { hi: 0, kn: 1, ta: 2 }[L], cn = L === 'en' ? c[2].toLowerCase() : (GS_BC_CAT_L[bc.cat] || GS_BC_CAT_L.other)[i], tx = vTxt(bc.text ? String(bc.text).slice(0, 140) : '', L);
+  const R = { hi: ['याद दिला रहे हैं। ', 'एमपीडीओ कार्यालय', town ? p.name + ' वार्ड ' + (p.ward || '') + ' के पार्षद' : p.name + ' गाँव के ' + (bc.role === 'secretary' ? 'सचिव' : 'सरपंच'), ' ने नई सूचना दी है। विषय: ', 'अब उनकी बात सुनिए।'],
+    en: ['Reminder. ', 'The MPDO office', town ? 'The councillor of ' + p.name + ' ward ' + (p.ward || '') : 'The ' + (bc.role === 'secretary' ? 'secretary' : 'sarpanch') + ' of ' + p.name + ' village', ' has posted a new announcement. Subject: ', 'Now listen to the message.'],
+    kn: ['ನೆನಪಿಸುತ್ತಿದ್ದೇವೆ. ', 'ಎಂಪಿಡಿಒ ಕಚೇರಿ', town ? p.name + ' ವಾರ್ಡ್ ' + (p.ward || '') + ' ಕೌನ್ಸಿಲರ್' : p.name + ' ಗ್ರಾಮದ ' + (bc.role === 'secretary' ? 'ಕಾರ್ಯದರ್ಶಿ' : 'ಸರಪಂಚ್'), ' ಹೊಸ ಪ್ರಕಟಣೆ ಹಾಕಿದ್ದಾರೆ. ವಿಷಯ: ', 'ಈಗ ಅವರ ಮಾತು ಕೇಳಿ.'],
+    ta: ['நினைவூட்டுகிறோம். ', 'எம்பிடிஓ அலுவலகம்', town ? p.name + ' வார்டு ' + (p.ward || '') + ' கவுன்சிலர்' : p.name + ' கிராம ' + (bc.role === 'secretary' ? 'செயலாளர்' : 'ஊராட்சித் தலைவர்'), ' புதிய அறிவிப்பு வெளியிட்டுள்ளார். பொருள்: ', 'இப்போது அவர்களின் செய்தியைக் கேளுங்கள்.'] }[L];
+  return (again ? R[0] : '') + (bc.role === 'mpdo' ? R[1] : R[2]) + R[3] + cn + '. ' + (tx ? tx + '. ' : '') + (bc.voice ? R[4] : '');
+}
 function gsBcSend(bc, p, ids, again) { // push in small batches so a big village does not block the server
   const c = gsBcCat(bc.cat), { say, sayEn, town } = gsBcSay(bc, p, again), who = bc.role === 'mpdo' ? '🏛️ MPDO కార్యాలయం' : town ? 'కౌన్సిలర్' : bc.role === 'secretary' ? 'కార్యదర్శి' : 'సర్పంచ్';
   const title = (again ? '🔁 ' : bc.cat === 'urgent' ? '🚨 ' : bc.role === 'mpdo' ? '' : '📢 ') + who + ' ప్రకటన · ' + p.name;
   const body = c[0] + ' ' + (bc.text || c[1]) + (bc.voice ? ' · ▶ ' + Math.max(1, bc.dur || 0) + 's ' + 'వాయిస్' : '');
   // v373: the phone plays the sarpanch's own recorded voice after the spoken line (new app); a signed link, no login needed, gone with the file after 30 days
   const audio = bc.voice ? PUB() + '/api/gs/bcv/' + bc.voice.id + '?s=' + gsBcSig(bc.voice.id) : '';
-  const list = ids.map((id) => userById(id)).filter((x) => x && x.id !== bc.by);
+  const list = ids.map((id) => userById(id)).filter((x) => x && x.id !== bc.by), SAYL = {};
   let i = 0;
   const step = () => {
     for (const u of list.slice(i, i + 40)) {
-      const quiet = u.voiceAlerts === false;
-      io.to('user:' + u.id).emit('gs:bc', { ...gsBcView(bc, u), say: quiet ? '' : say, sayEn: quiet ? '' : sayEn, again: !!again });
+      const quiet = u.voiceAlerts === false, L = vLang(u), sayL = L === 'te' ? say : (SAYL[L] = SAYL[L] || gsBcSayL(bc, p, again, L)), sayE = SAYL.en = SAYL.en || gsBcSayL(bc, p, again, 'en');
+      io.to('user:' + u.id).emit('gs:bc', { ...gsBcView(bc, u), say: quiet ? '' : sayL, sayEn: quiet ? '' : sayE, lang: L, again: !!again });
       // v373 fix: always send the Telugu line (before, phones set to English got only the bell); a phone without a Telugu voice says the English line
-      if (hasPush(u)) { if (!again) bc.pushed = (bc.pushed || 0) + 1; pushTo(u, { type: 'order_alert', kind: 'gsbc', title, body, tag: 'gsbc-' + bc.id, url: '/?gsbc=' + bc.id, say: quiet ? '' : say, sayEn: quiet ? '' : sayEn, lang: 'te', audio: quiet ? '' : audio }, { urgency: 'high', ttl: 6 * 3600 }).catch(() => {}); }
+      if (hasPush(u)) { if (!again) bc.pushed = (bc.pushed || 0) + 1; pushTo(u, { type: 'order_alert', kind: 'gsbc', title, body, tag: 'gsbc-' + bc.id, url: '/?gsbc=' + bc.id, say: quiet ? '' : sayL, sayEn: quiet ? '' : sayE, lang: L, audio: quiet ? '' : audio }, { urgency: 'high', ttl: 6 * 3600 }).catch(() => {}); }
     }
     i += 40; if (i < list.length) setTimeout(step, 250); else save();
   };
@@ -5392,7 +5402,7 @@ function gsOffDeliver(m, onlyPids, again) {
       io.to('user:' + u.id).emit('gs:circ', { id: m.id, kind: m.kind, e: K[0], title: m.title || K[1], who: m.who, say: loud && u.voiceAlerts !== false ? say : '', sayEn: loud ? sayEn : '' });
       if (!hasPush(u)) continue;
       const title = (again ? '🔁 ' : m.kind === 'urgent' ? '🚨 ' : '🏛️ ') + m.who + ' · ' + K[1], body = (m.title || '') + (m.text ? ' · ' + m.text.slice(0, 80) : '') + (m.voice ? ' · ▶ ' + Math.max(1, m.dur || 0) + 's' : '');
-      if (loud && u.voiceAlerts !== false) pushTo(u, { type: 'order_alert', kind: 'gsbc', title, body, tag: 'gscirc-' + m.id, url: '/?gscirc=' + m.id, say, sayEn, lang: 'te', audio }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {});
+      if (loud && u.voiceAlerts !== false) pushTo(u, { type: 'order_alert', kind: 'gsbc', title, body, tag: 'gscirc-' + m.id, url: '/?gscirc=' + m.id, ...(vLang(u) === 'te' ? { say, sayEn, lang: 'te' } : { say: sayEn, sayEn, lang: 'en' }), audio }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {});
       else pushTo(u, { type: 'msg', title, body, tag: 'gscirc-' + m.id, url: '/?gscirc=' + m.id }).catch(() => {});
     }
   }
@@ -9981,6 +9991,7 @@ app.delete('/admin/api/jobs/:id', adminAuth, (req, res) => {
 // personal fee reminders from an Excel list, fee receipts, student attendance + absent alerts, leave requests, teacher attendance inside the
 // school (location), principal live dashboard, school bus live tracking, reports. Phones get the same alert as Grama Seva (kind 'gsbc').
 const SCH_ROLES = { principal: ['👔', 'ప్రిన్సిపాల్', 'Principal'], office: ['🧾', 'ఆఫీస్', 'Office'], teacher: ['👩‍🏫', 'టీచర్', 'Teacher'], driver: ['🚌', 'బస్ డ్రైవర్', 'Bus driver'] };
+const SCH_ROLE_L = { principal: { hi: 'प्रिंसिपल', kn: 'ಪ್ರಾಂಶುಪಾಲ', ta: 'தலைமை ஆசிரியர்' }, office: { hi: 'ऑफ़िस', kn: 'ಕಚೇರಿ', ta: 'அலுவலகம்' }, teacher: { hi: 'टीचर', kn: 'ಶಿಕ್ಷಕ', ta: 'ஆசிரியர்' }, driver: { hi: 'बस ड्राइवर', kn: 'ಬಸ್ ಚಾಲಕ', ta: 'பேருந்து ஓட்டுநர்' } };
 const SCH_KINDS = { school: 'School', jrcollege: 'Junior college', degree: 'Degree college', other: 'Other' };
 const schOn = (res) => { if (!featOn('school')) { res.status(403).json({ error: 'Maata School is not switched on yet.' }); return false; } return true; };
 const schUploads = new Map();
@@ -10143,7 +10154,7 @@ app.post('/api/sch/:sid/staff', auth, (req, res) => {
   const u = db.users.find((x) => last10(x.phone) === phone && !x.deleted);
   if (!m) { m = { id: newId(), sid: s.id, phone, status: u ? 'active' : 'invited', userId: u ? u.id : null, createdAt: now() }; db.schStaff.push(m); }
   Object.assign(m, { name: clip(b.name, 60), role, cls: (Array.isArray(b.cls) ? b.cls : String(b.cls || '').split(/[,\s]+/)).map(schCls).filter(Boolean).slice(0, 12), subject: clip(b.subject, 30), groups: (Array.isArray(b.groups) ? b.groups : []).map((g) => clip(g, 24)).filter(Boolean).slice(0, 6), busId: role === 'driver' ? String(b.busId || '') : '' });
-  if (u) { const say = s.name + ' లో మిమ్మల్ని ' + SCH_ROLES[role][1] + ' గా చేర్చారు.'; pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🏫 ' + s.name, body: SCH_ROLES[role][0] + ' You are added as ' + SCH_ROLES[role][2], tag: 'sch-staff-' + m.id, url: '/?sch=1', say, sayEn: 'You are added to ' + s.name + '.', lang: 'te', audio: '' }, { urgency: 'high', ttl: 86400 }).catch(() => {}); io.to('user:' + u.id).emit('sch:me', {}); }
+  if (u) { const R = SCH_ROLES[role], RL = SCH_ROLE_L[role] || {}; pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🏫 ' + s.name, body: R[0] + ' You are added as ' + R[2], tag: 'sch-staff-' + m.id, url: '/?sch=1', ...vPick(u, { te: s.name + ' లో మిమ్మల్ని ' + R[1] + ' గా చేర్చారు.', hi: s.name + ' में आपको ' + RL.hi + ' के रूप में जोड़ा गया है।', en: 'You are added to ' + s.name + ' as ' + R[2].toLowerCase() + '.', kn: s.name + ' ನಲ್ಲಿ ನಿಮ್ಮನ್ನು ' + RL.kn + ' ಆಗಿ ಸೇರಿಸಲಾಗಿದೆ.', ta: s.name + ' இல் உங்களை ' + RL.ta + ' ஆக சேர்த்துள்ளனர்.' }), audio: '' }, { urgency: 'high', ttl: 86400 }).catch(() => {}); io.to('user:' + u.id).emit('sch:me', {}); }
   save(); res.json(schStaffList(s));
 });
 app.delete('/api/sch/:sid/staff/:id', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const m = db.schStaff.find((x) => x.id === req.params.id && x.sid === c.s.id); if (m) { m.status = 'removed'; save(); } res.json(schStaffList(c.s)); });
@@ -10151,6 +10162,36 @@ function schStaffList(s) { return db.schStaff.filter((m) => m.sid === s.id && m.
 app.get('/api/sch/:sid/staff', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (c) res.json(schStaffList(c.s)); });
 
 // ---- 📢 messages: parents (all / class / one), staff (all / group / one); personal fee reminders ----
+// 🗣️ v483: voice alerts in the person's app language — Telugu · Hindi · English · Kannada · Tamil (no language chosen → Telugu, as before; other languages → English)
+const VLANGS = ['te', 'hi', 'en', 'kn', 'ta'];
+const vLang = (u) => { const l = u && u.lang; if (!l) return 'te'; return VLANGS.includes(l) ? l : 'en'; };
+function vPick(u, m) { const L = vLang(u), say = m[L] || (L === 'te' ? m.te : m.en) || m.te || '', lang = m[L] ? L : L === 'te' ? 'te' : 'en'; return { say, sayEn: m.en || say, lang }; }
+const VSCRIPT = { te: /[ఀ-౿]/, hi: /[ऀ-ॿ]/, kn: /[ಀ-೿]/, ta: /[஀-௿]/ };
+const vFits = (txt, L) => !txt || !Object.entries(VSCRIPT).some(([k, re]) => k !== L && re.test(txt)); // typed text is read out only by a voice of its own script
+const vTxt = (txt, L) => (vFits(txt, L) ? txt : '');
+const vRs = (n, L) => (L === 'te' ? schTeWords(n) : Math.round(Number(n) || 0) + ({ hi: ' रुपये', en: ' rupees', kn: ' ರೂಪಾಯಿ', ta: ' ரூபாய்' }[L] || ' rupees'));
+const SCH_VT = { // school messages Maata writes itself, in each language
+  absent: { te: (v) => `ఈరోజు ${v.n} స్కూల్‌కి రాలేదు. మీకు తెలియకపోతే దయచేసి వెంటనే స్కూల్‌కి కాల్ చేయండి.`, hi: (v) => `आज ${v.n} स्कूल नहीं आया/आई। अगर आपको पता नहीं है तो कृपया तुरंत स्कूल को फ़ोन करें।`, en: (v) => `${v.n} did not come to school today. If you did not know, please call the school now.`, kn: (v) => `ಇಂದು ${v.n} ಶಾಲೆಗೆ ಬಂದಿಲ್ಲ. ನಿಮಗೆ ತಿಳಿದಿಲ್ಲದಿದ್ದರೆ ದಯವಿಟ್ಟು ತಕ್ಷಣ ಶಾಲೆಗೆ ಕರೆ ಮಾಡಿ.`, ta: (v) => `இன்று ${v.n} பள்ளிக்கு வரவில்லை. உங்களுக்குத் தெரியாவிட்டால் உடனே பள்ளிக்கு அழைக்கவும்.` },
+  rcpt: { te: (v) => `${v.n} ఫీజు ${vRs(v.a, 'te')} అందింది. ధన్యవాదాలు.` + (v.d ? ` ఇంకా బాకీ ${vRs(v.d, 'te')}.` : ''), hi: (v) => `${v.n} की फ़ीस ${vRs(v.a, 'hi')} मिल गई। धन्यवाद।` + (v.d ? ` अभी ${vRs(v.d, 'hi')} बाकी है।` : ''), en: (v) => `Fee of ${vRs(v.a, 'en')} for ${v.n} received. Thank you.` + (v.d ? ` ${vRs(v.d, 'en')} is still due.` : ''), kn: (v) => `${v.n} ಅವರ ಶುಲ್ಕ ${vRs(v.a, 'kn')} ಬಂದಿದೆ. ಧನ್ಯವಾದಗಳು.` + (v.d ? ` ಇನ್ನೂ ${vRs(v.d, 'kn')} ಬಾಕಿ ಇದೆ.` : ''), ta: (v) => `${v.n} கட்டணம் ${vRs(v.a, 'ta')} கிடைத்தது. நன்றி.` + (v.d ? ` இன்னும் ${vRs(v.d, 'ta')} பாக்கி உள்ளது.` : '') },
+  nopay: { te: (v) => `${v.n} ఫీజు ${vRs(v.a, 'te')} స్కూల్ ఖాతాలో కనిపించలేదు. ${v.w || ''}`, hi: (v) => `${v.n} की फ़ीस ${vRs(v.a, 'hi')} स्कूल के खाते में नहीं दिखी। ${v.w || ''}`, en: (v) => `The fee of ${vRs(v.a, 'en')} for ${v.n} was not found in the school account. ${v.w || ''}`, kn: (v) => `${v.n} ಅವರ ಶುಲ್ಕ ${vRs(v.a, 'kn')} ಶಾಲೆಯ ಖಾತೆಯಲ್ಲಿ ಕಾಣಿಸಲಿಲ್ಲ. ${v.w || ''}`, ta: (v) => `${v.n} கட்டணம் ${vRs(v.a, 'ta')} பள்ளிக் கணக்கில் காணப்படவில்லை. ${v.w || ''}` },
+  bus1km: { te: (v) => `మీ పిల్లల స్కూల్ బస్ ${v.st} స్టాప్‌కి ఒక కిలోమీటర్ దూరంలో ఉంది. సిద్ధంగా ఉండండి.`, hi: (v) => `आपके बच्चे की स्कूल बस ${v.st} स्टॉप से एक किलोमीटर दूर है। तैयार रहें।`, en: (v) => `Your child's school bus is one kilometre from the ${v.st} stop. Please be ready.`, kn: (v) => `ನಿಮ್ಮ ಮಗುವಿನ ಶಾಲಾ ಬಸ್ ${v.st} ನಿಲ್ದಾಣದಿಂದ ಒಂದು ಕಿಲೋಮೀಟರ್ ದೂರದಲ್ಲಿದೆ. ಸಿದ್ಧರಾಗಿರಿ.`, ta: (v) => `உங்கள் குழந்தையின் பள்ளிப் பேருந்து ${v.st} நிறுத்தத்திலிருந்து ஒரு கிலோமீட்டர் தூரத்தில் உள்ளது. தயாராக இருங்கள்.` },
+  busStop: { te: (v) => `స్కూల్ బస్ ${v.st} స్టాప్‌కి చేరింది.`, hi: (v) => `स्कूल बस ${v.st} स्टॉप पर पहुँच गई है।`, en: (v) => `The school bus has reached the ${v.st} stop.`, kn: (v) => `ಶಾಲಾ ಬಸ್ ${v.st} ನಿಲ್ದಾಣಕ್ಕೆ ತಲುಪಿದೆ.`, ta: (v) => `பள்ளிப் பேருந்து ${v.st} நிறுத்தத்தை அடைந்தது.` },
+  busSchool: { te: () => 'స్కూల్ బస్ స్కూల్‌కి సురక్షితంగా చేరింది.', hi: () => 'स्कूल बस सुरक्षित स्कूल पहुँच गई है।', en: () => 'The school bus has reached the school safely.', kn: () => 'ಶಾಲಾ ಬಸ್ ಸುರಕ್ಷಿತವಾಗಿ ಶಾಲೆಗೆ ತಲುಪಿದೆ.', ta: () => 'பள்ளிப் பேருந்து பாதுகாப்பாக பள்ளியை அடைந்தது.' },
+  sos: { te: (v) => `🆘 ${v.b} డ్రైవర్ అత్యవసర సహాయం అడుగుతున్నారు. ` + (v.m ? 'ప్రదేశం మ్యాప్‌లో చూడండి.' : ''), hi: (v) => `🆘 ${v.b} के ड्राइवर आपातकालीन मदद माँग रहे हैं। ` + (v.m ? 'जगह मैप पर देखें।' : ''), en: (v) => `🆘 The driver of ${v.b} is asking for urgent help. ` + (v.m ? 'See the place on the map.' : ''), kn: (v) => `🆘 ${v.b} ಚಾಲಕರು ತುರ್ತು ಸಹಾಯ ಕೇಳುತ್ತಿದ್ದಾರೆ. ` + (v.m ? 'ಸ್ಥಳವನ್ನು ನಕ್ಷೆಯಲ್ಲಿ ನೋಡಿ.' : ''), ta: (v) => `🆘 ${v.b} ஓட்டுநர் அவசர உதவி கேட்கிறார். ` + (v.m ? 'இடத்தை வரைபடத்தில் பாருங்கள்.' : '') },
+  sum: { te: (v) => 'ఈరోజు సారాంశం. ' + (v.mk ? `${v.mk - v.ab} మంది పిల్లలు వచ్చారు, ${v.ab} మంది రాలేదు. ` : '') + (v.nm ? `${v.nm} తరగతుల హాజరు ఇంకా వేయలేదు. ` : '') + (v.sf ? `${v.sf} మంది స్టాఫ్‌లో ${v.ti} మంది వచ్చారు. ` : '') + (v.fe ? `${vRs(v.fe, 'te')} ఫీజు వచ్చింది.` : ''),
+    hi: (v) => 'आज का सारांश। ' + (v.mk ? `${v.mk - v.ab} बच्चे आए, ${v.ab} नहीं आए। ` : '') + (v.nm ? `${v.nm} कक्षाओं की हाज़िरी अभी नहीं लगी। ` : '') + (v.sf ? `${v.sf} स्टाफ़ में से ${v.ti} आए। ` : '') + (v.fe ? `${vRs(v.fe, 'hi')} फ़ीस आई।` : ''),
+    en: (v) => "Today's summary. " + (v.mk ? `${v.mk - v.ab} children came, ${v.ab} absent. ` : '') + (v.nm ? `Attendance not marked in ${v.nm} classes. ` : '') + (v.sf ? `${v.ti} of ${v.sf} staff are in. ` : '') + (v.fe ? `${vRs(v.fe, 'en')} fees received.` : ''),
+    kn: (v) => 'ಇಂದಿನ ಸಾರಾಂಶ. ' + (v.mk ? `${v.mk - v.ab} ಮಕ್ಕಳು ಬಂದಿದ್ದಾರೆ, ${v.ab} ಮಕ್ಕಳು ಬಂದಿಲ್ಲ. ` : '') + (v.nm ? `${v.nm} ತರಗತಿಗಳ ಹಾಜರಾತಿ ಇನ್ನೂ ಹಾಕಿಲ್ಲ. ` : '') + (v.sf ? `${v.sf} ಸಿಬ್ಬಂದಿಯಲ್ಲಿ ${v.ti} ಜನ ಬಂದಿದ್ದಾರೆ. ` : '') + (v.fe ? `${vRs(v.fe, 'kn')} ಶುಲ್ಕ ಬಂದಿದೆ.` : ''),
+    ta: (v) => 'இன்றைய சுருக்கம். ' + (v.mk ? `${v.mk - v.ab} குழந்தைகள் வந்தனர், ${v.ab} பேர் வரவில்லை. ` : '') + (v.nm ? `${v.nm} வகுப்புகளின் வருகை இன்னும் பதிவு செய்யப்படவில்லை. ` : '') + (v.sf ? `${v.sf} பணியாளர்களில் ${v.ti} பேர் வந்துள்ளனர். ` : '') + (v.fe ? `${vRs(v.fe, 'ta')} கட்டணம் வந்தது.` : '') },
+};
+const schVT = (v, L) => { const f = v && SCH_VT[v.k]; return f ? (f[L] || f.en)(v) : ''; };
+const SCH_KIND = { fee: ['ఫీజు గురించి', 'फ़ीस के बारे में', 'about fees', 'ಶುಲ್ಕದ ಬಗ್ಗೆ', 'கட்டணம் பற்றி'], absent: ['హాజరు గురించి', 'हाज़िरी के बारे में', 'about attendance', 'ಹಾಜರಾತಿ ಬಗ್ಗೆ', 'வருகை பற்றி'], receipt: ['ఫీజు రసీదు', 'फ़ीस रसीद', 'fee receipt', 'ಶುಲ್ಕ ರಸೀದಿ', 'கட்டண ரசீது'], urgent: ['అత్యవసర', 'आपातकालीन', 'urgent', 'ತುರ್ತು', 'அவசர'], staff: ['స్టాఫ్‌కి', 'स्टाफ़ के लिए', 'staff', 'ಸಿಬ್ಬಂದಿಗೆ', 'பணியாளர்'], bus: ['బస్', 'बस', 'bus', 'ಬಸ್', 'பேருந்து'] };
+function schSayL(s, kind, txt, voice, again, L) {
+  const i = { te: 0, hi: 1, en: 2, kn: 3, ta: 4 }[L] ?? 2, k = (SCH_KIND[kind] || [])[i] || '';
+  const head = { te: (again ? 'గుర్తు చేస్తున్నాం. ' : '') + s.name + ' నుండి ' + k + ' సందేశం. ', hi: (again ? 'याद दिला रहे हैं। ' : '') + s.name + ' से ' + k + ' संदेश। ', en: (again ? 'Reminder. ' : '') + 'A ' + (k ? k + ' ' : '') + 'message from ' + s.name + '. ', kn: (again ? 'ನೆನಪಿಸುತ್ತಿದ್ದೇವೆ. ' : '') + s.name + ' ಇಂದ ' + k + ' ಸಂದೇಶ. ', ta: (again ? 'நினைவூட்டுகிறோம். ' : '') + s.name + ' இலிருந்து ' + k + ' செய்தி. ' }[L];
+  const tail = voice ? { te: 'ఇప్పుడు వారి మాట వినండి.', hi: 'अब उनकी बात सुनिए।', en: 'Now listen to their message.', kn: 'ಈಗ ಅವರ ಮಾತು ಕೇಳಿ.', ta: 'இப்போது அவர்களின் செய்தியைக் கேளுங்கள்.' }[L] : '';
+  txt = vTxt(txt, L).trim().replace(/[.।!?]+$/, ''); return head + (txt ? String(txt).slice(0, 300) + '. ' : '') + tail;
+}
 function schSay(s, kind, txt, voice, again) {
   const head = (again ? 'గుర్తు చేస్తున్నాం. ' : '') + s.name + ' నుండి ' + ({ fee: 'ఫీజు గురించి', absent: 'హాజరు గురించి', receipt: 'ఫీజు రసీదు', urgent: 'అత్యవసర', staff: 'స్టాఫ్‌కి' }[kind] || '') + ' సందేశం. ';
   return head + (txt ? String(txt).slice(0, 300) + '. ' : '') + (voice ? 'ఇప్పుడు వారి మాట వినండి.' : '');
@@ -10164,9 +10205,9 @@ function schSend(m, again) { // push in small batches
   const step = () => {
     for (const r of list.slice(i, i + 40)) {
       const u = userById(r.u); if (!u) continue;
-      const quiet = u.voiceAlerts === false, txt = r.t || m.text || '', say = quiet ? '' : schSay(s, m.kind, txt, !!m.voice, again);
-      io.to('user:' + u.id).emit('sch:msg', { ...schMsgOut(m, u), say });
-      if (hasPush(u)) pushTo(u, { type: 'order_alert', kind: 'gsbc', title, body: (m.kind === 'fee' ? '💰 ' : m.kind === 'absent' ? '🚫 ' : m.kind === 'receipt' ? '🧾 ' : '📢 ') + (txt || m.title || 'Voice message').slice(0, 140), tag: 'sch-' + m.id, url: '/?schm=' + m.id, say, sayEn: say ? s.name + ' has sent you a message.' : '', lang: 'te', audio: quiet ? '' : audio }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {});
+      const L = vLang(u), vv = r.v || m.v, txt = vv ? schVT(vv, L) : r.t || m.text || '', quiet = u.voiceAlerts === false, say = quiet ? '' : schSayL(s, m.kind, txt, !!m.voice, again, L), sayEn = quiet ? '' : schSayL(s, m.kind, vv ? schVT(vv, 'en') : '', !!m.voice, again, 'en');
+      io.to('user:' + u.id).emit('sch:msg', { ...schMsgOut(m, u), say, sayEn, lang: L });
+      if (hasPush(u)) pushTo(u, { type: 'order_alert', kind: 'gsbc', title, body: (m.kind === 'fee' ? '💰 ' : m.kind === 'absent' ? '🚫 ' : m.kind === 'receipt' ? '🧾 ' : '📢 ') + (txt || m.title || 'Voice message').slice(0, 140), tag: 'sch-' + m.id, url: '/?schm=' + m.id, say, sayEn, lang: L, audio: quiet ? '' : audio }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {});
     }
     i += 40; if (i < list.length) setTimeout(step, 250); else save();
   };
@@ -10174,7 +10215,7 @@ function schSend(m, again) { // push in small batches
 }
 function schMsgOut(m, u) {
   const s = sch(m.sid) || {}, r = (m.to || []).find((x) => x.u === (u && u.id)), mine = u && (m.by === u.id || schIsHead(schStaffOf(u, s)));
-  const o = { id: m.id, sid: m.sid, school: s.name, kind: m.kind, title: m.title || '', text: (r && r.t) || m.text || '', stu: r && r.s ? (schStu(r.s) || {}).name || '' : '', at: m.sendAt || m.at, dur: m.dur || 0,
+  const o = { id: m.id, sid: m.sid, school: s.name, kind: m.kind, title: m.title || '', text: (r && r.v) || m.v ? schVT((r && r.v) || m.v, vLang(u)) : (r && r.t) || m.text || '', stu: r && r.s ? (schStu(r.s) || {}).name || '' : '', at: m.sendAt || m.at, dur: m.dur || 0,
     voice: m.voice ? '/api/sch/v/' + m.voice.id + '?s=' + schSig(m.voice.id) : '', ask: m.ask || null, my: u && m.resp ? m.resp[u.id] || '' : '', heard: !!(u && (m.heard || []).includes(u.id)), by: (userById(m.by) || {}).name || '', rcpt: m.rcpt || '' };
   if (mine) o.stats = { to: (m.to || []).length, heard: (m.heard || []).length, resp: Object.values(m.resp || {}).reduce((a, v) => ((a[v] = (a[v] || 0) + 1), a), {}), aud: m.audLabel || '', sent: !!m.sent };
   return o;
@@ -10269,7 +10310,7 @@ function schReceipt(p, s, k, byId) {
   s.rcpt = (s.rcpt || 0) + 1; p.no = s.code + '-' + schIst().slice(0, 4) + '-' + String(s.rcpt).padStart(5, '0');
   p.state = 'ok'; p.okAt = now(); p.okBy = byId; k.due = Math.max(0, (k.due || 0) - p.amount); p.balance = k.due;
   const parents = schParentsOf(k);
-  const m = { id: newId(), sid: s.id, by: byId, kind: 'receipt', title: 'Fee receipt ' + p.no, text: k.name + ' ఫీజు ' + schTeWords(p.amount) + ' అందింది. ధన్యవాదాలు.' + (k.due ? ' ఇంకా బాకీ ' + schTeWords(k.due) + '.' : ''), to: parents.map((u) => ({ u: u.id, s: k.id })), rcpt: p.id, heard: [], resp: {}, at: now(), sent: true, again: now() };
+  const m = { id: newId(), sid: s.id, by: byId, kind: 'receipt', title: 'Fee receipt ' + p.no, text: k.name + ' ఫీజు ' + schTeWords(p.amount) + ' అందింది. ధన్యవాదాలు.' + (k.due ? ' ఇంకా బాకీ ' + schTeWords(k.due) + '.' : ''), to: parents.map((u) => ({ u: u.id, s: k.id })), v: { k: 'rcpt', n: k.name, a: p.amount, d: k.due || 0 }, rcpt: p.id, heard: [], resp: {}, at: now(), sent: true, again: now() };
   db.schMsgs.push(m); schSend(m);
 }
 app.post('/api/sch/pay/claim', auth, (req, res) => {
@@ -10291,7 +10332,7 @@ app.post('/api/sch/:sid/pay/:id', auth, (req, res) => { // office: ✅ money cam
   if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const p = db.schPay.find((x) => x.id === req.params.id && x.sid === c.s.id);
   if (!p || p.state !== 'claimed') return res.status(404).json({ error: 'Already done.' }); const k = db.schStudents.find((x) => x.id === p.stu);
   if (req.body?.ok) { if (Array.isArray(req.body.heads)) p.heads = req.body.heads.slice(0, 6).map((h) => ({ name: clip(h.name, 40), amt: Math.round(Number(h.amt) || 0) })).filter((h) => h.name && h.amt > 0); schReceipt(p, c.s, k, req.user.id); }
-  else { p.state = 'no'; p.why = clip(req.body?.why, 120) || 'The money has not reached the school account yet.'; const u = userById(p.by); if (u) { const m = { id: newId(), sid: c.s.id, by: req.user.id, kind: 'note', title: 'Payment not found', text: k.name + ' ఫీజు ' + schTeWords(p.amount) + ' స్కూల్ ఖాతాలో కనిపించలేదు. ' + p.why, to: [{ u: u.id, s: k.id }], heard: [], resp: {}, at: now(), sent: true, again: now() }; db.schMsgs.push(m); schSend(m); } }
+  else { p.state = 'no'; p.why = clip(req.body?.why, 120) || 'The money has not reached the school account yet.'; const u = userById(p.by); if (u) { const m = { id: newId(), sid: c.s.id, by: req.user.id, kind: 'note', title: 'Payment not found', text: k.name + ' ఫీజు ' + schTeWords(p.amount) + ' స్కూల్ ఖాతాలో కనిపించలేదు. ' + p.why, v: { k: 'nopay', n: k.name, a: p.amount, w: p.why }, to: [{ u: u.id, s: k.id }], heard: [], resp: {}, at: now(), sent: true, again: now() }; db.schMsgs.push(m); schSend(m); } }
   save(); res.json(schRcptOut(p));
 });
 app.post('/api/sch/:sid/cash', auth, (req, res) => { // office takes cash / cheque at the counter → receipt
@@ -10323,7 +10364,7 @@ app.post('/api/sch/:sid/att', auth, (req, res) => {
   if (!a) { a = { id: s.id + '|' + cls + '|' + day, sid: s.id, cls, date: day, told: [] }; db.schAtt.push(a); }
   Object.assign(a, { marks, by: req.user.id, at: now() });
   const tell = studs.filter((k) => marks[k.id] === 'A' && !(a.told || []).includes(k.id)), to = [];
-  for (const k of tell) { a.told.push(k.id); for (const u of schParentsOf(k)) to.push({ u: u.id, s: k.id, t: 'ఈరోజు ' + k.name + ' స్కూల్‌కి రాలేదు. మీకు తెలియకపోతే దయచేసి వెంటనే స్కూల్‌కి కాల్ చేయండి.' }); }
+  for (const k of tell) { a.told.push(k.id); for (const u of schParentsOf(k)) to.push({ u: u.id, s: k.id, v: { k: 'absent', n: k.name }, t: 'ఈరోజు ' + k.name + ' స్కూల్‌కి రాలేదు. మీకు తెలియకపోతే దయచేసి వెంటనే స్కూల్‌కి కాల్ చేయండి.' }); }
   if (to.length && b.alert !== false) { const m = { id: newId(), sid: s.id, by: req.user.id, kind: 'absent', title: 'Absent · ' + cls, text: '', to, ask: ['✅ I know', '📞 Call school'], heard: [], resp: {}, at: now(), sent: true, audLabel: 'Absent ' + cls }; db.schMsgs.push(m); schSend(m); }
   save(); schLive(s);
   res.json({ ok: true, first, absent: Object.values(marks).filter((v) => v === 'A').length, told: to.length });
@@ -10357,8 +10398,8 @@ app.post('/api/sch/complaint', auth, (req, res) => {
   if (db.schComp.filter((c) => c.by === u.id && now() - c.at < 864e5).length >= 5) return res.status(429).json({ error: 'You can send 5 complaints a day. Please call the school.' });
   const c = { id: newId(), sid: s.id, stu: k.id, kid: k.name, cls: k.cls, by: u.id, who: u.name, phone: last10(u.phone), cat, text, voice, photo, state: 'open', at: now(), replies: [] };
   db.schComp.push(c); save();
-  const cn = SCH_COMP_CAT[cat], say = 'కొత్త ఫిర్యాదు. ' + k.name + ', ' + k.cls + ' తరగతి పేరెంట్ నుండి, ' + cn[1] + ' గురించి.';
-  for (const h of schHeadUsers(s)) { io.to('user:' + h.id).emit('sch:live', { sid: s.id }); if (hasPush(h)) pushTo(h, { type: 'order_alert', kind: 'gsbc', title: '📝 ' + s.name + ' · ' + cn[2], body: cn[0] + ' ' + k.name + ' (' + k.cls + ') · ' + (text || '🎙️ Voice').slice(0, 120), tag: 'sch-comp-' + c.id, url: '/?schcomp=' + c.id, say, sayEn: 'New complaint from a parent of ' + k.name + '.', lang: 'te', audio: '' }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {}); }
+  const cn = SCH_COMP_CAT[cat], cv = { te: 'కొత్త ఫిర్యాదు. ' + k.name + ', ' + k.cls + ' తరగతి పేరెంట్ నుండి, ' + cn[1] + ' గురించి.', hi: 'नई शिकायत। ' + k.name + ', कक्षा ' + k.cls + ' के अभिभावक से, ' + cn[2] + ' के बारे में।', en: 'New complaint from a parent of ' + k.name + ', class ' + k.cls + ', about ' + cn[2].toLowerCase() + '.', kn: 'ಹೊಸ ದೂರು. ' + k.name + ', ' + k.cls + ' ತರಗತಿಯ ಪೋಷಕರಿಂದ, ' + cn[2] + ' ಬಗ್ಗೆ.', ta: 'புதிய புகார். ' + k.name + ', ' + k.cls + ' வகுப்பு பெற்றோரிடமிருந்து, ' + cn[2] + ' பற்றி.' };
+  for (const h of schHeadUsers(s)) { io.to('user:' + h.id).emit('sch:live', { sid: s.id }); if (hasPush(h)) pushTo(h, { type: 'order_alert', kind: 'gsbc', title: '📝 ' + s.name + ' · ' + cn[2], body: cn[0] + ' ' + k.name + ' (' + k.cls + ') · ' + (text || '🎙️ Voice').slice(0, 120), tag: 'sch-comp-' + c.id, url: '/?schcomp=' + c.id, ...vPick(h, cv), audio: '' }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {}); }
   res.json(schCompOut(c));
 });
 app.get('/api/sch/complaints/mine', auth, (req, res) => { if (!schOn(res)) return; const kids = new Set(schKidsOf(req.user).map((k) => k.id)); res.json({ list: db.schComp.filter((c) => c.by === req.user.id || kids.has(c.stu)).slice(-60).reverse().map((c) => schCompOut(c)) }); });
@@ -10376,7 +10417,7 @@ app.post('/api/sch/:sid/complaints/:id', auth, (req, res) => {
   if (SCH_COMP_ST[b.state]) c.state = b.state; else if (c.state === 'open') c.state = 'seen';
   if (reply) c.replies.push({ t: reply, by: req.user.name, at: now() });
   c.upd = now(); save();
-  if (reply || (c.state !== prev && c.state === 'done')) { const u = userById(c.by); if (u && hasPush(u)) { const say = x.s.name + ' మీ ఫిర్యాదుకు జవాబు ఇచ్చింది. ' + (c.state === 'done' ? 'సమస్య పరిష్కారమైంది. ' : '') + (reply ? reply.slice(0, 200) : ''); pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '📝 ' + x.s.name, body: (c.state === 'done' ? '✅ ' : '💬 ') + (reply || 'Your complaint is solved.').slice(0, 140), tag: 'sch-comp-' + c.id, url: '/?schcomp=' + c.id, say, sayEn: x.s.name + ' replied to your complaint.', lang: 'te', audio: '' }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {}); } io.to('user:' + c.by).emit('sch:me', {}); }
+  if (reply || (c.state !== prev && c.state === 'done')) { const u = userById(c.by); if (u && hasPush(u)) { const R0 = reply ? reply.slice(0, 200) : '', D = c.state === 'done', cv = { te: x.s.name + ' మీ ఫిర్యాదుకు జవాబు ఇచ్చింది. ' + (D ? 'సమస్య పరిష్కారమైంది. ' : '') + R0, hi: x.s.name + ' ने आपकी शिकायत का जवाब दिया। ' + (D ? 'समस्या हल हो गई। ' : '') + R0, en: x.s.name + ' replied to your complaint. ' + (D ? 'It is solved. ' : '') + R0, kn: x.s.name + ' ನಿಮ್ಮ ದೂರಿಗೆ ಉತ್ತರ ನೀಡಿದೆ. ' + (D ? 'ಸಮಸ್ಯೆ ಪರಿಹಾರವಾಗಿದೆ. ' : '') + R0, ta: x.s.name + ' உங்கள் புகாருக்கு பதில் அளித்துள்ளது. ' + (D ? 'பிரச்சினை தீர்க்கப்பட்டது. ' : '') + R0 }; pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '📝 ' + x.s.name, body: (c.state === 'done' ? '✅ ' : '💬 ') + (reply || 'Your complaint is solved.').slice(0, 140), tag: 'sch-comp-' + c.id, url: '/?schcomp=' + c.id, ...vPick(u, cv), audio: '' }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {}); } io.to('user:' + c.by).emit('sch:me', {}); }
   for (const h of schHeadUsers(x.s)) io.to('user:' + h.id).emit('sch:live', { sid: x.s.id });
   res.json(schCompOut(c, true));
 });
@@ -10434,7 +10475,7 @@ function schBusCtx(req, res, bid) {
 app.post('/api/sch/:sid/bus/:bid/trip', auth, (req, res) => {
   if (!schOn(res)) return; const c = schBusCtx(req, res, req.params.bid); if (!c) return; const { s, b } = c;
   if (req.body?.act === 'end') { schTrips.delete(b.id); schLive(s); return res.json({ on: false }); }
-  if (req.body?.act === 'sos') { const t = schTrips.get(b.id); const m = { id: newId(), sid: s.id, by: req.user.id, kind: 'urgent', title: 'SOS · ' + b.name, text: '🆘 ' + b.name + ' డ్రైవర్ అత్యవసర సహాయం అడుగుతున్నారు. ' + (t && t.last ? 'ప్రదేశం మ్యాప్‌లో చూడండి.' : ''), to: [s.ownerId, ...db.schStaff.filter((x) => x.sid === s.id && x.role === 'office' && x.userId).map((x) => x.userId)].filter(Boolean).map((u) => ({ u })), heard: [], resp: {}, at: now(), sent: true, again: now() }; db.schMsgs.push(m); schSend(m); if (t) t.alerts.push({ t: now(), k: 'sos' }); save(); schLive(s); return res.json({ ok: true }); }
+  if (req.body?.act === 'sos') { const t = schTrips.get(b.id); const m = { id: newId(), sid: s.id, by: req.user.id, kind: 'urgent', title: 'SOS · ' + b.name, text: '🆘 ' + b.name + ' డ్రైవర్ అత్యవసర సహాయం అడుగుతున్నారు. ' + (t && t.last ? 'ప్రదేశం మ్యాప్‌లో చూడండి.' : ''), v: { k: 'sos', b: b.name, m: !!(t && t.last) }, to: [s.ownerId, ...db.schStaff.filter((x) => x.sid === s.id && x.role === 'office' && x.userId).map((x) => x.userId)].filter(Boolean).map((u) => ({ u })), heard: [], resp: {}, at: now(), sent: true, again: now() }; db.schMsgs.push(m); schSend(m); if (t) t.alerts.push({ t: now(), k: 'sos' }); save(); schLive(s); return res.json({ ok: true }); }
   schTrips.set(b.id, { sid: s.id, uid: req.user.id, dir: req.body?.dir === 'pm' ? 'pm' : 'am', since: now(), last: null, stopIdx: 0, stillSince: 0, told: new Set(), arrived: new Set(), alerts: [] });
   schLive(s); res.json({ on: true, teamId: 'sb-' + s.id + '~' + b.id });
 });
@@ -10449,14 +10490,14 @@ function schBusPoint(s, b, t, p) { // one location from the bus
   stops.forEach((st, i) => { // parents of children at this stop: "bus is 1 km away" (morning) · school arrival
     if (st.lat == null) return; const d = geoDist([st.lng, st.lat], [p.lng, p.lat]);
     if (d < 120 && i >= t.stopIdx) t.stopIdx = i + 1;
-    if (t.dir === 'am' && d < 1000 && d > 150 && !t.told.has(i)) { t.told.add(i); const kids = db.schStudents.filter((x) => x.busId === b.id && !x.left && schNameKey(x.stop) === schNameKey(st.name)); schBusTell(s, b, kids, 'మీ పిల్లల స్కూల్ బస్ ' + st.name + ' స్టాప్‌కి ఒక కిలోమీటర్ దూరంలో ఉంది. సిద్ధంగా ఉండండి.'); }
-    if (t.dir === 'pm' && d < 150 && !t.arrived.has(i)) { t.arrived.add(i); const kids = db.schStudents.filter((x) => x.busId === b.id && !x.left && schNameKey(x.stop) === schNameKey(st.name)); schBusTell(s, b, kids, 'స్కూల్ బస్ ' + st.name + ' స్టాప్‌కి చేరింది.'); }
+    if (t.dir === 'am' && d < 1000 && d > 150 && !t.told.has(i)) { t.told.add(i); const kids = db.schStudents.filter((x) => x.busId === b.id && !x.left && schNameKey(x.stop) === schNameKey(st.name)); schBusTell(s, b, kids, 'మీ పిల్లల స్కూల్ బస్ ' + st.name + ' స్టాప్‌కి ఒక కిలోమీటర్ దూరంలో ఉంది. సిద్ధంగా ఉండండి.', { k: 'bus1km', st: st.name }); }
+    if (t.dir === 'pm' && d < 150 && !t.arrived.has(i)) { t.arrived.add(i); const kids = db.schStudents.filter((x) => x.busId === b.id && !x.left && schNameKey(x.stop) === schNameKey(st.name)); schBusTell(s, b, kids, 'స్కూల్ బస్ ' + st.name + ' స్టాప్‌కి చేరింది.', { k: 'busStop', st: st.name }); }
   });
-  if (t.dir === 'am' && s.lat != null && !t.atSchool && geoDist([s.lng, s.lat], [p.lng, p.lat]) < (s.radius || 150)) { t.atSchool = p.t; const kids = db.schStudents.filter((x) => x.busId === b.id && !x.left); schBusTell(s, b, kids, 'స్కూల్ బస్ స్కూల్‌కి సురక్షితంగా చేరింది.'); }
+  if (t.dir === 'am' && s.lat != null && !t.atSchool && geoDist([s.lng, s.lat], [p.lng, p.lat]) < (s.radius || 150)) { t.atSchool = p.t; const kids = db.schStudents.filter((x) => x.busId === b.id && !x.left); schBusTell(s, b, kids, 'స్కూల్ బస్ స్కూల్‌కి సురక్షితంగా చేరింది.', { k: 'busSchool' }); }
 }
-function schBusTell(s, b, kids, line) {
+function schBusTell(s, b, kids, line, v) {
   const to = []; for (const k of kids) for (const u of schParentsOf(k)) if (!to.some((r) => r.u === u.id)) to.push({ u: u.id, s: k.id, t: line });
-  if (!to.length) return; const m = { id: newId(), sid: s.id, by: s.ownerId, kind: 'bus', title: '🚌 ' + b.name, text: line, to, heard: [], resp: {}, at: now(), sent: true, again: now(), bus: b.id }; db.schMsgs.push(m); schSend(m);
+  if (!to.length) return; const m = { id: newId(), sid: s.id, by: s.ownerId, kind: 'bus', title: '🚌 ' + b.name, text: line, ...(v ? { v } : {}), to, heard: [], resp: {}, at: now(), sent: true, again: now(), bus: b.id }; db.schMsgs.push(m); schSend(m);
 }
 function schBusLoc(req, res) { // called from /api/teams/:id/loc when the id is 'sb-<sid>~<busId>'
   const [sid, bid] = String(req.params.id).slice(3).split('~'); req.params.sid = sid; const c = schBusCtx(req, res, bid); if (!c) return;
@@ -10483,7 +10524,7 @@ setInterval(() => { // 🔊 10 am voice summary to the principal (school days, o
     const staff = db.schStaff.filter((m) => m.sid === s.id && m.status !== 'removed' && ['teacher', 'office'].includes(m.role)), tin = staff.filter((m) => db.schTAtt.some((r) => r.id === s.id + '|' + m.id + '|' + day && r.in)).length;
     const fee = db.schPay.filter((p) => p.sid === s.id && p.state === 'ok' && schIst(p.okAt) === day).reduce((a, p) => a + p.amount, 0), notM = [...new Set(studs.map((x) => x.cls))].filter((c) => !A.some((a) => a.cls === c)).length;
     const line = 'ఈరోజు సారాంశం. ' + (marked ? (marked - ab) + ' మంది పిల్లలు వచ్చారు, ' + ab + ' మంది రాలేదు. ' : '') + (notM ? notM + ' తరగతుల హాజరు ఇంకా వేయలేదు. ' : '') + (staff.length ? staff.length + ' మంది స్టాఫ్‌లో ' + tin + ' మంది వచ్చారు. ' : '') + (fee ? schTeWords(fee) + ' ఫీజు వచ్చింది.' : '');
-    const m = { id: newId(), sid: s.id, by: s.ownerId, kind: 'note', title: '📊 Today at 10 am', text: line, to: [{ u: s.ownerId }], heard: [], resp: {}, at: t, sent: true, again: t }; db.schMsgs.push(m); schSend(m);
+    const m = { id: newId(), sid: s.id, by: s.ownerId, kind: 'note', title: '📊 Today at 10 am', text: line, v: { k: 'sum', mk: marked, ab, nm: notM, sf: staff.length, ti: tin, fe: fee }, to: [{ u: s.ownerId }], heard: [], resp: {}, at: t, sent: true, again: t }; db.schMsgs.push(m); schSend(m);
   }
   save();
 }, 5 * 60000).unref?.();
@@ -10523,7 +10564,7 @@ app.post('/admin/api/sch/:id', adminAuth, (req, res) => {
   const s = sch(req.params.id); if (!s) return res.status(404).json({ error: 'Not found.' }); const act = String(req.body?.act || '');
   if (act === 'approve') { s.status = 'approved'; s.approvedAt = now(); s.reason = ''; } else if (act === 'reject') { s.status = 'rejected'; s.reason = clip(req.body.reason, 160); } else if (act === 'suspend') { s.status = 'suspended'; s.reason = clip(req.body.reason, 160); } else if (act === 'remove') s.status = 'removed'; else return res.status(400).json({ error: 'Unknown action.' });
   audit(req.admin, 'school-' + act, s.name, s.reason || ''); save();
-  const u = userById(s.ownerId); if (u && (act === 'approve' || act === 'reject')) { const ok = act === 'approve'; pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🏫 ' + s.name, body: ok ? '✅ Your school is approved on Maata' : '❌ Not approved: ' + s.reason, tag: 'sch-ok-' + s.id, url: '/?sch=1', say: ok ? s.name + ' మాట స్కూల్ లో ఆమోదం పొందింది. ఇప్పుడు విద్యార్థుల లిస్ట్ అప్‌లోడ్ చేయండి.' : s.name + ' ఆమోదం పొందలేదు. కారణం యాప్‌లో చూడండి.', sayEn: ok ? 'Your school is approved.' : 'Your school was not approved.', lang: 'te', audio: '' }, { urgency: 'high', ttl: 86400 }).catch(() => {}); io.to('user:' + u.id).emit('sch:me', {}); }
+  const u = userById(s.ownerId); if (u && (act === 'approve' || act === 'reject')) { const ok = act === 'approve'; pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🏫 ' + s.name, body: ok ? '✅ Your school is approved on Maata' : '❌ Not approved: ' + s.reason, tag: 'sch-ok-' + s.id, url: '/?sch=1', ...vPick(u, ok ? { te: s.name + ' మాట స్కూల్ లో ఆమోదం పొందింది. ఇప్పుడు విద్యార్థుల లిస్ట్ అప్‌లోడ్ చేయండి.', hi: s.name + ' को माटा स्कूल में मंज़ूरी मिल गई। अब छात्रों की सूची अपलोड करें।', en: s.name + ' is approved on Maata School. Now upload the students list.', kn: s.name + ' ಮಾಟಾ ಶಾಲೆಯಲ್ಲಿ ಅನುಮೋದನೆ ಪಡೆದಿದೆ. ಈಗ ವಿದ್ಯಾರ್ಥಿಗಳ ಪಟ್ಟಿ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.', ta: s.name + ' மாட்டா பள்ளியில் அங்கீகரிக்கப்பட்டது. இப்போது மாணவர் பட்டியலை பதிவேற்றுங்கள்.' } : { te: s.name + ' ఆమోదం పొందలేదు. కారణం యాప్‌లో చూడండి.', hi: s.name + ' को मंज़ूरी नहीं मिली। कारण ऐप में देखें।', en: s.name + ' was not approved. See the reason in the app.', kn: s.name + ' ಅನುಮೋದನೆ ಪಡೆದಿಲ್ಲ. ಕಾರಣ ಆ್ಯಪ್‌ನಲ್ಲಿ ನೋಡಿ.', ta: s.name + ' அங்கீகரிக்கப்படவில்லை. காரணத்தை செயலியில் பாருங்கள்.' }), audio: '' }, { urgency: 'high', ttl: 86400 }).catch(() => {}); io.to('user:' + u.id).emit('sch:me', {}); }
   res.json({ ok: true });
 });
 
