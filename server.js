@@ -2566,7 +2566,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 493;
+const MAATA_VERSION = 494;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -3344,15 +3344,16 @@ app.put('/api/groups/:id', auth, (req, res) => {
   if (b.name !== undefined) { const n = String(b.name).trim().slice(0, 60); if (n && n !== g.name) { g.name = n; sysMsg(g, req.user, req.user.name + ' changed the group name to "' + n + '"'); } }
   if (b.description !== undefined) { g.description = String(b.description).trim().slice(0, 500); sysMsg(g, req.user, req.user.name + ' changed the group description'); }
   if (b.settings && admin) {
-    for (const k of ['onlyAdminsMessage', 'onlyAdminsEdit']) if (typeof b.settings[k] === 'boolean' && g.settings[k] !== b.settings[k]) {
+    for (const k of ['onlyAdminsMessage', 'onlyAdminsEdit', 'onlyAdminsAdd']) if (typeof b.settings[k] === 'boolean' && g.settings[k] !== b.settings[k]) {
       g.settings[k] = b.settings[k];
-      sysMsg(g, req.user, req.user.name + (k === 'onlyAdminsMessage' ? (b.settings[k] ? ' allowed only admins to send messages' : ' allowed all members to send messages') : (b.settings[k] ? ' allowed only admins to edit group info' : ' allowed all members to edit group info')));
+      sysMsg(g, req.user, req.user.name + (k === 'onlyAdminsMessage' ? (b.settings[k] ? ' allowed only admins to send messages' : ' allowed all members to send messages') : k === 'onlyAdminsAdd' ? (b.settings[k] ? ' allowed only admins to add members' : ' allowed all members to add members') : (b.settings[k] ? ' allowed only admins to edit group info' : ' allowed all members to edit group info')));
     }
   }
   save(); groupChanged(g); res.json(groupView(req.user, g));
 });
 app.post('/api/groups/:id/members', auth, (req, res) => {
-  const g = groupFor(req, res, true); if (!g) return;
+  const g = groupFor(req, res, false); if (!g) return; // v494: like WhatsApp — every member can add, unless the admin turns on "Only admins can add members"
+  if ((g.settings.onlyAdminsAdd || g.isAnnounce) && !gAdmin(g, req.user.id)) return res.status(403).json({ error: 'Only admins can add members to this group.' });
   const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(String))].filter((id) => canAddTo(req.user, id) && !gMember(g, id));
   if (g.members.length + ids.length > GROUP_MAX) return res.status(400).json({ error: 'A group can have up to ' + GROUP_MAX + ' members.' });
   for (const id of ids) { g.members.push({ id, role: 'member', joinedAt: now(), addedBy: req.user.id }); joinGroupRoom(id, g.id); }
