@@ -2566,7 +2566,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 490;
+const MAATA_VERSION = 491;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -5324,7 +5324,7 @@ setInterval(() => { // 30 days: the voice file goes, the record stays only as a 
 app.get('/admin/api/gs/bc', adminAuth, (req, res) => {
   res.json(db.gsBc.slice().sort((a, b) => ((b.reports || []).length - (a.reports || []).length) || b.createdAt - a.createdAt).slice(0, 300).map((x) => {
     const p = gsP(x.pid), u = userById(x.by);
-    return { id: x.id, pname: p ? p.name : '', cat: x.cat, e: gsBcCat(x.cat)[0], text: x.text || '', dur: x.dur || 0, voice: x.voice ? x.voice.id : '', by: u ? u.name + ' · ' + (u.phone || '') : '', role: x.role, at: x.createdAt, to: (x.to || []).length, heard: (x.heard || []).length, reports: (x.reports || []).map((r) => r.why || '🚩'), removed: x.removed || null };
+    return { id: x.id, pid: x.pid, pname: p ? p.name : '', cat: x.cat, e: gsBcCat(x.cat)[0], text: x.text || '', dur: x.dur || 0, voice: x.voice ? x.voice.id : '', by: u ? u.name + ' · ' + (u.phone || '') : '', role: x.role, at: x.createdAt, to: (x.to || []).length, heard: (x.heard || []).length, reports: (x.reports || []).map((r) => r.why || '🚩'), removed: x.removed || null };
   }));
 });
 app.get('/admin/api/gs/bc/:id/voice', adminAuth, (req, res) => {
