@@ -1957,6 +1957,7 @@ app.get('/api/users', auth, (req, res) => {
     if (!u || u.id === me || u.status === 'blocked') continue;
     list.push(contactView(req.user, u, convo[id] || { lastMessage: null, unread: 0 }));
   }
+  if (convo[me]) list.push({ ...contactView(req.user, req.user, { ...convo[me], unread: 0 }), displayName: req.user.name + ' (You)', self: true, inContacts: true, online: false, st: null, lastSeen: null }); // 📝 message yourself
   res.json([...list, ...groupsFor(req.user)]);
 });
 
@@ -2435,8 +2436,9 @@ function canMessage(fromUser, to) {
     if (g.settings.onlyAdminsMessage && !gAdmin(g, fromUser.id)) return { error: 'Only admins can send messages in this group.' };
     return { target: { id: 'g:' + gid, name: g.name, isGroup: true }, group: g };
   }
+  if (to === fromUser.id) return { target: fromUser, self: true }; // v488 📝 message yourself (notes, photos, files to keep)
   const target = userById(to);
-  if (!target || to === fromUser.id || target.status === 'blocked') return { error: 'Message not sent.' };
+  if (!target || target.status === 'blocked') return { error: 'Message not sent.' };
   if (blockedOf(fromUser).includes(to)) return { error: 'You blocked this person. Unblock them to send messages.' };
   if (blockedOf(target).includes(fromUser.id)) return { error: 'Message not delivered.' };
   return { target };
@@ -2452,6 +2454,10 @@ function deliverMessage(fromUser, target, fields, exceptSocketId) {
     notifyOffline(fromUser, m);
     if (m.type !== 'system') feed('message', `${fromUser.name} → group ${g.name}: ${m.type === 'text' ? 'message' : m.type}`);
     return m;
+  }
+  if (target.id === fromUser.id) { // 📝 message yourself: kept like any chat, no notification, already "read"
+    const m = { id: newId(), from: fromUser.id, to: fromUser.id, ts: now(), status: 'read', readAt: now(), type: 'text', text: '', ...fields, self: true };
+    db.messages.push(m); save(); (exceptSocketId ? io.to('user:' + fromUser.id).except(exceptSocketId) : io.to('user:' + fromUser.id)).emit('msg:new', m); return m;
   }
   const online2 = isOnline(target.id);
   const ttl = fields.type === 'system' ? 0 : (fromUser.disappearing || {})[target.id] || 0;
@@ -2560,7 +2566,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 487;
+const MAATA_VERSION = 488;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -11340,7 +11346,7 @@ io.on('connection', (socket) => {
   socket.on('typing', (p) => {
     const to = String(p?.to || ''), on = !!p?.on, kind = p?.kind === 'voice' ? 'voice' : 'text';
     if (on && now() - typLast < 1500) return; typLast = now();
-    const ok = canMessage(socket.user, to); if (ok.error) return;
+    const ok = canMessage(socket.user, to); if (ok.error || ok.self) return;
     const gid = gidOf(to);
     if (gid) { const g = groupById(gid); if (!g) return; for (const m of g.members) if (m.id !== me) io.to(room(m.id)).emit('typing', { chat: 'g:' + gid, from: me, name: socket.user.name, on, kind }); return; }
     io.to(room(to)).emit('typing', { chat: me, from: me, on, kind });
