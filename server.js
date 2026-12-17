@@ -27,7 +27,7 @@ if (!ADMIN_HASH) console.warn('[warn] ADMIN_PASSWORD is not set. Admin panel is 
 // Without it, data goes to data/db.json (fine for testing only).
 const { MongoClient, GridFSBucket } = require('mongodb');
 const MONGODB_URI = process.env.MONGODB_URI || '';
-const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot', 'smsAudit', 'gsOffMsg', 'schools', 'schStudents', 'schStaff', 'schMsgs', 'schPay', 'schAtt', 'schLeave', 'schComp', 'schTAtt'];
+const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot', 'smsAudit', 'gsOffMsg', 'schools', 'schStudents', 'schStaff', 'schMsgs', 'schPay', 'schAtt', 'schLeave', 'schComp', 'schSal', 'schAdv', 'schBook', 'schTAtt'];
 const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt', kot: 'createdAt', smsAudit: 'createdAt' };
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
@@ -2560,7 +2560,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 483;
+const MAATA_VERSION = 486;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -9990,8 +9990,8 @@ app.delete('/admin/api/jobs/:id', adminAuth, (req, res) => {
 // ==================== 🏫 MAATA SCHOOL (v475) — schools & colleges: voice alerts to parents / staff (also when Maata is closed),
 // personal fee reminders from an Excel list, fee receipts, student attendance + absent alerts, leave requests, teacher attendance inside the
 // school (location), principal live dashboard, school bus live tracking, reports. Phones get the same alert as Grama Seva (kind 'gsbc').
-const SCH_ROLES = { principal: ['👔', 'ప్రిన్సిపాల్', 'Principal'], office: ['🧾', 'ఆఫీస్', 'Office'], teacher: ['👩‍🏫', 'టీచర్', 'Teacher'], driver: ['🚌', 'బస్ డ్రైవర్', 'Bus driver'] };
-const SCH_ROLE_L = { principal: { hi: 'प्रिंसिपल', kn: 'ಪ್ರಾಂಶುಪಾಲ', ta: 'தலைமை ஆசிரியர்' }, office: { hi: 'ऑफ़िस', kn: 'ಕಚೇರಿ', ta: 'அலுவலகம்' }, teacher: { hi: 'टीचर', kn: 'ಶಿಕ್ಷಕ', ta: 'ஆசிரியர்' }, driver: { hi: 'बस ड्राइवर', kn: 'ಬಸ್ ಚಾಲಕ', ta: 'பேருந்து ஓட்டுநர்' } };
+const SCH_ROLES = { principal: ['👔', 'ప్రిన్సిపాల్', 'Principal'], office: ['🧾', 'ఆఫీస్', 'Office'], teacher: ['👩‍🏫', 'టీచర్', 'Teacher'], driver: ['🚌', 'బస్ డ్రైవర్', 'Bus driver'], worker: ['🧹', 'వర్కర్', 'Worker'] };
+const SCH_ROLE_L = { worker: { hi: 'कर्मचारी', kn: 'ಕೆಲಸಗಾರ', ta: 'பணியாளர்' }, principal: { hi: 'प्रिंसिपल', kn: 'ಪ್ರಾಂಶುಪಾಲ', ta: 'தலைமை ஆசிரியர்' }, office: { hi: 'ऑफ़िस', kn: 'ಕಚೇರಿ', ta: 'அலுவலகம்' }, teacher: { hi: 'टीचर', kn: 'ಶಿಕ್ಷಕ', ta: 'ஆசிரியர்' }, driver: { hi: 'बस ड्राइवर', kn: 'ಬಸ್ ಚಾಲಕ', ta: 'பேருந்து ஓட்டுநர்' } };
 const SCH_KINDS = { school: 'School', jrcollege: 'Junior college', degree: 'Degree college', other: 'Other' };
 const schOn = (res) => { if (!featOn('school')) { res.status(403).json({ error: 'Maata School is not switched on yet.' }); return false; } return true; };
 const schUploads = new Map();
@@ -10037,16 +10037,17 @@ function schMine(u) { // everything the app needs to show the 🏫 School area
 function schOut(s, full) {
   const o = { id: s.id, name: s.name, kind: s.kind, village: s.village, mandal: s.mandal, district: s.district, phone: s.phone, principal: s.principal, status: s.status, code: s.code, upi: s.upi || '', logo: s.logo || '',
     lat: s.lat ?? null, lng: s.lng ?? null, radius: s.radius || 150, start: s.start || '09:00', end: s.end || '16:30', buses: (s.buses || []).map((b) => ({ id: b.id, name: b.name, number: b.number || '', stops: b.stops || [] })) };
-  if (full) Object.assign(o, { reason: s.reason || '', students: db.schStudents.filter((x) => x.sid === s.id && !x.left).length, staff: db.schStaff.filter((m) => m.sid === s.id && m.status !== 'removed').length, classes: schClasses(s.id) });
+  o.feats = schFeatsOut(s); o.year = schYear(s); o.officePay = !!s.officePay;
+  if (full) Object.assign(o, { acc: { holidays: s.holidays || [], sat2: !!s.sat2, paidLeave: s.paidLeave ?? 1, cash0: s.cash0 || 0, officePay: !!s.officePay, top: s.top || 10, undo: s.yearUndo && now() - s.yearUndo.at < 14 * 864e5 ? s.yearUndo.from : '' }, reason: s.reason || '', students: db.schStudents.filter((x) => x.sid === s.id && !x.left).length, staff: db.schStaff.filter((m) => m.sid === s.id && m.status !== 'removed').length, classes: schClasses(s.id) });
   return o;
 }
-function schKidOut(k) { const s = sch(k.sid) || {}; return { id: k.id, sid: k.sid, school: s.name, name: k.name, cls: k.cls, roll: k.roll || '', due: k.due || 0, dueDate: k.dueDate || '', busId: k.busId || '', stop: k.stop || '', upi: s.upi || '', today: schAttOf(k, schIst()) }; }
+function schKidOut(k) { const s = sch(k.sid) || {}, F = schF(s, 'feeplan') ? schFeeOf(s, k) : null, T = F && F.plan && s.fee ? (s.fee.terms || []).find((t) => t.d >= schIst()) : null; return { fee: F && F.plan ? { year: schYear(s), total: F.total, conc: F.conc, paid: F.paid + F.open, prev: F.prev, due: F.due, next: T ? { n: T.n, d: T.d } : null } : null, feats: schFeatsOut(s), id: k.id, sid: k.sid, school: s.name, name: k.name, cls: k.cls, roll: k.roll || '', due: k.due || 0, dueDate: k.dueDate || '', busId: k.busId || '', stop: k.stop || '', upi: s.upi || '', today: schAttOf(k, schIst()) }; }
 function schClasses(sid) { const m = new Map(); for (const x of db.schStudents) if (x.sid === sid && !x.left) m.set(x.cls, (m.get(x.cls) || 0) + 1); return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })).map(([c, n]) => ({ cls: c, n })); }
 function schAttOf(k, day) { const a = db.schAtt.find((x) => x.id === k.sid + '|' + k.cls + '|' + day); return a ? a.marks[k.id] || 'P' : ''; }
 function schCtx(req, res, needHead) { // school + the caller's staff role; 403 if not allowed
   const s = sch(req.params.sid); if (!s || s.status === 'removed') { res.status(404).json({ error: 'School not found.' }); return null; }
   const st = schStaffOf(req.user, s);
-  if (!st || (needHead && !schIsHead(st))) { res.status(403).json({ error: 'Only the principal or school office can do this.' }); return null; }
+  if (!st || (needHead && !schIsHead(st)) || st.role === 'worker') { res.status(403).json({ error: 'Only the principal or school office can do this.' }); return null; }
   if (s.status !== 'approved' && needHead !== 'any') { res.status(403).json({ error: 'Your school is waiting for Maata to check it. You get a notification when it is approved.' }); return null; }
   if (st.userId == null && !st.owner && st.status === 'invited') { st.userId = req.user.id; st.status = 'active'; save(); }
   return { s, st };
@@ -10127,10 +10128,11 @@ app.post('/api/sch/:sid/students', auth, (req, res) => {
     let x = (r.id && have.find((h) => h.id === String(r.id))) || have.find((h) => h.cls + '|' + schNameKey(h.name) === key) || (r.roll ? have.find((h) => h.cls === cls && String(h.roll) === String(r.roll)) : null);
     if (!x) { x = { id: newId(), sid: s.id, createdAt: now() }; db.schStudents.push(x); add++; } else upd++;
     Object.assign(x, { name, cls, roll: clip(r.roll, 10), parent: clip(r.parent, 60), phone: phone.length === 10 ? phone : x.phone || '', phone2: phone2.length === 10 ? phone2 : x.phone2 || '', left: false });
+    { const num = (v) => (v === undefined || v === null || String(v).trim() === '' ? undefined : Math.max(0, Math.round(Number(String(v).replace(/[^\d.]/g, '')) || 0))); const ft = num(r.feeTotal), cc = num(r.conc), po = num(r.paidOpen); if (ft !== undefined) x.feeTotal = ft; else if (r.feeTotal === '') x.feeTotal = null; if (cc !== undefined) x.conc = cc; if (po !== undefined) x.paidOpen = po; }
     if (r.bus) { const bus = (s.buses || []).find((bb) => schNameKey(bb.name) === schNameKey(r.bus) || schNameKey(bb.number) === schNameKey(r.bus)); x.busId = bus ? bus.id : ''; x.stop = clip(r.stop, 40); }
   });
   let gone = 0; if (replace) for (const h of have) if (!seen.has(h.cls + '|' + schNameKey(h.name))) { h.left = true; gone++; }
-  save(); res.json({ add, upd, gone, bad: bad.slice(0, 50), total: db.schStudents.filter((x) => x.sid === s.id && !x.left).length, classes: schClasses(s.id) });
+  schFeeSync(s); save(); res.json({ add, upd, gone, bad: bad.slice(0, 50), total: db.schStudents.filter((x) => x.sid === s.id && !x.left).length, classes: schClasses(s.id) });
 });
 app.delete('/api/sch/:sid/students/:id', auth, (req, res) => { // v476: remove one student (left school / entered by mistake)
   if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const x = db.schStudents.find((h) => h.id === req.params.id && h.sid === c.s.id && !h.left); if (!x) return res.status(404).json({ error: 'Student not found.' });
@@ -10139,27 +10141,28 @@ app.delete('/api/sch/:sid/students/:id', auth, (req, res) => { // v476: remove o
 app.get('/api/sch/:sid/students', auth, (req, res) => {
   if (!schOn(res)) return; const c = schCtx(req, res); if (!c) return; const { s, st } = c, cls = req.query.cls ? schCls(req.query.cls) : '';
   if (!schIsHead(st) && !(cls && (st.cls || []).includes(cls))) return res.status(403).json({ error: 'You can see only your class.' });
+  if (schIsHead(st)) schFeeSync(s);
   const day = schIst(), joined = new Set(db.users.filter((u) => u.schOk && u.schOk[s.id]).map((u) => last10(u.phone)));
   const leaves = db.schLeave.filter((l) => l.sid === s.id && l.date === day && l.state !== 'no');
   const list = db.schStudents.filter((x) => x.sid === s.id && !x.left && (!cls || x.cls === cls)).sort((a, b) => a.cls.localeCompare(b.cls, 'en', { numeric: true }) || (Number(a.roll) || 999) - (Number(b.roll) || 999) || a.name.localeCompare(b.name));
   const att = cls ? db.schAtt.find((a) => a.id === s.id + '|' + cls + '|' + day) : null;
-  res.json({ students: list.map((x) => ({ id: x.id, name: x.name, cls: x.cls, roll: x.roll, parent: x.parent, phone: schIsHead(st) ? x.phone : x.phone ? x.phone.slice(0, 2) + 'xxxxxx' + x.phone.slice(-2) : '', phone2: schIsHead(st) ? x.phone2 || '' : '', joined: joined.has(x.phone) || joined.has(x.phone2), due: x.due || 0, dueDate: x.dueDate || '', busId: x.busId || '', stop: x.stop || '',
+  res.json({ students: list.map((x) => ({ id: x.id, name: x.name, cls: x.cls, roll: x.roll, parent: x.parent, phone: schIsHead(st) ? x.phone : x.phone ? x.phone.slice(0, 2) + 'xxxxxx' + x.phone.slice(-2) : '', phone2: schIsHead(st) ? x.phone2 || '' : '', ...(schIsHead(st) ? { feeTotal: x.feeTotal ?? null, conc: x.conc || 0, paidOpen: x.paidOpen || 0, prevDue: x.prevDue || 0 } : {}), joined: joined.has(x.phone) || joined.has(x.phone2), due: x.due || 0, dueDate: x.dueDate || '', busId: x.busId || '', stop: x.stop || '',
     leave: (leaves.find((l) => l.stu === x.id) || {}).reason || null })), att: att ? { marks: att.marks, at: att.at, by: (userById(att.by) || {}).name || '' } : null, day });
 });
 app.post('/api/sch/:sid/staff', auth, (req, res) => {
   if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const { s } = c, b = req.body || {};
   const phone = last10(b.phone), role = SCH_ROLES[b.role] && b.role !== 'principal' ? b.role : 'teacher';
-  if (phone.length !== 10 || clip(b.name, 60).length < 2) return res.status(400).json({ error: 'Write the name and 10-digit Maata number.' });
-  let m = db.schStaff.find((x) => x.sid === s.id && x.phone === phone && x.status !== 'removed');
-  const u = db.users.find((x) => last10(x.phone) === phone && !x.deleted);
+  if ((phone.length !== 10 && role !== 'worker') || clip(b.name, 60).length < 2) return res.status(400).json({ error: 'Write the name and 10-digit Maata number.' });
+  let m = b.id ? db.schStaff.find((x) => x.id === b.id && x.sid === s.id && x.status !== 'removed') : phone.length === 10 ? db.schStaff.find((x) => x.sid === s.id && x.phone === phone && x.status !== 'removed') : null;
+  const u = phone.length === 10 ? db.users.find((x) => last10(x.phone) === phone && !x.deleted) : null;
   if (!m) { m = { id: newId(), sid: s.id, phone, status: u ? 'active' : 'invited', userId: u ? u.id : null, createdAt: now() }; db.schStaff.push(m); }
-  Object.assign(m, { name: clip(b.name, 60), role, cls: (Array.isArray(b.cls) ? b.cls : String(b.cls || '').split(/[,\s]+/)).map(schCls).filter(Boolean).slice(0, 12), subject: clip(b.subject, 30), groups: (Array.isArray(b.groups) ? b.groups : []).map((g) => clip(g, 24)).filter(Boolean).slice(0, 6), busId: role === 'driver' ? String(b.busId || '') : '' });
+  Object.assign(m, { name: clip(b.name, 60), role, cls: (Array.isArray(b.cls) ? b.cls : String(b.cls || '').split(/[,\s]+/)).map(schCls).filter(Boolean).slice(0, 12), subject: clip(b.subject, 30), groups: (Array.isArray(b.groups) ? b.groups : []).map((g) => clip(g, 24)).filter(Boolean).slice(0, 6), busId: role === 'driver' ? String(b.busId || '') : '', ...(phone.length === 10 ? { phone } : {}), ...(role === 'worker' ? { wtype: SCH_WTYPES[b.wtype] ? b.wtype : 'other' } : {}), ...(b.salary !== undefined && schMoney(c.st, s) ? { salary: Math.max(0, Math.round(Number(b.salary) || 0)) } : {}) });
   if (u) { const R = SCH_ROLES[role], RL = SCH_ROLE_L[role] || {}; pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🏫 ' + s.name, body: R[0] + ' You are added as ' + R[2], tag: 'sch-staff-' + m.id, url: '/?sch=1', ...vPick(u, { te: s.name + ' లో మిమ్మల్ని ' + R[1] + ' గా చేర్చారు.', hi: s.name + ' में आपको ' + RL.hi + ' के रूप में जोड़ा गया है।', en: 'You are added to ' + s.name + ' as ' + R[2].toLowerCase() + '.', kn: s.name + ' ನಲ್ಲಿ ನಿಮ್ಮನ್ನು ' + RL.kn + ' ಆಗಿ ಸೇರಿಸಲಾಗಿದೆ.', ta: s.name + ' இல் உங்களை ' + RL.ta + ' ஆக சேர்த்துள்ளனர்.' }), audio: '' }, { urgency: 'high', ttl: 86400 }).catch(() => {}); io.to('user:' + u.id).emit('sch:me', {}); }
-  save(); res.json(schStaffList(s));
+  save(); res.json(schStaffList(s, schMoney(c.st, s)));
 });
 app.delete('/api/sch/:sid/staff/:id', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const m = db.schStaff.find((x) => x.id === req.params.id && x.sid === c.s.id); if (m) { m.status = 'removed'; save(); } res.json(schStaffList(c.s)); });
-function schStaffList(s) { return db.schStaff.filter((m) => m.sid === s.id && m.status !== 'removed').map((m) => ({ id: m.id, name: m.name, phone: m.phone, role: m.role, cls: m.cls || [], subject: m.subject || '', groups: m.groups || [], busId: m.busId || '', status: m.status, joined: !!m.userId })); }
-app.get('/api/sch/:sid/staff', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (c) res.json(schStaffList(c.s)); });
+function schStaffList(s, money) { return db.schStaff.filter((m) => m.sid === s.id && m.status !== 'removed').map((m) => ({ id: m.id, name: m.name, phone: m.phone, role: m.role, wtype: m.wtype || '', ...(money ? { salary: m.salary || 0 } : {}), cls: m.cls || [], subject: m.subject || '', groups: m.groups || [], busId: m.busId || '', status: m.status, joined: !!m.userId })); }
+app.get('/api/sch/:sid/staff', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (c) res.json(schStaffList(c.s, schMoney(c.st, c.s))); });
 
 // ---- 📢 messages: parents (all / class / one), staff (all / group / one); personal fee reminders ----
 // 🗣️ v483: voice alerts in the person's app language — Telugu · Hindi · English · Kannada · Tamil (no language chosen → Telugu, as before; other languages → English)
@@ -10178,6 +10181,7 @@ const SCH_VT = { // school messages Maata writes itself, in each language
   busStop: { te: (v) => `స్కూల్ బస్ ${v.st} స్టాప్‌కి చేరింది.`, hi: (v) => `स्कूल बस ${v.st} स्टॉप पर पहुँच गई है।`, en: (v) => `The school bus has reached the ${v.st} stop.`, kn: (v) => `ಶಾಲಾ ಬಸ್ ${v.st} ನಿಲ್ದಾಣಕ್ಕೆ ತಲುಪಿದೆ.`, ta: (v) => `பள்ளிப் பேருந்து ${v.st} நிறுத்தத்தை அடைந்தது.` },
   busSchool: { te: () => 'స్కూల్ బస్ స్కూల్‌కి సురక్షితంగా చేరింది.', hi: () => 'स्कूल बस सुरक्षित स्कूल पहुँच गई है।', en: () => 'The school bus has reached the school safely.', kn: () => 'ಶಾಲಾ ಬಸ್ ಸುರಕ್ಷಿತವಾಗಿ ಶಾಲೆಗೆ ತಲುಪಿದೆ.', ta: () => 'பள்ளிப் பேருந்து பாதுகாப்பாக பள்ளியை அடைந்தது.' },
   sos: { te: (v) => `🆘 ${v.b} డ్రైవర్ అత్యవసర సహాయం అడుగుతున్నారు. ` + (v.m ? 'ప్రదేశం మ్యాప్‌లో చూడండి.' : ''), hi: (v) => `🆘 ${v.b} के ड्राइवर आपातकालीन मदद माँग रहे हैं। ` + (v.m ? 'जगह मैप पर देखें।' : ''), en: (v) => `🆘 The driver of ${v.b} is asking for urgent help. ` + (v.m ? 'See the place on the map.' : ''), kn: (v) => `🆘 ${v.b} ಚಾಲಕರು ತುರ್ತು ಸಹಾಯ ಕೇಳುತ್ತಿದ್ದಾರೆ. ` + (v.m ? 'ಸ್ಥಳವನ್ನು ನಕ್ಷೆಯಲ್ಲಿ ನೋಡಿ.' : ''), ta: (v) => `🆘 ${v.b} ஓட்டுநர் அவசர உதவி கேட்கிறார். ` + (v.m ? 'இடத்தை வரைபடத்தில் பாருங்கள்.' : '') },
+  term: { te: (v) => `${v.n} ${v.t} ఫీజు ${vRs(v.a, 'te')} ${v.d} లోపు కట్టండి.`, hi: (v) => `${v.n} की ${v.t} फ़ीस ${vRs(v.a, 'hi')} ${v.d} तक जमा करें।`, en: (v) => `Please pay the ${v.t} fee of ${vRs(v.a, 'en')} for ${v.n} by ${v.d}.`, kn: (v) => `${v.n} ಅವರ ${v.t} ಶುಲ್ಕ ${vRs(v.a, 'kn')} ${v.d} ಒಳಗೆ ಕಟ್ಟಿ.`, ta: (v) => `${v.n} இன் ${v.t} கட்டணம் ${vRs(v.a, 'ta')} ${v.d} க்குள் செலுத்தவும்.` },
   sum: { te: (v) => 'ఈరోజు సారాంశం. ' + (v.mk ? `${v.mk - v.ab} మంది పిల్లలు వచ్చారు, ${v.ab} మంది రాలేదు. ` : '') + (v.nm ? `${v.nm} తరగతుల హాజరు ఇంకా వేయలేదు. ` : '') + (v.sf ? `${v.sf} మంది స్టాఫ్‌లో ${v.ti} మంది వచ్చారు. ` : '') + (v.fe ? `${vRs(v.fe, 'te')} ఫీజు వచ్చింది.` : ''),
     hi: (v) => 'आज का सारांश। ' + (v.mk ? `${v.mk - v.ab} बच्चे आए, ${v.ab} नहीं आए। ` : '') + (v.nm ? `${v.nm} कक्षाओं की हाज़िरी अभी नहीं लगी। ` : '') + (v.sf ? `${v.sf} स्टाफ़ में से ${v.ti} आए। ` : '') + (v.fe ? `${vRs(v.fe, 'hi')} फ़ीस आई।` : ''),
     en: (v) => "Today's summary. " + (v.mk ? `${v.mk - v.ab} children came, ${v.ab} absent. ` : '') + (v.nm ? `Attendance not marked in ${v.nm} classes. ` : '') + (v.sf ? `${v.ti} of ${v.sf} staff are in. ` : '') + (v.fe ? `${vRs(v.fe, 'en')} fees received.` : ''),
@@ -10247,7 +10251,7 @@ function schAudience(s, st, b) { // → [{u, s?}] + a label
   return { err: 'Choose who gets it.' };
 }
 app.post('/api/sch/:sid/msg', auth, (req, res) => {
-  if (!schOn(res)) return; const c = schCtx(req, res); if (!c) return; const { s, st } = c, b = req.body || {};
+  if (!schOn(res)) return; const c = schCtx(req, res); if (!c || !schNeed(res, c.s, 'msg')) return; const { s, st } = c, b = req.body || {};
   if (st.role === 'driver') return res.status(403).json({ error: 'Drivers cannot send messages.' });
   const kind = ['note', 'urgent', 'fee', 'staff'].includes(b.kind) ? b.kind : 'note', text = String(b.text || '').trim().replace(/\s+/g, ' ').slice(0, 300);
   const voice = b.voice ? schFile(b.voice, req.user, ['audio/']) : null;
@@ -10267,7 +10271,7 @@ setInterval(() => { // one more ring after 2 hours for people who did not hear (
 }, 10 * 60000).unref?.();
 // 💰 personal fee reminders: rows {name, cls, roll?, due, date}
 app.post('/api/sch/:sid/fees', auth, (req, res) => {
-  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const { s } = c, b = req.body || {};
+  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'fees')) return; const { s } = c, b = req.body || {};
   const rows = Array.isArray(b.rows) ? b.rows.slice(0, 5000) : []; const studs = db.schStudents.filter((x) => x.sid === s.id && !x.left);
   const hit = [], miss = [];
   rows.forEach((r, i) => {
@@ -10305,16 +10309,18 @@ app.post('/api/sch/msg/:id/reply', auth, (req, res) => {
 });
 
 // ---- 💳 fees: parent "I paid" → office confirms → 🧾 receipt (voice + PDF) ----
-function schRcptOut(p) { const s = sch(p.sid) || {}, k = db.schStudents.find((x) => x.id === p.stu) || {}; return { id: p.id, no: p.no || '', school: s.name, place: [s.village, s.district].filter(Boolean).join(', '), phone: s.phone, stu: k.name, cls: k.cls, roll: k.roll || '', amount: p.amount, heads: p.heads || [], mode: p.mode, utr: p.utr || '', at: p.okAt || p.at, state: p.state, by: p.okBy ? (userById(p.okBy) || {}).name || '' : '', balance: p.balance ?? (k.due || 0), why: p.why || '' }; }
+function schRcptOut(p) { const s = sch(p.sid) || {}, k = db.schStudents.find((x) => x.id === p.stu) || {}; return { id: p.id, no: p.no || '', school: s.name, place: [s.village, s.district].filter(Boolean).join(', '), phone: s.phone, stu: k.name, cls: k.cls, roll: k.roll || '', amount: p.amount, heads: p.heads || [], mode: p.mode, utr: p.utr || '', at: p.okAt || p.at, state: p.state, by: p.okBy ? (userById(p.okBy) || {}).name || '' : '', balance: p.balance ?? (k.due || 0), before: p.before ?? (p.balance != null ? p.balance + p.amount : null), plan: p.plan || null, year: p.year || '', why: p.why || '' }; }
 function schReceipt(p, s, k, byId) {
   s.rcpt = (s.rcpt || 0) + 1; p.no = s.code + '-' + schIst().slice(0, 4) + '-' + String(s.rcpt).padStart(5, '0');
-  p.state = 'ok'; p.okAt = now(); p.okBy = byId; k.due = Math.max(0, (k.due || 0) - p.amount); p.balance = k.due;
+  schFeeSync(s, k.id); const f0 = schFeeOf(s, k); p.year = schYear(s);
+  p.state = 'ok'; p.okAt = now(); p.okBy = byId; p.before = k.due || 0; k.due = Math.max(0, (k.due || 0) - p.amount); schFeeSync(s, k.id); p.balance = k.due; // v484: the receipt shows due before − paid = balance
+  if (f0.plan) p.plan = { total: f0.total, conc: f0.conc, prev: f0.prev, earlier: f0.paid + f0.open }; // v486 fee structure
   const parents = schParentsOf(k);
   const m = { id: newId(), sid: s.id, by: byId, kind: 'receipt', title: 'Fee receipt ' + p.no, text: k.name + ' ఫీజు ' + schTeWords(p.amount) + ' అందింది. ధన్యవాదాలు.' + (k.due ? ' ఇంకా బాకీ ' + schTeWords(k.due) + '.' : ''), to: parents.map((u) => ({ u: u.id, s: k.id })), v: { k: 'rcpt', n: k.name, a: p.amount, d: k.due || 0 }, rcpt: p.id, heard: [], resp: {}, at: now(), sent: true, again: now() };
   db.schMsgs.push(m); schSend(m);
 }
 app.post('/api/sch/pay/claim', auth, (req, res) => {
-  if (!schOn(res)) return; const b = req.body || {}, k = schStu(String(b.stu || '')); if (!k || !schKidsOf(req.user).some((x) => x.id === k.id)) return res.status(404).json({ error: 'Student not found.' });
+  if (!schOn(res)) return; const b = req.body || {}, k = schStu(String(b.stu || '')); if (!k || !schKidsOf(req.user).some((x) => x.id === k.id) || !schNeed(res, sch(k.sid), 'fees')) { if (res.headersSent) return; return res.status(404).json({ error: 'Student not found.' }); }
   const amount = Math.round(Number(b.amount) || 0); if (amount < 1 || amount > 500000) return res.status(400).json({ error: 'Write the amount you paid.' });
   const utr = clip(b.utr, 30).replace(/\s+/g, ''); if (utr.length < 6 && !b.shot) return res.status(400).json({ error: 'Write the UPI reference (UTR) number or add the payment screenshot.' });
   if (db.schPay.some((p) => p.stu === k.id && p.utr && p.utr === utr && p.state !== 'no')) return res.status(400).json({ error: 'This UTR number is already sent.' });
@@ -10336,7 +10342,7 @@ app.post('/api/sch/:sid/pay/:id', auth, (req, res) => { // office: ✅ money cam
   save(); res.json(schRcptOut(p));
 });
 app.post('/api/sch/:sid/cash', auth, (req, res) => { // office takes cash / cheque at the counter → receipt
-  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const b = req.body || {}, k = schStu(String(b.stu || '')); if (!k || k.sid !== c.s.id) return res.status(404).json({ error: 'Choose the student.' });
+  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'fees')) return; const b = req.body || {}, k = schStu(String(b.stu || '')); if (!k || k.sid !== c.s.id) return res.status(404).json({ error: 'Choose the student.' });
   const heads = (Array.isArray(b.heads) ? b.heads : []).slice(0, 6).map((h) => ({ name: clip(h.name, 40), amt: Math.round(Number(h.amt) || 0) })).filter((h) => h.name && h.amt > 0);
   const amount = heads.length ? heads.reduce((a, h) => a + h.amt, 0) : Math.round(Number(b.amount) || 0); if (amount < 1) return res.status(400).json({ error: 'Write the amount.' });
   const p = { id: newId(), sid: c.s.id, stu: k.id, amount, heads, mode: ['cash', 'cheque', 'upi', 'bank'].includes(b.mode) ? b.mode : 'cash', utr: clip(b.utr, 30), by: req.user.id, state: 'claimed', at: now() };
@@ -10356,7 +10362,7 @@ app.get('/api/sch/kid/:id', auth, (req, res) => { // parent: one child — atten
 
 // ---- 📋 student attendance + absent voice alerts + leave requests ----
 app.post('/api/sch/:sid/att', auth, (req, res) => {
-  if (!schOn(res)) return; const c = schCtx(req, res); if (!c) return; const { s, st } = c, b = req.body || {}, cls = schCls(b.cls), day = schIst();
+  if (!schOn(res)) return; const c = schCtx(req, res); if (!c || !schNeed(res, c.s, 'att')) return; const { s, st } = c, b = req.body || {}, cls = schCls(b.cls), day = schIst();
   if (!schIsHead(st) && !(st.cls || []).includes(cls)) return res.status(403).json({ error: 'You can mark only your class.' });
   const studs = db.schStudents.filter((x) => x.sid === s.id && x.cls === cls && !x.left); if (!studs.length) return res.status(404).json({ error: 'No students in this class.' });
   const marks = {}; for (const k of studs) { const v = (b.marks || {})[k.id]; if (['A', 'L', 'V'].includes(v)) marks[k.id] = v; }
@@ -10391,7 +10397,7 @@ function schCompOut(c, head) {
 app.post('/api/sch/complaint', auth, (req, res) => {
   if (!schOn(res)) return; const b = req.body || {}, u = req.user;
   const k = schStu(String(b.stu || '')); if (!k || !schKidsOf(u).some((x) => x.id === k.id)) return res.status(404).json({ error: 'Student not found.' });
-  const s = sch(k.sid); if (!s) return res.status(404).json({ error: 'School not found.' });
+  const s = sch(k.sid); if (!s) return res.status(404).json({ error: 'School not found.' }); if (!schNeed(res, s, 'comp')) return;
   const cat = SCH_COMP_CAT[b.cat] ? b.cat : 'other', text = clip(b.text, 600);
   const voice = b.voice ? schKeep(schFile(b.voice, u, ['audio'])) : '', photo = b.photo ? schKeep(schFile(b.photo, u, ['image'])) : '';
   if (text.length < 3 && !voice) return res.status(400).json({ error: 'Write your complaint or say it in your voice.' });
@@ -10424,7 +10430,7 @@ app.post('/api/sch/:sid/complaints/:id', auth, (req, res) => {
 
 // ---- 👩‍🏫 teacher attendance inside the school (location) ----
 app.post('/api/sch/:sid/tatt', auth, (req, res) => {
-  if (!schOn(res)) return; const c = schCtx(req, res); if (!c) return; const { s, st } = c, b = req.body || {}, act = b.act === 'out' ? 'out' : 'in', day = schIst();
+  if (!schOn(res)) return; const c = schCtx(req, res); if (!c || !schNeed(res, c.s, 'tatt')) return; const { s, st } = c, b = req.body || {}, act = b.act === 'out' ? 'out' : 'in', day = schIst();
   if (st.owner) return res.status(400).json({ error: 'The principal does not need to mark attendance.' });
   if (s.lat == null) return res.status(400).json({ error: 'The principal has not set the school location yet.' });
   const lat = Number(b.lat), lng = Number(b.lng), acc = Math.round(Number(b.acc) || 9999);
@@ -10473,9 +10479,10 @@ function schBusCtx(req, res, bid) {
   return { s, b, st };
 }
 app.post('/api/sch/:sid/bus/:bid/trip', auth, (req, res) => {
-  if (!schOn(res)) return; const c = schBusCtx(req, res, req.params.bid); if (!c) return; const { s, b } = c;
+  if (!schOn(res)) return; const c = schBusCtx(req, res, req.params.bid); if (!c || !schNeed(res, c.s, 'bus')) return; const { s, b } = c;
   if (req.body?.act === 'end') { schTrips.delete(b.id); schLive(s); return res.json({ on: false }); }
   if (req.body?.act === 'sos') { const t = schTrips.get(b.id); const m = { id: newId(), sid: s.id, by: req.user.id, kind: 'urgent', title: 'SOS · ' + b.name, text: '🆘 ' + b.name + ' డ్రైవర్ అత్యవసర సహాయం అడుగుతున్నారు. ' + (t && t.last ? 'ప్రదేశం మ్యాప్‌లో చూడండి.' : ''), v: { k: 'sos', b: b.name, m: !!(t && t.last) }, to: [s.ownerId, ...db.schStaff.filter((x) => x.sid === s.id && x.role === 'office' && x.userId).map((x) => x.userId)].filter(Boolean).map((u) => ({ u })), heard: [], resp: {}, at: now(), sent: true, again: now() }; db.schMsgs.push(m); schSend(m); if (t) t.alerts.push({ t: now(), k: 'sos' }); save(); schLive(s); return res.json({ ok: true }); }
+  { const mk = b.id + '|' + schIst().slice(0, 7); s.trips = s.trips || {}; s.trips[mk] = (s.trips[mk] || 0) + 1; }
   schTrips.set(b.id, { sid: s.id, uid: req.user.id, dir: req.body?.dir === 'pm' ? 'pm' : 'am', since: now(), last: null, stopIdx: 0, stillSince: 0, told: new Set(), arrived: new Set(), alerts: [] });
   schLive(s); res.json({ on: true, teamId: 'sb-' + s.id + '~' + b.id });
 });
@@ -10530,7 +10537,7 @@ setInterval(() => { // 🔊 10 am voice summary to the principal (school days, o
 }, 5 * 60000).unref?.();
 // ---- 📈 reports (JSON for the app, CSV for Excel) ----
 app.get('/api/sch/:sid/report', auth, (req, res) => {
-  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const { s } = c, type = String(req.query.type || 'summary'), mon = /^\d{4}-\d{2}$/.test(req.query.mon) ? req.query.mon : schIst().slice(0, 7);
+  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'reports')) return; const { s } = c, type = String(req.query.type || 'summary'), mon = /^\d{4}-\d{2}$/.test(req.query.mon) ? req.query.mon : schIst().slice(0, 7);
   const studs = db.schStudents.filter((x) => x.sid === s.id && !x.left); let head = [], rows = [];
   if (type === 'dues') { head = ['Student', 'Class', 'Roll', 'Parent', 'Phone', 'Due', 'Due date', 'Parent on Maata']; rows = studs.filter((x) => x.due > 0).sort((a, b) => b.due - a.due).map((x) => [x.name, x.cls, x.roll, x.parent, x.phone, x.due, x.dueDate, schParentsOf(x).length ? 'yes' : 'no']); }
   else if (type === 'collect') { head = ['Date', 'Receipt', 'Student', 'Class', 'Amount', 'Mode', 'UTR', 'By']; rows = db.schPay.filter((p) => p.sid === s.id && p.state === 'ok' && schIst(p.okAt).startsWith(mon)).map((p) => { const r = schRcptOut(p); return [schIst(p.okAt), r.no, r.stu, r.cls, r.amount, r.mode, r.utr, r.by]; }); }
@@ -10558,11 +10565,225 @@ app.get('/api/sch/kid/:id/upi', auth, async (req, res) => { // parent: pay the s
   const amt = Math.max(0, Math.round(Number(req.query.amount) || k.due || 0)), link = upiLink(s.upi, s.name, amt * 100, (k.name + ' ' + k.cls + ' fee').slice(0, 50));
   res.json({ link, svg: await upiSvg(link), upi: s.upi, amount: amt });
 });
+// ==================== 🏫 v486 SCHOOL ACCOUNTS: per-school options (admin ticks) · fee structure · payroll · daybook · reports · new year ====================
+const SCH_FEATS = { // key: [emoji, Telugu, English, on by default for a school]
+  msg: ['📢', 'వాయిస్ మెసేజ్‌లు', 'Voice messages', true], att: ['📋', 'విద్యార్థుల హాజరు', 'Student attendance', true], tatt: ['👩‍🏫', 'టీచర్ హాజరు (లొకేషన్)', 'Teacher attendance', true],
+  bus: ['🚌', 'బస్ లైవ్ లొకేషన్', 'Bus live location', true], fees: ['💰', 'ఫీజు రసీదులు & రిమైండర్లు', 'Fee receipts & reminders', true], comp: ['📝', 'పేరెంట్ ఫిర్యాదులు', 'Parent complaints', true],
+  reports: ['📈', 'రిపోర్ట్స్ (బేసిక్)', 'Reports (basic)', true], feeplan: ['🧮', 'ఫీజు స్ట్రక్చర్ · వాయిదాలు · తగ్గింపు', 'Fee structure · terms · concession', false],
+  payroll: ['💵', 'జీతాలు (Payroll)', 'Salaries (payroll)', false], book: ['📒', 'ఖర్చులు & ఆదాయం (డేబుక్)', 'Expenses & income (daybook)', false],
+  adv: ['📊', 'అన్ని రిపోర్ట్స్ + నెల PDF', 'All reports + monthly PDF', false], year: ['🎓', 'కొత్త విద్యా సంవత్సరం', 'New academic year', false] };
+const schF = (s, k) => (s && s.feats && k in s.feats ? !!s.feats[k] : !!(SCH_FEATS[k] || [])[3]);
+const schFeatsOut = (s) => Object.fromEntries(Object.keys(SCH_FEATS).map((k) => [k, schF(s, k)]));
+function schNeed(res, s, k) { if (schF(s, k)) return true; res.status(403).json({ error: 'This option is not on for your school yet. Please contact Maata to turn it on.', feat: k }); return false; }
+const schPrin = (st) => !!st && (st.owner || st.role === 'principal');
+const schMoney = (st, s) => schPrin(st) || (st && st.role === 'office' && s && s.officePay); // salaries & profit: principal; office only if allowed
+
+// ---- 🧮 fee structure ----
+const schClsKey = (cls) => String(cls || '').split('-')[0].trim().toUpperCase();
+const schYear = (s) => (s.fee && s.fee.year) || (() => { const d = new Date(now() + 5.5 * 3600e3), y = d.getUTCFullYear(), m = d.getUTCMonth(); const a = m >= 5 ? y : y - 1; return a + '-' + String(a + 1).slice(2); })();
+function schFeeOf(s, k) { // the student's fee for this academic year
+  const row = (s.fee && s.fee.rows && s.fee.rows[schClsKey(k.cls)]) || null, yr = schYear(s);
+  const total = k.feeTotal != null && k.feeTotal !== '' ? Number(k.feeTotal) || 0 : row ? (row.t || 0) + (row.o || 0) + (k.busId ? row.b || 0 : 0) : null;
+  const paid = db.schPay.filter((p) => p.stu === k.id && p.state === 'ok' && (p.year || yr) === yr).reduce((a, p) => a + p.amount, 0);
+  const conc = Number(k.conc) || 0, open = Number(k.paidOpen) || 0, prev = Number(k.prevDue) || 0;
+  if (total == null) return { plan: false, total: null, conc, open, prev, paid, due: k.due || 0 };
+  return { plan: true, total, conc, open, prev, paid, due: Math.max(0, total + prev - conc - open - paid), row: row ? { t: row.t || 0, o: row.o || 0, b: k.busId ? row.b || 0 : 0 } : null };
+}
+function schFeeSync(s, only) { // fee structure on → dues are worked out by Maata (no typing)
+  if (!schF(s, 'feeplan') || !s.fee) return; for (const k of db.schStudents) if (k.sid === s.id && !k.left && (!only || k.id === only)) { const f = schFeeOf(s, k); if (f.plan) k.due = f.due; }
+}
+function schTermDue(s, k, uptoIdx) { // what should be paid by the end of term uptoIdx
+  const f = schFeeOf(s, k), T = (s.fee && s.fee.terms) || []; if (!f.plan || !T.length) return f.due; const pct = T.slice(0, uptoIdx + 1).reduce((a, t) => a + (Number(t.p) || 0), 0) / 100;
+  return Math.max(0, Math.round((f.total - f.conc) * Math.min(1, pct)) + f.prev - f.open - f.paid);
+}
+app.get('/api/sch/:sid/feeplan', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'feeplan')) return; const s = c.s;
+  const keys = [...new Set(db.schStudents.filter((x) => x.sid === s.id && !x.left).map((x) => schClsKey(x.cls)))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  res.json({ year: schYear(s), rows: (s.fee && s.fee.rows) || {}, terms: (s.fee && s.fee.terms) || [], keys }); });
+app.put('/api/sch/:sid/feeplan', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'feeplan')) return; const s = c.s, b = req.body || {};
+  if (!schPrin(c.st) && c.st.role !== 'office') return res.status(403).json({ error: 'Only the principal or office.' });
+  const n = (v) => Math.max(0, Math.min(1e7, Math.round(Number(String(v ?? '').replace(/[^\d.]/g, '')) || 0)));
+  const rows = {}; for (const [k, r] of Object.entries(b.rows || {}).slice(0, 40)) { const key = schClsKey(k); if (key && (n(r.t) || n(r.o) || n(r.b))) rows[key] = { t: n(r.t), o: n(r.o), b: n(r.b) }; }
+  const terms = (Array.isArray(b.terms) ? b.terms : []).slice(0, 6).map((t) => ({ n: clip(t.n, 20) || 'Term', d: /^\d{4}-\d{2}-\d{2}$/.test(t.d) ? t.d : '', p: Math.max(0, Math.min(100, Math.round(Number(t.p) || 0))) })).filter((t) => t.d && t.p);
+  s.fee = { ...(s.fee || {}), year: /^\d{4}-\d{2}$/.test(b.year) ? b.year : schYear(s), rows, terms, sent: (s.fee && s.fee.sent) || {} }; schFeeSync(s); save();
+  res.json({ ok: true, year: s.fee.year, rows, terms, due: db.schStudents.filter((x) => x.sid === s.id && !x.left).reduce((a, x) => a + (x.due || 0), 0) });
+});
+app.post('/api/sch/:sid/remind-all', auth, (req, res) => { // fee structure: remind everyone with a balance (no Excel)
+  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'fees')) return; const s = c.s, b = req.body || {}; schFeeSync(s);
+  const text = String(b.text || '').trim().slice(0, 300); if (text.length < 5) return res.status(400).json({ error: 'Write the reminder message.' });
+  const ks = db.schStudents.filter((x) => x.sid === s.id && !x.left && x.due > 0 && (!b.cls || x.cls === b.cls)); if (b.preview) return res.json({ n: ks.length, reach: ks.filter((k) => schParentsOf(k).length).length, sum: ks.reduce((a, k) => a + k.due, 0), sample: ks.slice(0, 3).map((k) => ({ name: k.name, cls: k.cls, due: k.due, text: schFill(text, k, s) })) });
+  const to = []; for (const k of ks) for (const u of schParentsOf(k)) to.push({ u: u.id, s: k.id, t: schFill(text, k, s) });
+  const voice = b.voice ? schFile(b.voice, req.user, ['audio/']) : null;
+  const m = { id: newId(), sid: s.id, by: req.user.id, kind: 'fee', title: 'Fee reminder', text, voice, dur: Math.round(Number(b.dur) || 0), ask: ['💳 Pay', '📅 Need time'], to, audLabel: 'All with dues · ' + ks.length, heard: [], resp: {}, at: now(), sent: true };
+  db.schMsgs.push(m); if (to.length) schSend(m); save(); res.json({ sent: to.length, n: ks.length });
+});
+setInterval(() => { // 🔔 a term's last date is 3 days away → voice reminder to parents who are behind (once per term)
+  const t = now(), mins = schMin(t); if (mins < 630 || mins > 690) return; const today = schIst(t);
+  for (const s of db.schools) {
+    if (s.status !== 'approved' || !schF(s, 'feeplan') || !s.fee || !(s.fee.terms || []).length) continue; s.fee.sent = s.fee.sent || {};
+    s.fee.terms.forEach((tm, i) => {
+      const key = schYear(s) + '|' + i; if (s.fee.sent[key]) return; const d3 = new Date(Date.parse(tm.d + 'T00:00:00Z') - 3 * 864e5).toISOString().slice(0, 10); if (today < d3 || today > tm.d) return; s.fee.sent[key] = today;
+      const to = []; for (const k of db.schStudents) { if (k.sid !== s.id || k.left) continue; const a = schTermDue(s, k, i); if (a <= 0) continue; for (const u of schParentsOf(k)) to.push({ u: u.id, s: k.id, v: { k: 'term', n: k.name, a, d: tm.d.split('-').reverse().join('-'), t: tm.n }, t: k.name + ' ' + tm.n + ' ఫీజు ' + schTeWords(a) + ' ' + tm.d.split('-').reverse().join('-') + ' లోపు కట్టండి.' }); }
+      if (!to.length) return; const m = { id: newId(), sid: s.id, by: s.ownerId, kind: 'fee', title: '🔔 ' + tm.n, text: '', to, ask: ['💳 Pay', '📅 Need time'], audLabel: tm.n + ' · auto', heard: [], resp: {}, at: now(), sent: true }; db.schMsgs.push(m); schSend(m);
+    });
+  }
+  save();
+}, 10 * 60000).unref?.();
+
+// ---- 💵 payroll ----
+const SCH_WTYPES = { ayah: ['🧹', 'ఆయా'], watchman: ['🛡️', 'వాచ్‌మన్'], cook: ['🍲', 'వంట'], cleaner: ['🧽', 'క్లీనర్'], helper: ['🧰', 'హెల్పర్'], other: ['👤', 'ఇతర'] };
+function schWorkDays(s, mon, upto) { // Mon–Sat, minus the school's holidays (and 2nd Saturday if set)
+  const [y, m] = mon.split('-').map(Number), last = new Date(Date.UTC(y, m, 0)).getUTCDate(), H = new Set(s.holidays || []); let n = 0, sat = 0;
+  for (let d = 1; d <= last; d++) { const ds = mon + '-' + String(d).padStart(2, '0'); if (upto && ds > upto) break; const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay(); if (wd === 0) continue; if (wd === 6) { sat++; if (s.sat2 && sat === 2) continue; } if (H.has(ds) || H.has(ds.slice(5))) continue; n++; }
+  return n;
+}
+function schAdvLeft(sid, staff) { return db.schAdv.filter((a) => a.sid === sid && a.staff === staff).reduce((t, a) => t + (a.amt || 0) - (a.rec || 0), 0); }
+function schSalRow(s, m, mon) {
+  const today = schIst(), full = schWorkDays(s, mon), done = mon < today.slice(0, 7) ? full : mon > today.slice(0, 7) ? 0 : schWorkDays(s, mon, today);
+  const track = schF(s, 'tatt') && ['teacher', 'office'].includes(m.role) && db.schTAtt.some((r) => r.sid === s.id && r.staff === m.id);
+  const present = db.schTAtt.filter((r) => r.sid === s.id && r.staff === m.id && r.date.startsWith(mon) && r.in).length;
+  const leave = db.schLeave.filter((l) => l.sid === s.id && l.staff === m.id && l.state === 'ok' && l.date.startsWith(mon)).reduce((a, l) => a + 1 + Math.max(0, Math.round((Date.parse(l.to || l.date) - Date.parse(l.date)) / 864e5)), 0);
+  const absent = track ? Math.max(0, done - present - leave) : 0, paidLeave = s.paidLeave ?? 1, cut = absent + Math.max(0, leave - paidLeave);
+  const paidRec = db.schSal.find((x) => x.sid === s.id && x.staff === m.id && x.mon === mon && !x.void);
+  const calc = full ? Math.round((m.salary || 0) * Math.max(0, full - cut) / full) : m.salary || 0;
+  return { staff: m.id, name: m.name, role: m.role, wtype: m.wtype || '', phone: m.phone, salary: m.salary || 0, full, done, track, present: track ? present : null, leave, absent, cut, calc, adv: schAdvLeft(s.id, m.id), paid: paidRec ? schSlipOut(paidRec) : null };
+}
+function schSlipOut(x) { const s = sch(x.sid) || {}, m = db.schStaff.find((y) => y.id === x.staff) || {}; return { id: x.id, no: x.no, sid: x.sid, school: s.name, place: [s.village, s.district].filter(Boolean).join(', '), phone: s.phone, name: m.name || x.name, role: m.role || '', wtype: m.wtype || '', mon: x.mon, salary: x.salary, full: x.full, cut: x.cut, calc: x.calc, bonus: x.bonus, ded: x.ded, adv: x.adv, net: x.net, mode: x.mode, utr: x.utr || '', note: x.note || '', at: x.at, by: (userById(x.by) || {}).name || '' }; }
+app.get('/api/sch/:sid/salary', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'payroll')) return; if (!schMoney(c.st, c.s)) return res.status(403).json({ error: 'Only the principal can see salaries.' });
+  const mon = /^\d{4}-\d{2}$/.test(req.query.mon) ? req.query.mon : schIst().slice(0, 7), L = db.schStaff.filter((m) => m.sid === c.s.id && m.status !== 'removed').map((m) => schSalRow(c.s, m, mon));
+  res.json({ mon, rows: L, total: L.reduce((a, r) => a + (r.paid ? r.paid.net : r.calc), 0), paid: L.filter((r) => r.paid).reduce((a, r) => a + r.paid.net, 0), paidLeave: c.s.paidLeave ?? 1 }); });
+app.put('/api/sch/:sid/staff/:id/pay', auth, (req, res) => { // salary, pay day, worker type
+  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'payroll')) return; if (!schMoney(c.st, c.s)) return res.status(403).json({ error: 'Only the principal can set salaries.' });
+  const m = db.schStaff.find((x) => x.id === req.params.id && x.sid === c.s.id && x.status !== 'removed'); if (!m) return res.status(404).json({ error: 'Staff not found.' }); const b = req.body || {};
+  if (b.salary !== undefined) m.salary = Math.max(0, Math.min(1e6, Math.round(Number(b.salary) || 0))); if (b.payDay !== undefined) m.payDay = Math.max(1, Math.min(28, Math.round(Number(b.payDay) || 5))); if (b.wtype !== undefined && SCH_WTYPES[b.wtype]) m.wtype = b.wtype;
+  save(); res.json({ ok: true });
+});
+app.post('/api/sch/:sid/advance', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'payroll')) return; if (!schMoney(c.st, c.s)) return res.status(403).json({ error: 'Only the principal.' });
+  const m = db.schStaff.find((x) => x.id === req.body?.staff && x.sid === c.s.id); const amt = Math.round(Number(req.body?.amt) || 0); if (!m || amt < 1) return res.status(400).json({ error: 'Choose the staff and write the amount.' });
+  const a = { id: newId(), sid: c.s.id, staff: m.id, amt, rec: 0, note: clip(req.body.note, 80), mode: clip(req.body.mode, 10) || 'cash', at: now(), by: req.user.id }; db.schAdv.push(a); save(); res.json({ ok: true, left: schAdvLeft(c.s.id, m.id) });
+});
+app.post('/api/sch/:sid/salary/pay', auth, (req, res) => {
+  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'payroll')) return; if (!schMoney(c.st, c.s)) return res.status(403).json({ error: 'Only the principal can pay salaries.' }); const s = c.s, b = req.body || {};
+  const m = db.schStaff.find((x) => x.id === b.staff && x.sid === s.id && x.status !== 'removed'); if (!m) return res.status(404).json({ error: 'Staff not found.' });
+  const mon = /^\d{4}-\d{2}$/.test(b.mon) ? b.mon : schIst().slice(0, 7); if (db.schSal.some((x) => x.sid === s.id && x.staff === m.id && x.mon === mon && !x.void)) return res.status(400).json({ error: 'Salary for this month is already paid.' });
+  const r = schSalRow(s, m, mon), cut = b.cut != null ? Math.max(0, Math.round(Number(b.cut) || 0)) : r.cut, calc = r.full ? Math.round(r.salary * Math.max(0, r.full - cut) / r.full) : r.salary;
+  const n = (v) => Math.max(0, Math.round(Number(v) || 0)), bonus = n(b.bonus), ded = n(b.ded), adv = Math.min(n(b.adv), r.adv), net = Math.max(0, calc + bonus - ded - adv);
+  s.salNo = (s.salNo || 0) + 1; const x = { id: newId(), sid: s.id, staff: m.id, name: m.name, mon, salary: r.salary, full: r.full, cut, calc, bonus, ded, adv, net, mode: ['cash', 'upi', 'bank', 'cheque'].includes(b.mode) ? b.mode : 'cash', utr: clip(b.utr, 30), note: clip(b.note, 80), no: s.code + '-SAL-' + String(s.salNo).padStart(4, '0'), at: now(), by: req.user.id };
+  db.schSal.push(x); let left = adv; for (const a of db.schAdv.filter((y) => y.sid === s.id && y.staff === m.id)) { if (left <= 0) break; const can = Math.min(left, (a.amt || 0) - (a.rec || 0)); if (can > 0) { a.rec = (a.rec || 0) + can; left -= can; } }
+  const u = m.userId ? userById(m.userId) : db.users.find((y) => last10(y.phone) === m.phone && !y.deleted);
+  if (u && hasPush(u)) { const MN = new Date(mon + '-01T00:00:00Z'), mte = ['జనవరి', 'ఫిబ్రవరి', 'మార్చి', 'ఏప్రిల్', 'మే', 'జూన్', 'జూలై', 'ఆగస్టు', 'సెప్టెంబర్', 'అక్టోబర్', 'నవంబర్', 'డిసెంబర్'][MN.getUTCMonth()], men = MN.toLocaleString('en', { month: 'long', timeZone: 'UTC' });
+    pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '💵 ' + s.name, body: men + ' salary ₹' + net.toLocaleString('en-IN') + ' paid', tag: 'sch-sal-' + x.id, url: '/?schsal=' + x.id, ...vPick(u, { te: s.name + ' నుండి మీ ' + mte + ' జీతం ' + schTeWords(net) + ' ఇచ్చారు.' + (adv ? ' అడ్వాన్స్ ' + schTeWords(adv) + ' కట్ అయింది.' : ''), hi: s.name + ' से आपकी ' + men + ' की तनख़्वाह ' + net + ' रुपये दी गई।' + (adv ? ' एडवांस ' + adv + ' रुपये कटे।' : ''), en: s.name + ' paid your ' + men + ' salary of ' + net + ' rupees.' + (adv ? ' Advance of ' + adv + ' rupees deducted.' : ''), kn: s.name + ' ನಿಂದ ನಿಮ್ಮ ' + men + ' ಸಂಬಳ ' + net + ' ರೂಪಾಯಿ ನೀಡಲಾಗಿದೆ.', ta: s.name + ' உங்கள் ' + men + ' சம்பளம் ' + net + ' ரூபாய் வழங்கியுள்ளது.' }), audio: '' }, { urgency: 'high', ttl: 86400 }).catch(() => {}); }
+  save(); res.json(schSlipOut(x));
+});
+app.post('/api/sch/:sid/salary/:id/void', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schPrin(c.st)) return res.status(403).json({ error: 'Only the principal.' }); const x = db.schSal.find((y) => y.id === req.params.id && y.sid === c.s.id); if (!x) return res.status(404).json({ error: 'Not found.' });
+  x.void = true; x.voidAt = now(); let back = x.adv || 0; for (const a of db.schAdv.filter((y) => y.sid === c.s.id && y.staff === x.staff).reverse()) { if (back <= 0) break; const can = Math.min(back, a.rec || 0); a.rec -= can; back -= can; } save(); res.json({ ok: true }); });
+app.get('/api/sch/salslip/:id', auth, (req, res) => { const x = db.schSal.find((y) => y.id === req.params.id && !y.void); if (!x) return res.status(404).json({ error: 'Slip not found.' }); const s = sch(x.sid), st = schStaffOf(req.user, s), m = db.schStaff.find((y) => y.id === x.staff) || {};
+  const mine = m.userId === req.user.id || (m.phone && m.phone === last10(req.user.phone)); if (!mine && !schMoney(st, s)) return res.status(404).json({ error: 'Slip not found.' }); res.json(schSlipOut(x)); });
+app.get('/api/sch/mysal', auth, (req, res) => { const p = last10(req.user.phone), ids = new Set(db.schStaff.filter((m) => m.userId === req.user.id || (p && m.phone === p)).map((m) => m.id)); res.json(db.schSal.filter((x) => ids.has(x.staff) && !x.void).slice(-24).reverse().map(schSlipOut)); });
+
+// ---- 📒 daybook ----
+const SCH_BOOK_OUT = { diesel: ['⛽', 'డీజిల్', 'Diesel'], power: ['⚡', 'కరెంట్', 'Electricity'], repair: ['🔧', 'రిపేర్', 'Repairs'], station: ['✏️', 'స్టేషనరీ', 'Stationery'], rent: ['🏠', 'అద్దె', 'Rent'], food: ['🍲', 'భోజనం', 'Food'], clean: ['🧹', 'శుభ్రత', 'Cleaning'], event: ['🎉', 'ఫంక్షన్', 'Events'], other: ['📝', 'ఇతర', 'Other'] };
+const SCH_BOOK_IN = { admission: ['🎒', 'అడ్మిషన్', 'Admission'], books: ['📚', 'పుస్తకాలు / యూనిఫామ్', 'Books / uniform'], donation: ['🤝', 'డొనేషన్', 'Donation'], other: ['💰', 'ఇతర ఆదాయం', 'Other income'] };
+const schBookOut = (e) => ({ ...e, by: (userById(e.by) || {}).name || '', bus: e.busId ? ((sch(e.sid) || {}).buses || []).find((b) => b.id === e.busId)?.name || '' : '' });
+function schDay(s, from, to) { // money in / out between two dates (incl.)
+  const inR = (d) => d >= from && d <= to;
+  const fees = db.schPay.filter((p) => p.sid === s.id && p.state === 'ok' && inR(schIst(p.okAt))), sal = db.schSal.filter((x) => x.sid === s.id && !x.void && inR(schIst(x.at))), adv = db.schAdv.filter((a) => a.sid === s.id && inR(schIst(a.at))), bk = db.schBook.filter((e) => e.sid === s.id && !e.del && inR(e.date));
+  const byMode = {}; const add = (mode, v) => { byMode[mode || 'cash'] = (byMode[mode || 'cash'] || 0) + v; };
+  fees.forEach((p) => add(p.mode, p.amount)); bk.forEach((e) => add(e.mode, e.t === 'in' ? e.amt : -e.amt)); sal.forEach((x) => add(x.mode, -x.net)); adv.forEach((a) => add(a.mode, -a.amt));
+  const feeIn = fees.reduce((a, p) => a + p.amount, 0), othIn = bk.filter((e) => e.t === 'in').reduce((a, e) => a + e.amt, 0), expOut = bk.filter((e) => e.t === 'out').reduce((a, e) => a + e.amt, 0), salOut = sal.reduce((a, x) => a + x.net, 0) + adv.reduce((a, x) => a + x.amt, 0);
+  return { feeIn, feeN: fees.length, othIn, expOut, salOut, net: feeIn + othIn - expOut - salOut, byMode, items: bk.map(schBookOut) };
+}
+app.get('/api/sch/:sid/book', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'book')) return; const s = c.s;
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(req.query.day) ? req.query.day : schIst(), d = schDay(s, day, day), all = schDay(s, '2000-01-01', day);
+  res.json({ day, ...d, cash: (s.cash0 || 0) + (all.byMode.cash || 0), money: schMoney(c.st, s), cats: { out: SCH_BOOK_OUT, in: SCH_BOOK_IN }, buses: (s.buses || []).map((b) => ({ id: b.id, name: b.name })) }); });
+app.post('/api/sch/:sid/book', auth, (req, res) => {
+  if (!schOn(res)) return; const c = schCtx(req, res, false); if (!c || !schNeed(res, c.s, 'book')) return; const s = c.s, b = req.body || {};
+  const head = schIsHead(c.st), drv = c.st.role === 'driver'; if (!head && !drv) return res.status(403).json({ error: 'Only the office can write expenses.' });
+  const t = b.t === 'in' ? 'in' : 'out', cats = t === 'in' ? SCH_BOOK_IN : SCH_BOOK_OUT, cat = cats[b.cat] ? b.cat : 'other', amt = Math.round(Number(b.amt) || 0);
+  if (drv && !(t === 'out' && cat === 'diesel')) return res.status(403).json({ error: 'Drivers can write diesel only.' }); if (amt < 1 || amt > 1e7) return res.status(400).json({ error: 'Write the amount.' });
+  const e = { id: newId(), sid: s.id, t, cat, amt, note: clip(b.note, 120), busId: drv ? c.st.busId || '' : String(b.busId || ''), litres: Math.max(0, Number(b.litres) || 0) || undefined, km: Math.max(0, Math.round(Number(b.km) || 0)) || undefined, photo: b.photo ? schKeep(schFile(b.photo, req.user, ['image/'])) : '', mode: ['cash', 'upi', 'bank', 'cheque'].includes(b.mode) ? b.mode : 'cash', date: /^\d{4}-\d{2}-\d{2}$/.test(b.date) && b.date <= schIst() ? b.date : schIst(), at: now(), by: req.user.id };
+  db.schBook.push(e); save(); res.json(schBookOut(e));
+});
+app.delete('/api/sch/:sid/book/:id', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; const e = db.schBook.find((x) => x.id === req.params.id && x.sid === c.s.id && !x.del); if (!e) return res.status(404).json({ error: 'Not found.' });
+  if (!schPrin(c.st) && !(e.by === req.user.id && e.date === schIst())) return res.status(403).json({ error: 'Only the principal can remove old entries.' }); e.del = true; e.delBy = req.user.id; save(); res.json({ ok: true }); });
+app.post('/api/sch/:sid/book/voice', auth, async (req, res) => { // "బస్ 2 డీజిల్ రెండు వేలు" → a filled form (checked by the person before saving)
+  if (!schOn(res)) return; const c = schCtx(req, res, false); if (!c || !schNeed(res, c.s, 'book')) return; const said = clip(req.body?.text, 300); if (!said) return res.status(400).json({ error: 'Say the expense.' });
+  const buses = (c.s.buses || []).map((b) => ({ id: b.id, name: b.name, number: b.number || '' })); let r = null;
+  if (GEMINI_KEY) { try { const g = await gemini('A school office worker said an expense or income in Telugu, Hindi, English or mixed. Return JSON {"t":"out"|"in","cat":one of ' + JSON.stringify([...Object.keys(SCH_BOOK_OUT)]) + ' for out or ' + JSON.stringify(Object.keys(SCH_BOOK_IN)) + ' for in,"amt":number in rupees,"busId":id from the bus list or "","note":short note in the words said}. Numbers may be Telugu words (వెయ్యి/వేలు=1000, వంద=100, రెండు=2, ఐదు=5, పది=10, లక్ష=100000).', [{ role: 'user', parts: [{ text: 'Buses: ' + JSON.stringify(buses) + '\nSaid: ' + said }] }], { json: true, maxTokens: 200, temperature: 0.1 }); r = JSON.parse(g.text || '{}'); } catch { r = null; } }
+  res.json({ said, ...(r && r.amt ? r : schBookGuess(said, buses)) });
+});
+function schBookGuess(said, buses) { // no AI: a simple Telugu / English guess
+  const t = said.toLowerCase(), W = { ఒక: 1, ఒకటి: 1, రెండు: 2, మూడు: 3, నాలుగు: 4, ఐదు: 5, ఆరు: 6, ఏడు: 7, ఎనిమిది: 8, తొమ్మిది: 9, పది: 10, ఇరవై: 20, ముప్పై: 30, నలభై: 40, యాభై: 50, అరవై: 60, డెబ్బై: 70, ఎనభై: 80, తొంభై: 90 };
+  const tn = t.replace(/(?:బస్|bus)\s*(?:నంబర్|no\.?|number)?\s*\d+/g, ' ').replace(/(?<=\d),(?=\d)/g, ''); let amt = 0; const dg = /(\d+(?:\.\d+)?)/.exec(tn), hasWords = tn.split(/\s+/).some((w) => W[w] || /^(వంద|వేల|వేలు|వెయ్యి|లక్ష)/.test(w));
+  if (dg && !(hasWords && Number(dg[1]) < 10)) { amt = Number(dg[1]); if ((/వేల|వేలు|వెయ్యి|thousand/.test(tn) || /\d\s*k\b/.test(tn)) && amt < 1000) amt *= 1000; }
+  else { const t = tn; let cur = 0; for (const w of t.split(/\s+/)) { if (W[w]) cur += W[w]; else if (/^వంద/.test(w)) cur = (cur || 1) * 100; else if (/^(వేల|వేలు|వెయ్యి)/.test(w)) { amt += (cur || 1) * 1000; cur = 0; } else if (/^లక్ష/.test(w)) { amt += (cur || 1) * 100000; cur = 0; } } amt += cur; }
+  const K = { diesel: /డీజిల్|diesel|petrol|పెట్రోల్/, power: /కరెంట్|current|electric|బిల్/, repair: /రిపేర్|repair|మరమ్మ/, station: /చాక్|స్టేషనరీ|పెన్|పుస్తక|chalk|station|register/, rent: /అద్దె|rent/, food: /భోజన|food|బియ్యం|కూర/, clean: /శుభ్ర|clean|phenyl|ఫినాయిల్/, event: /ఫంక్షన్|function|event|పండుగ/ };
+  const cat = Object.keys(K).find((k) => K[k].test(t)) || 'other', bm = /(?:బస్|bus)\s*(\d+)/.exec(t), bus = bm ? buses.find((b) => b.name.includes(bm[1]) || b.number.includes(bm[1])) : null;
+  return { t: 'out', cat, amt, busId: bus ? bus.id : '', note: said.slice(0, 80) };
+}
+
+// ---- 📊 all reports ----
+function schReport(s, type, mon, st) {
+  const studs = db.schStudents.filter((x) => x.sid === s.id && !x.left), yr = schYear(s), mon0 = mon + '-01', mon1 = mon + '-31';
+  if (type === 'feeclass') { const m = new Map(); for (const k of studs) { const f = schFeeOf(s, k), o = m.get(k.cls) || [k.cls, 0, 0, 0, 0, 0]; o[1]++; o[2] += f.total ?? 0; o[3] += f.conc; o[4] += f.paid + f.open; o[5] += k.due || 0; m.set(k.cls, o); } return { head: ['Class', 'Students', 'Year fee', 'Concession', 'Collected', 'Due', '% collected'], rows: [...m.values()].sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })).map((o) => [...o, o[2] - o[3] > 0 ? Math.round(o[4] / (o[2] - o[3]) * 100) + '%' : '—']) }; }
+  if (type === 'conc') return { head: ['Student', 'Class', 'Year fee', 'Concession', 'Due'], rows: studs.filter((k) => Number(k.conc) > 0).map((k) => { const f = schFeeOf(s, k); return [k.name, k.cls, f.total ?? '', f.conc, k.due || 0]; }) };
+  if (type === 'attlow') { const A = db.schAtt.filter((a) => a.sid === s.id && a.date.startsWith(mon)); return { head: ['Student', 'Class', 'Days', 'Absent', '%', 'Parent phone'], rows: studs.map((x) => { const d = A.filter((a) => a.cls === x.cls), v = d.map((a) => a.marks[x.id] || 'P'), ab = v.filter((y) => y === 'A' || y === 'V').length; return [x.name, x.cls, d.length, ab, d.length ? Math.round((d.length - ab) / d.length * 100) : 100, x.phone]; }).filter((r) => r[2] && r[4] < 75).sort((a, b) => a[4] - b[4]) }; }
+  if (type === 'strength') { const m = new Map(); for (const k of db.schStudents.filter((x) => x.sid === s.id)) { const o = m.get(k.cls) || [k.cls, 0, 0, 0, 0]; if (!k.left) { o[1]++; if (schParentsOf(k).length) o[2]++; if (k.createdAt && schIst(k.createdAt).startsWith(mon)) o[3]++; } else if (k.leftAt && schIst(k.leftAt).startsWith(mon)) o[4]++; m.set(k.cls, o); } return { head: ['Class', 'Students', 'Parents on Maata', 'New this month', 'Left this month'], rows: [...m.values()].filter((o) => o[1] || o[4]).sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true })) }; }
+  const money = schMoney(st, s);
+  if (['salreg', 'advances', 'pl', 'cash'].includes(type) && !money) return { head: ['—'], rows: [['Only the principal can see this report.']] };
+  if (type === 'salreg') return { head: ['Staff', 'Role', 'Salary', 'Working days', 'Days cut', 'Bonus', 'Deduction', 'Advance cut', 'Net paid', 'Mode', 'Paid on'], rows: db.schSal.filter((x) => x.sid === s.id && x.mon === mon && !x.void).map((x) => { const o = schSlipOut(x); return [o.name, o.role + (o.wtype ? ' · ' + o.wtype : ''), o.salary, o.full, o.cut, o.bonus, o.ded, o.adv, o.net, o.mode, schIst(o.at)]; }) };
+  if (type === 'advances') return { head: ['Staff', 'Advance given', 'Recovered', 'Still to recover'], rows: db.schStaff.filter((m) => m.sid === s.id).map((m) => { const A = db.schAdv.filter((a) => a.sid === s.id && a.staff === m.id); const g = A.reduce((t, a) => t + a.amt, 0), r = A.reduce((t, a) => t + (a.rec || 0), 0); return [m.name, g, r, g - r]; }).filter((r) => r[1]) };
+  if (type === 'exp') { const E = db.schBook.filter((e) => e.sid === s.id && !e.del && e.date.startsWith(mon)); const m = new Map(); for (const e of E) { const C = (e.t === 'in' ? SCH_BOOK_IN : SCH_BOOK_OUT)[e.cat] || ['', e.cat, e.cat], k = e.t + '|' + e.cat, o = m.get(k) || [(e.t === 'in' ? '➕ ' : '➖ ') + C[0] + ' ' + C[2], 0, 0]; o[1]++; o[2] += e.amt; m.set(k, o); } return { head: ['Type', 'Entries', 'Amount'], rows: [...m.values()].sort((a, b) => b[2] - a[2]), list: E.map((e) => [e.date, e.t, e.cat, e.amt, e.note, e.mode]) }; }
+  if (type === 'pl') { const [y0] = yr.split('-').map(Number), rows = []; for (let i = 0; i < 12; i++) { const d = new Date(Date.UTC(y0, 5 + i, 1)), M = d.toISOString().slice(0, 7); if (M > schIst().slice(0, 7)) break; const x = schDay(s, M + '-01', M + '-31'); rows.push([M, x.feeIn, x.othIn, x.expOut, x.salOut, x.net]); } const T = rows.reduce((a, r) => a.map((v, i) => i ? v + r[i] : 'Total'), ['Total', 0, 0, 0, 0, 0]); return { head: ['Month', 'Fees', 'Other income', 'Expenses', 'Salaries + advances', 'Profit / loss'], rows: rows.length ? [...rows, T] : [] }; }
+  if (type === 'cash') { const x = schDay(s, mon0, mon1); return { head: ['Mode', 'Net in (+) / out (−)'], rows: Object.entries(x.byMode).map(([k, v]) => [k, v]) }; }
+  if (type === 'bus') return { head: ['Bus', 'Students', 'Trips', 'Diesel ₹', 'Litres', 'Repairs ₹', 'Cost per student ₹'], rows: (s.buses || []).map((b) => { const E = db.schBook.filter((e) => e.sid === s.id && !e.del && e.busId === b.id && e.date.startsWith(mon)), dz = E.filter((e) => e.cat === 'diesel'), dsl = dz.reduce((a, e) => a + e.amt, 0), lit = dz.reduce((a, e) => a + (e.litres || 0), 0), rep = E.filter((e) => e.cat === 'repair').reduce((a, e) => a + e.amt, 0), n = studs.filter((k) => k.busId === b.id).length, trips = (s.trips || {})[b.id + '|' + mon] || 0; return [b.name, n, trips || '—', dsl, lit || '', rep, n ? Math.round((dsl + rep) / n) : '—']; }) };
+  if (type === 'parents') { const M = db.schMsgs.filter((m) => m.sid === s.id && schIst(m.at).startsWith(mon) && m.kind !== 'receipt'), C = db.schComp.filter((c) => c.sid === s.id && schIst(c.at).startsWith(mon)); const done = C.filter((c) => c.state === 'done' && c.upd); return { head: ['Item', 'Value'], rows: [['Messages sent', M.length], ['Parents reached', M.reduce((a, m) => a + (m.to || []).length, 0)], ['Heard', M.reduce((a, m) => a + (m.heard || []).length, 0)], ['Complaints', C.length], ['Solved', done.length], ['Still open', C.filter((c) => c.state !== 'done').length], ['Avg. days to solve', done.length ? (done.reduce((a, c) => a + (c.upd - c.at), 0) / done.length / 864e5).toFixed(1) : '—']] }; }
+  return null;
+}
+const SCH_ADV_REP = new Set(['feeclass', 'conc', 'attlow', 'strength', 'salreg', 'advances', 'exp', 'pl', 'cash', 'bus', 'parents']);
+app.get('/api/sch/:sid/report2', auth, (req, res) => {
+  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'adv')) return; const type = String(req.query.type || ''); if (!SCH_ADV_REP.has(type)) return res.status(400).json({ error: 'Unknown report.' });
+  const mon = /^\d{4}-\d{2}$/.test(req.query.mon) ? req.query.mon : schIst().slice(0, 7); schFeeSync(c.s); const r = schReport(c.s, type, mon, c.st) || { head: [], rows: [] };
+  if (req.query.csv) { const esc = (v) => /[",\n]/.test(String(v ?? '')) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v ?? ''); res.setHeader('Content-Type', 'text/csv; charset=utf-8'); res.setHeader('Content-Disposition', 'attachment; filename="' + type + '-' + mon + '.csv"'); return res.end('\uFEFF' + [r.head, ...r.rows].map((x) => x.map(esc).join(',')).join('\n')); }
+  res.json({ mon, type, school: c.s.name, ...r, rows: r.rows.slice(0, 3000) });
+});
+setInterval(() => { // 📄 the 1st of the month, 9:30 am: last month's report is ready → owner
+  const t = now(), mins = schMin(t), d = schIst(t); if (!d.endsWith('-01') || mins < 570 || mins > 620) return;
+  const prev = new Date(Date.parse(d + 'T00:00:00Z') - 864e5).toISOString().slice(0, 7);
+  for (const s of db.schools) { if (s.status !== 'approved' || !schF(s, 'adv') || s.monRep === prev) continue; s.monRep = prev; const u = userById(s.ownerId); if (!u || !hasPush(u)) continue; const x = schDay(s, prev + '-01', prev + '-31');
+    pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '📄 ' + s.name + ' · ' + prev, body: 'Fees ₹' + x.feeIn.toLocaleString('en-IN') + ' · Expenses ₹' + (x.expOut + x.salOut).toLocaleString('en-IN') + ' · Tap for the full report', tag: 'sch-mon-' + s.id + prev, url: '/?schrep=' + s.id + '&mon=' + prev, ...vPick(u, { te: s.name + ' గత నెల పూర్తి రిపోర్ట్ సిద్ధంగా ఉంది. ఫీజు ' + schTeWords(x.feeIn) + ' వచ్చింది.', hi: s.name + ' की पिछले महीने की पूरी रिपोर्ट तैयार है।', en: "Last month's full report for " + s.name + ' is ready.', kn: s.name + ' ಕಳೆದ ತಿಂಗಳ ಪೂರ್ಣ ವರದಿ ಸಿದ್ಧವಾಗಿದೆ.', ta: s.name + ' கடந்த மாத முழு அறிக்கை தயார்.' }), audio: '' }, { urgency: 'normal', ttl: 86400 }).catch(() => {}); }
+  save();
+}, 10 * 60000).unref?.();
+
+// ---- 🎓 new academic year (with a 14-day undo) ----
+function schPromote(cls, top) { const [c, sec] = String(cls).split('-'), C = c.toUpperCase(); const map = { NUR: 'LKG', NURSERY: 'LKG', LKG: 'UKG', UKG: '1' }; let n = map[C] || (/^\d+$/.test(C) ? String(Number(C) + 1) : null); if (n === null) return { cls, same: true }; if (/^\d+$/.test(n) && Number(n) > top) return { out: true }; return { cls: n + (sec ? '-' + sec : '') }; }
+app.post('/api/sch/:sid/newyear', auth, (req, res) => {
+  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schNeed(res, c.s, 'year')) return; if (!schPrin(c.st)) return res.status(403).json({ error: 'Only the principal.' }); const s = c.s, b = req.body || {};
+  schFeeSync(s); const top = Math.max(1, Math.min(14, Number(b.top) || 10)), ks = db.schStudents.filter((x) => x.sid === s.id && !x.left), cur = schYear(s), [y0] = cur.split('-').map(Number), next = (y0 + 1) + '-' + String(y0 + 2).slice(2);
+  const plan = ks.map((k) => ({ k, p: schPromote(k.cls, top) })), out = plan.filter((x) => x.p.out).length, same = plan.filter((x) => x.p.same).length, carry = ks.reduce((a, k) => a + (k.due || 0), 0);
+  if (b.preview) return res.json({ from: cur, to: next, n: ks.length, promote: ks.length - out - same, out, same, carry, top });
+  s.yearUndo = { at: now(), from: cur, fee: JSON.parse(JSON.stringify(s.fee || {})), st: ks.map((k) => ({ id: k.id, cls: k.cls, due: k.due || 0, prevDue: k.prevDue || 0, paidOpen: k.paidOpen || 0, conc: k.conc || 0 })) };
+  for (const { k, p } of plan) { k.prevDue = k.due || 0; k.paidOpen = 0; k.conc = 0; if (p.out) { k.left = true; k.leftAt = now(); k.passed = cur; } else if (!p.same) k.cls = p.cls; }
+  s.fee = { ...(s.fee || {}), year: next, sent: {} }; schFeeSync(s); save(); res.json({ ok: true, year: next, out, carry });
+});
+app.post('/api/sch/:sid/newyear/undo', auth, (req, res) => {
+  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c || !schPrin(c.st)) return res.status(403).json({ error: 'Only the principal.' }); const s = c.s, U = s.yearUndo; if (!U || now() - U.at > 14 * 864e5) return res.status(400).json({ error: 'Nothing to undo (only within 14 days).' });
+  for (const o of U.st) { const k = db.schStudents.find((x) => x.id === o.id); if (k) Object.assign(k, { cls: o.cls, due: o.due, prevDue: o.prevDue, paidOpen: o.paidOpen, conc: o.conc, left: false, passed: undefined }); }
+  s.fee = U.fee; s.yearUndo = null; save(); res.json({ ok: true, year: schYear(s) });
+});
+app.put('/api/sch/:sid/acc', auth, (req, res) => { // money settings: holidays, 2nd Saturday, paid leave, opening cash, office may see salaries
+  if (!schOn(res)) return; const c = schCtx(req, res, true); if (!c) return; if (!schPrin(c.st)) return res.status(403).json({ error: 'Only the principal.' }); const s = c.s, b = req.body || {};
+  if (Array.isArray(b.holidays)) s.holidays = b.holidays.map((d) => String(d).trim()).filter((d) => /^(\d{4}-)?\d{2}-\d{2}$/.test(d)).slice(0, 80);
+  if (b.sat2 !== undefined) s.sat2 = !!b.sat2; if (b.paidLeave !== undefined) s.paidLeave = Math.max(0, Math.min(6, Math.round(Number(b.paidLeave) || 0)));
+  if (b.cash0 !== undefined) s.cash0 = Math.round(Number(b.cash0) || 0); if (b.officePay !== undefined) s.officePay = !!b.officePay; if (b.top !== undefined) s.top = Math.max(1, Math.min(14, Math.round(Number(b.top) || 10)));
+  save(); res.json({ ok: true, holidays: s.holidays || [], sat2: !!s.sat2, paidLeave: s.paidLeave ?? 1, cash0: s.cash0 || 0, officePay: !!s.officePay, top: s.top || 10 });
+});
+setInterval(() => { for (const s of db.schools) if (s.status === 'approved') schFeeSync(s); }, 3600000).unref?.();
+
 // ---- 🛡️ admin ----
-app.get('/admin/api/sch', adminAuth, (req, res) => res.json(db.schools.filter((s) => s.status !== 'removed').slice().reverse().map((s) => ({ ...schOut(s, true), photo: s.photo || '', owner: (userById(s.ownerId) || {}).name || '', ownerPhone: (userById(s.ownerId) || {}).phone || '', at: s.createdAt, msgs: db.schMsgs.filter((m) => m.sid === s.id).length }))));
+app.get('/admin/api/sch', adminAuth, (req, res) => res.json(db.schools.filter((s) => s.status !== 'removed').slice().reverse().map((s) => ({ ...schOut(s, true), featList: SCH_FEATS, photo: s.photo || '', owner: (userById(s.ownerId) || {}).name || '', ownerPhone: (userById(s.ownerId) || {}).phone || '', at: s.createdAt, msgs: db.schMsgs.filter((m) => m.sid === s.id).length }))));
 app.post('/admin/api/sch/:id', adminAuth, (req, res) => {
   const s = sch(req.params.id); if (!s) return res.status(404).json({ error: 'Not found.' }); const act = String(req.body?.act || '');
-  if (act === 'approve') { s.status = 'approved'; s.approvedAt = now(); s.reason = ''; } else if (act === 'reject') { s.status = 'rejected'; s.reason = clip(req.body.reason, 160); } else if (act === 'suspend') { s.status = 'suspended'; s.reason = clip(req.body.reason, 160); } else if (act === 'remove') s.status = 'removed'; else return res.status(400).json({ error: 'Unknown action.' });
+  if (act === 'approve') { s.status = 'approved'; s.approvedAt = now(); s.reason = ''; } else if (act === 'reject') { s.status = 'rejected'; s.reason = clip(req.body.reason, 160); } else if (act === 'suspend') { s.status = 'suspended'; s.reason = clip(req.body.reason, 160); } else if (act === 'remove') s.status = 'removed'; else if (act === 'feats') { const f = req.body.feats || {}; s.feats = Object.fromEntries(Object.keys(SCH_FEATS).map((k) => [k, k in f ? !!f[k] : schF(s, k)])); audit(req.admin, 'school-options', s.name, Object.keys(s.feats).filter((k) => s.feats[k]).join(',')); save(); schFeeSync(s); for (const u of [userById(s.ownerId), ...db.schStaff.filter((m) => m.sid === s.id && m.userId).map((m) => userById(m.userId))]) if (u) io.to('user:' + u.id).emit('sch:me', {}); return res.json({ ok: true, feats: s.feats }); } else return res.status(400).json({ error: 'Unknown action.' });
   audit(req.admin, 'school-' + act, s.name, s.reason || ''); save();
   const u = userById(s.ownerId); if (u && (act === 'approve' || act === 'reject')) { const ok = act === 'approve'; pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🏫 ' + s.name, body: ok ? '✅ Your school is approved on Maata' : '❌ Not approved: ' + s.reason, tag: 'sch-ok-' + s.id, url: '/?sch=1', ...vPick(u, ok ? { te: s.name + ' మాట స్కూల్ లో ఆమోదం పొందింది. ఇప్పుడు విద్యార్థుల లిస్ట్ అప్‌లోడ్ చేయండి.', hi: s.name + ' को माटा स्कूल में मंज़ूरी मिल गई। अब छात्रों की सूची अपलोड करें।', en: s.name + ' is approved on Maata School. Now upload the students list.', kn: s.name + ' ಮಾಟಾ ಶಾಲೆಯಲ್ಲಿ ಅನುಮೋದನೆ ಪಡೆದಿದೆ. ಈಗ ವಿದ್ಯಾರ್ಥಿಗಳ ಪಟ್ಟಿ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.', ta: s.name + ' மாட்டா பள்ளியில் அங்கீகரிக்கப்பட்டது. இப்போது மாணவர் பட்டியலை பதிவேற்றுங்கள்.' } : { te: s.name + ' ఆమోదం పొందలేదు. కారణం యాప్‌లో చూడండి.', hi: s.name + ' को मंज़ूरी नहीं मिली। कारण ऐप में देखें।', en: s.name + ' was not approved. See the reason in the app.', kn: s.name + ' ಅನುಮೋದನೆ ಪಡೆದಿಲ್ಲ. ಕಾರಣ ಆ್ಯಪ್‌ನಲ್ಲಿ ನೋಡಿ.', ta: s.name + ' அங்கீகரிக்கப்படவில்லை. காரணத்தை செயலியில் பாருங்கள்.' }), audio: '' }, { urgency: 'high', ttl: 86400 }).catch(() => {}); io.to('user:' + u.id).emit('sch:me', {}); }
   res.json({ ok: true });
