@@ -2566,7 +2566,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 489;
+const MAATA_VERSION = 490;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -5588,7 +5588,7 @@ app.get('/api/home/quick', auth, (req, res) => {
     shop: bizIds.length > 0, orders: bizIds.length ? db.orders.filter((o) => bizIds.includes(o.bizId) && o.status === 'PLACED').length : 0,
     captain: !!(drv && drv.status === 'approved'), online: !!(drv && drv.online),
     pro: !!(pro && pro.status === 'approved'),
-    school: (() => { if (!featOn('school')) return null; const m = schMine(u); if (!(m.own.length || m.staff.length || m.kids.length || m.ask.length)) return null; const lm = db.schMsgs.slice().reverse().find((x) => x.sent && (x.to || []).some((r) => r.u === u.id)), lr = lm ? lm.to.find((r) => r.u === u.id) : null; return { role: m.own.length ? 'principal' : m.staff.length ? m.staff[0].role : 'parent', unread: m.unread, ask: m.ask.length, name: (m.own[0] || m.staff[0] || m.kids[0] || {}).name || (m.kids[0] || {}).school || '', school: (m.own[0] || m.staff[0] || {}).name || (m.kids[0] || {}).school || '', last: lm ? { t: (lr && lr.t) || lm.text || lm.title || '🔊', at: lm.sendAt || lm.at, kind: lm.kind } : null }; })(),
+    school: (() => { if (!featOn('school')) return null; const m = schMine(u); if (!(m.own.length || m.staff.length || m.kids.length || m.ask.length)) return null; const lm = db.schMsgs.slice().reverse().find((x) => x.sent && (x.to || []).some((r) => r.u === u.id)), lr = lm ? lm.to.find((r) => r.u === u.id) : null; return { role: m.own.length ? 'principal' : m.staff.length ? m.staff[0].role : 'parent', unread: m.unread, ask: m.ask.length, name: (m.own[0] || m.staff[0] || m.kids[0] || {}).name || (m.kids[0] || {}).school || '', school: (m.own[0] || m.staff[0] || {}).name || (m.kids[0] || {}).school || '', last: lm ? { id: lm.id, t: (lr && lr.t) || (lm.v ? schVT(lm.v, vLang(u)) : '') || lm.text || lm.title || '🔊', at: lm.sendAt || lm.at, kind: lm.kind, unread: !(lm.heard || []).includes(u.id) } : null }; })(),
     jobsNew: (db.jobs || []).filter((j) => j.status === 'open' && j.by !== u.id && j.createdAt > since).length,
     gs: (() => { if (!featureFlags().gramaSeva) return null; const off = gsOfficial(u); return { joined: !!(u.gs && u.gs.pid), official: off ? off.m.role : '', newCount: off ? db.gsComplaints.filter((c) => c.pid === off.p.id && ['new', 'reopened'].includes(c.status) && gsIsTeam(u, c)).length : 0, mineOpen: db.gsComplaints.filter((c) => c.userId === u.id && c.status !== 'solved').length }; })(),
   });
@@ -10226,7 +10226,7 @@ function schSend(m, again) { // push in small batches
 function schMsgOut(m, u) {
   const s = sch(m.sid) || {}, r = (m.to || []).find((x) => x.u === (u && u.id)), mine = u && (m.by === u.id || schIsHead(schStaffOf(u, s)));
   const o = { id: m.id, sid: m.sid, school: s.name, kind: m.kind, title: m.title || '', text: (r && r.v) || m.v ? schVT((r && r.v) || m.v, vLang(u)) : (r && r.t) || m.text || '', stu: r && r.s ? (schStu(r.s) || {}).name || '' : '', at: m.sendAt || m.at, dur: m.dur || 0,
-    voice: m.voice ? '/api/sch/v/' + m.voice.id + '?s=' + schSig(m.voice.id) : '', ask: m.ask || null, my: u && m.resp ? m.resp[u.id] || '' : '', heard: !!(u && (m.heard || []).includes(u.id)), by: (userById(m.by) || {}).name || '', rcpt: m.rcpt || '' };
+    voice: m.voice ? '/api/sch/v/' + m.voice.id + '?s=' + schSig(m.voice.id) : '', ask: m.ask || null, my: u && m.resp ? m.resp[u.id] || '' : '', heard: !!(u && (m.heard || []).includes(u.id)), by: (userById(m.by) || {}).name || '', rcpt: m.rcpt || '', toMe: !!r };
   if (mine) o.stats = { to: (m.to || []).length, heard: (m.heard || []).length, resp: Object.values(m.resp || {}).reduce((a, v) => ((a[v] = (a[v] || 0) + 1), a), {}), aud: m.audLabel || '', sent: !!m.sent };
   return o;
 }

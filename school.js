@@ -102,6 +102,7 @@
       const r = el('div', 'sc-row'); r.append(btn('sc-b g', '✅ ' + T('అవును, నేనే పేరెంట్ · అంగీకరిస్తున్నా', 'Yes, I am the parent · I agree'), async () => { try { await api('/api/sch/consent', { method: 'POST', body: JSON.stringify({ sid: a.sid, yes: true }) }); toast('✅'); S.open(); } catch (e) { toast(e.message); } }), btn('sc-b l', T('నేను కాదు', 'Not me'), async () => { await api('/api/sch/consent', { method: 'POST', body: JSON.stringify({ sid: a.sid, yes: false }) }).catch(() => {}); S.open(); }));
       c.append(r); body.append(c);
     }
+    const inb = card(); inb.append(el('h3', null, '🔊 ' + T('మెసేజ్‌లు', 'Messages') + (m.unread ? ' · ' + m.unread + T(' కొత్తవి', ' new') : ''))); if (m.unread) { inb.style.border = '2px solid #D7263D'; body.append(inb); }
     for (const s of m.own) { const c = card(); c.append(el('h3', null, '👔 ' + s.name)); const st = { pending: ['sc-w', '⏳ ' + T('Maata చెక్ చేస్తోంది', 'Maata is checking')], approved: ['sc-ok', '✅ ' + T('ఆమోదం', 'Approved')], rejected: ['sc-bad', '❌ ' + T('ఆమోదం లేదు', 'Not approved')], suspended: ['sc-bad', '⏸️ Suspended'] }[s.status] || ['sc-w', s.status];
       c.append(el('span', 'sc-tag ' + st[0], st[1])); if (s.reason) c.append(el('div', 'sc-note', s.reason));
       if (s.status === 'approved') c.append(el('div', 'sc-note', s.students + T(' విద్యార్థులు · ', ' students · ') + s.staff + T(' స్టాఫ్', ' staff')), btn('sc-b w', '🗂️ ' + T('స్కూల్ డెస్క్ తెరవండి', 'Open school desk'), () => S.desk(s.id, 'principal')));
@@ -111,7 +112,7 @@
     for (const k of m.kids) { const c = card(); c.style.cursor = 'pointer'; const t = { P: ['sc-ok', '🟢 ' + T('ఈరోజు హాజరు', 'Present today')], A: ['sc-bad', '🔴 ' + T('ఈరోజు రాలేదు', 'Absent today')], L: ['sc-w', '🟠 ' + T('లేట్', 'Late')], V: ['sc-bl', '🔵 ' + T('సెలవు', 'Leave')] }[k.today];
       c.append(el('h3', null, '🧒 ' + k.name), el('div', 'sc-note', k.school + ' · ' + k.cls + (k.roll ? ' · Roll ' + k.roll : ''))); const r = el('div', 'sc-row'); r.style.flex = '0'; if (t) r.append(el('span', 'sc-tag ' + t[0], t[1])); if (k.due) r.append(el('span', 'sc-tag sc-w', '💰 ' + rs(k.due) + T(' బాకీ', ' due'))); c.append(r); c.onclick = () => S.kid(k.id);
       const qa = el('div', 'sc-row'); qa.style.marginTop = '8px'; const q1 = btn('sc-b l', '📋 ' + T('హాజరు · ఫీజు', 'Attendance · fees'), () => S.kid(k.id)), q2 = btn('sc-b l', '📝 ' + T('ఫిర్యాదు', 'Complaint'), (ev) => { ev.stopPropagation(); compForm(k); }); q1.style.flex = q2.style.flex = '1'; qa.append(q1, q2); c.append(qa); body.append(c); }
-    const inb = card(); inb.append(el('h3', null, '🔊 ' + T('మెసేజ్‌లు', 'Messages'))); body.append(inb);
+    if (!m.unread) body.append(inb);
     api('/api/sch/inbox').then((l) => { if (!l.length) inb.append(el('div', 'sc-note', T('ఇంకా మెసేజ్‌లు లేవు.', 'No messages yet.'))); for (const x of l.slice(0, 30)) inb.append(msgRow(x)); }).catch(() => {});
     const more = card(); more.append(el('h3', null, '➕')); more.append(btn('sc-b l w', '🏫 ' + T('మా స్కూల్ / కాలేజీ నమోదు (ప్రిన్సిపాల్)', 'Register our school / college (principal)'), S.register), btn('sc-b l w', '🔎 ' + T('స్కూల్ కోడ్ / QR తో చేరండి (పేరెంట్)', 'Join with school code / QR (parent)'), () => S.join()));
     more.append(el('p', 'sc-note', '👩‍🏫 ' + T('టీచర్ / డ్రైవర్: స్కూల్ మీ నంబర్ చేర్చగానే ఇక్కడ కనిపిస్తుంది.', 'Teacher / driver: it shows here as soon as the school adds your number.'))); body.append(more);
@@ -120,12 +121,13 @@
   function msgRow(x) {
     const r = el('div', 'sc-li'); r.style.cursor = 'pointer'; const ic = el('span', 'sc-ic', KIND[x.kind] || '📢'); const t = el('div', 't');
     t.append(el('b', null, (x.stu ? x.stu + ' · ' : '') + (x.title || x.school)), el('small', null, (x.voice ? '▶ ' : '') + (x.text || '') + ' · ' + when(x.at))); r.append(ic, t);
-    if (!x.heard && !x.stats) r.append(el('span', 'sc-tag sc-bad', T('కొత్త', 'New'))); if (x.stats) r.append(el('span', 'sc-tag sc-ok', '🎧 ' + x.stats.heard + '/' + x.stats.to));
+    r.dataset.mid = x.id; if (!x.heard && (!x.stats || x.toMe)) r.append(el('span', 'sc-tag sc-bad sc-new', T('కొత్త', 'New'))); else if (x.stats) r.append(el('span', 'sc-tag sc-ok', '🎧 ' + x.stats.heard + '/' + x.stats.to));
     r.onclick = () => S.openMsg(x.id); return r;
   }
   S.openMsg = async (id, d) => {
     let x = d; if (!x) try { x = await api('/api/sch/msg/' + id + (S.deskSid ? '?who=1' : '')); } catch (e) { return toast(e.message); }
     const { body } = page('schMsg', (KIND[x.kind] || '📢') + ' ' + (x.school || ''), when(x.at));
+    if (!x.heard) api('/api/sch/msg/' + x.id + '/heard', { method: 'POST', body: '{}' }).then(() => { x.heard = true; try { if (typeof qaLoad === 'function') qaLoad(); } catch { } document.querySelectorAll('[data-mid="' + x.id + '"] .sc-new').forEach((e) => e.remove()); }).catch(() => {}); // v490: opening = read
     const c = card(); if (x.stu) c.append(el('div', 'sc-note', '🧒 ' + x.stu)); if (x.title) c.append(el('h3', null, x.title)); if (x.text) c.append(el('p', null, x.text));
     if (x.voice) { const a = el('audio'); a.controls = true; a.src = x.voice; a.style.width = '100%'; c.append(a); a.onplay = () => api('/api/sch/msg/' + x.id + '/heard', { method: 'POST', body: '{}' }).catch(() => {}); }
     c.append(el('div', 'sc-note', T('పంపింది: ', 'From: ') + (x.by || x.school)));
