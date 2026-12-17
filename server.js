@@ -2566,7 +2566,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 491;
+const MAATA_VERSION = 492;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -5326,6 +5326,24 @@ app.get('/admin/api/gs/bc', adminAuth, (req, res) => {
     const p = gsP(x.pid), u = userById(x.by);
     return { id: x.id, pid: x.pid, pname: p ? p.name : '', cat: x.cat, e: gsBcCat(x.cat)[0], text: x.text || '', dur: x.dur || 0, voice: x.voice ? x.voice.id : '', by: u ? u.name + ' · ' + (u.phone || '') : '', role: x.role, at: x.createdAt, to: (x.to || []).length, heard: (x.heard || []).length, reports: (x.reports || []).map((r) => r.why || '🚩'), removed: x.removed || null };
   }));
+});
+// 📝 v492: the people's complaints of one panchayat, inside its admin card (with delete)
+const GS_ST_EN = { new: '🆕 New', seen: '👀 Seen', assigned: '👷 Assigned', working: '🔧 Working', solved: '✅ Solved', rejected: '❌ Rejected' };
+app.get('/admin/api/gs/:id/complaints', adminAuth, (req, res) => {
+  const p = gsP(req.params.id); if (!p) return res.status(404).json({ error: 'Not found.' });
+  res.json(db.gsComplaints.filter((c) => c.pid === p.id).sort((a, b) => b.createdAt - a.createdAt).slice(0, 500).map((c) => { const u = userById(c.userId), k = GS_CATS[c.cat] || ['📝', c.cat, c.cat];
+    return { id: c.id, ref: c.ref, cat: k[0] + ' ' + k[2], text: c.text || '', status: c.status, st: GS_ST_EN[c.status] || c.status, ward: c.ward || '', house: c.house || '', by: u ? u.name + ' · ' + (u.phone || '') : '—', at: c.createdAt, upd: c.updatedAt, photo: !!c.photo, voice: !!c.voice, solvedPhoto: !!c.solvedPhoto, solvedVoice: !!c.solvedVoice, solvedNote: c.solvedNote || '', loc: c.loc || null }; }));
+});
+app.get('/admin/api/gs/cfile/:cid/:f', adminAuth, (req, res) => {
+  const c = db.gsComplaints.find((x) => x.id === req.params.cid), f = ['photo', 'voice', 'solvedPhoto', 'solvedVoice'].includes(req.params.f) && c ? c[req.params.f] : null; if (!f) return res.status(404).end();
+  res.setHeader('Content-Type', f.mime); res.setHeader('Cache-Control', 'private, max-age=3600'); const st = chatFileStream(f.id, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
+});
+app.delete('/admin/api/gs/complaints/:id', adminAuth, (req, res) => {
+  const c = db.gsComplaints.find((x) => x.id === req.params.id); if (!c) return res.status(404).json({ error: 'Not found.' });
+  const files = [c.photo, c.voice, c.solvedPhoto, c.solvedVoice].filter(Boolean); db.gsComplaints = db.gsComplaints.filter((x) => x.id !== c.id);
+  try { audit(req.admin, 'gs-complaint-delete', c.ref, (c.text || '').slice(0, 60)); } catch { }
+  save(); for (const f of files) deleteChatFile(f.id).catch?.(() => {}); io.to('user:' + c.userId).emit('gs:upd', { id: c.id, deleted: true });
+  res.json({ ok: true });
 });
 app.get('/admin/api/gs/bc/:id/voice', adminAuth, (req, res) => {
   const bc = db.gsBc.find((x) => x.id === req.params.id); if (!bc || !bc.voice) return res.status(404).end();
