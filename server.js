@@ -506,7 +506,8 @@ function vaSayOf(u, fromUser, m, g) {
   const en = k ? (g ? who + ' in ' + g.name : who) + ' ' + VA_KIND[k][2] : g ? who + ' in ' + g.name : 'Message from ' + who;
   return { say, sayEn: en, lang: L, audio: isVoice && m.file.size < 3 * 1048576 ? PUB() + '/api/va/' + m.file.id + '?s=' + vaSig(m.file.id) : '' };
 }
-function voiceAlerts(fromUser, m) { // returns the ids that got a spoken alert (they need no second notification)
+function voiceAlerts(fromUser, m) { try { return voiceAlerts0(fromUser, m); } catch (e) { console.error('[voice-alert]', e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e); return new Set(); } } // v498: never blocks a message
+function voiceAlerts0(fromUser, m) { // returns the ids that got a spoken alert (they need no second notification)
   const done = new Set(); if (m.type === 'system' || m.type === 'call' || m.call || m.self) return done;
   const g = m.group ? groupById(m.group) : null, chat = g ? 'g:' + g.id : fromUser.id;
   const ids = g ? g.members.map((x) => x.id).filter((id) => id !== fromUser.id) : [m.to];
@@ -2608,7 +2609,10 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 497;
+const MAATA_VERSION = 498;
+// v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
+process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
+process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -3214,7 +3218,8 @@ app.post('/api/chat/upload', auth, express.raw({ type: () => true, limit: '16mb'
   try { await saveChatFile(id, req.body, mime); } catch (e) { console.error('[chat file]', e.message); return res.status(500).json({ error: 'Could not save the file. Try again.' }); }
   const viewOnce = req.query.once === '1' && (type === 'image' || type === 'video');
   const file = { id, name, mime, size: req.body.length, ...(req.query.voice === '1' ? { voice: true } : {}), ...(req.query.sticker === '1' && type === 'image' ? { sticker: true } : {}), ...(Number(req.query.dur) > 0 ? { duration: Math.round(Number(req.query.dur)) } : {}) };
-  const m = deliverMessage(req.user, ok.target, { type, text: viewOnce ? '' : String(req.query.caption || '').trim().slice(0, 1000), file, ...(viewOnce ? { viewOnce: true, openedBy: {} } : {}) }, String(req.query.sid || '') || null);
+  let m; try { m = deliverMessage(req.user, ok.target, { type, text: viewOnce ? '' : String(req.query.caption || '').trim().slice(0, 1000), file, ...(viewOnce ? { viewOnce: true, openedBy: {} } : {}) }, String(req.query.sid || '') || null); }
+  catch (e) { console.error('[upload]', e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e); return res.status(500).json({ error: 'Could not send the file: ' + String(e && e.message || e).slice(0, 80) }); }
   res.json({ message: m });
 });
 
@@ -3274,7 +3279,8 @@ app.post('/api/chat/upload-done', auth, async (req, res) => {
   const ok = canMessage(req.user, u.to);
   if (ok.error) { r2Delete(u.fileId); return res.status(400).json({ error: ok.error }); }
   const file = { id: u.fileId, name: u.name, mime: u.mime, size: realSize, ...(u.voice ? { voice: true } : {}), ...(u.dur ? { duration: u.dur } : {}), ...(u.sticker ? { sticker: true } : {}) };
-  const m = deliverMessage(req.user, ok.target, { type: u.kind, text: u.caption, file, ...(u.once ? { viewOnce: true, openedBy: {} } : {}) }, String(req.body.sid || '') || null);
+  let m; try { m = deliverMessage(req.user, ok.target, { type: u.kind, text: u.caption, file, ...(u.once ? { viewOnce: true, openedBy: {} } : {}) }, String(req.body.sid || '') || null); }
+  catch (e) { console.error('[upload-done]', e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e); return res.status(500).json({ error: 'Could not send the file: ' + String(e && e.message || e).slice(0, 80) }); }
   res.json({ message: m });
 });
 setInterval(() => { for (const [k, u] of pendingUploads) if (u.exp < now()) { pendingUploads.delete(k); r2Delete(u.fileId); } }, 3600_000);
@@ -11981,6 +11987,9 @@ loadDb()
     if (dups.length) console.log('[phones] same number registered twice (delete one in the admin panel): ' + dups.join(' | '));
   })
   .then(() => { cleanStatuses(); cleanExpiredMessages(); return setupPush().catch((e) => console.error('[push] setup failed', e.message)); })
+  .then(() => { // v498: a route error answers with a clear message (JSON) instead of an empty "Something went wrong"
+    app.use((err, req, res, next) => { console.error('[route-error]', req.method, req.path, err && err.stack ? err.stack.split('\n').slice(0, 4).join(' | ') : err); if (res.headersSent) return next(err); res.status(err && err.status && err.status < 500 ? err.status : 500).json({ error: 'Server error' + (err && err.message ? ': ' + String(err.message).slice(0, 90) : '') + '. Try again.' }); });
+  })
   .then(() => server.listen(PORT, () => { console.log(`Maata running on http://localhost:${PORT}  (admin: /admin)`); setTimeout(reelsQueueOld, 45000); }))
   .catch((e) => {
     console.error('[db] Could not connect to MongoDB. Check MONGODB_URI, the database password, and Network Access (allow 0.0.0.0/0).');
