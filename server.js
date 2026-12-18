@@ -2575,7 +2575,7 @@ app.put('/api/prefs', auth, (req, res) => {
   }
   if (Array.isArray(b.favs)) req.user.favs = b.favs.map(String).slice(0, 500);
   if (Array.isArray(b.muted)) req.user.muted = b.muted.map(String).slice(0, 500);
-  if (Array.isArray(b.voiceAlerts)) req.user.voiceAlerts = [...new Set(b.voiceAlerts.map(String))].slice(0, 300); // v496 🔊
+  if (Array.isArray(b.voiceAlerts)) { req.user.voiceAlerts = [...new Set(b.voiceAlerts.map(String))].slice(0, 300); console.log('[voice-alert] ' + req.user.name + ' ' + String(req.user.phone || '').slice(-4) + ' now has ' + req.user.voiceAlerts.length + ' chat(s) on'); } // v496 🔊 (v501: logged)
   if (Array.isArray(b.stickers)) req.user.stickers = b.stickers.map(String).filter((x) => /^[\w-]{8,64}$/.test(x)).slice(-60);
   save();
   res.json({ quickReplies: req.user.quickReplies || [], lists: req.user.lists || [], favs: req.user.favs || [], stickers: req.user.stickers || [], voiceAlerts: req.user.voiceAlerts || [], muted: req.user.muted || [] });
@@ -2609,7 +2609,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 500;
+const MAATA_VERSION = 501;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
