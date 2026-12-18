@@ -2609,7 +2609,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 504;
+const MAATA_VERSION = 505;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -5688,7 +5688,7 @@ app.get('/api/home/quick', auth, (req, res) => {
     shop: bizIds.length > 0, orders: bizIds.length ? db.orders.filter((o) => bizIds.includes(o.bizId) && o.status === 'PLACED').length : 0,
     captain: !!(drv && drv.status === 'approved'), online: !!(drv && drv.online),
     pro: !!(pro && pro.status === 'approved'),
-    school: (() => { if (!featOn('school')) return null; const m = schMine(u); if (!(m.own.length || m.staff.length || m.kids.length || m.ask.length)) return null; const lm = db.schMsgs.slice().reverse().find((x) => x.sent && (x.to || []).some((r) => r.u === u.id)), lr = lm ? lm.to.find((r) => r.u === u.id) : null; return { role: m.own.length ? 'principal' : m.staff.length ? m.staff[0].role : 'parent', unread: m.unread, ask: m.ask.length, name: (m.own[0] || m.staff[0] || m.kids[0] || {}).name || (m.kids[0] || {}).school || '', school: (m.own[0] || m.staff[0] || {}).name || (m.kids[0] || {}).school || '', last: lm ? { id: lm.id, t: (lr && lr.t) || (lm.v ? schVT(lm.v, vLang(u)) : '') || lm.text || lm.title || '🔊', at: lm.sendAt || lm.at, kind: lm.kind, unread: !(lm.heard || []).includes(u.id) } : null }; })(),
+    school: (() => { if (!featOn('school')) return null; const m = schMine(u); if (!(m.own.length || m.staff.length || m.kids.length || m.ask.length)) return null; const lm = db.schMsgs.slice().reverse().find((x) => x.sent && (x.to || []).some((r) => r.u === u.id) && schAlive(x.sid)), lr = lm ? lm.to.find((r) => r.u === u.id) : null; return { role: m.own.length ? 'principal' : m.staff.length ? m.staff[0].role : 'parent', unread: m.unread, ask: m.ask.length, name: (m.own[0] || m.staff[0] || m.kids[0] || {}).name || (m.kids[0] || {}).school || '', school: (m.own[0] || m.staff[0] || {}).name || (m.kids[0] || {}).school || '', last: lm ? { id: lm.id, t: (lr && lr.t) || (lm.v ? schVT(lm.v, vLang(u)) : '') || lm.text || lm.title || '🔊', at: lm.sendAt || lm.at, kind: lm.kind, unread: !(lm.heard || []).includes(u.id) } : null }; })(),
     jobsNew: (db.jobs || []).filter((j) => j.status === 'open' && j.by !== u.id && j.createdAt > since).length,
     gs: (() => { if (!featureFlags().gramaSeva) return null; const off = gsOfficial(u); return { joined: !!(u.gs && u.gs.pid), official: off ? off.m.role : '', newCount: off ? db.gsComplaints.filter((c) => c.pid === off.p.id && ['new', 'reopened'].includes(c.status) && gsIsTeam(u, c)).length : 0, mineOpen: db.gsComplaints.filter((c) => c.userId === u.id && c.status !== 'solved').length }; })(),
   });
@@ -10139,7 +10139,7 @@ function schMine(u) { // everything the app needs to show the 🏫 School area
     staff: staff.map(({ m, s }) => ({ ...schOut(s), role: m.role, cls: m.cls || [], status: m.status, busId: m.busId || '' })),
     kids: kids.filter((k) => schConsented(u, k.sid)).map((k) => schKidOut(k)),
     ask: pend.map((sid) => { const s = sch(sid); return { sid, name: s.name, place: s.village, kids: kids.filter((k) => k.sid === sid).map((k) => k.name + ' (' + k.cls + ')') }; }),
-    unread: db.schMsgs.filter((m) => (m.to || []).some((r) => r.u === u.id) && !(m.heard || []).includes(u.id) && m.sent).length,
+    unread: db.schMsgs.filter((m) => (m.to || []).some((r) => r.u === u.id) && !(m.heard || []).includes(u.id) && m.sent && schAlive(m.sid)).length,
   };
 }
 function schOut(s, full) {
@@ -10399,7 +10399,7 @@ app.post('/api/sch/:sid/fees', auth, (req, res) => {
 });
 app.get('/api/sch/inbox', auth, (req, res) => { // parent / teacher: my messages (newest first)
   if (!schOn(res)) return; const u = req.user, sid = String(req.query.sid || '');
-  res.json(db.schMsgs.filter((m) => m.sent && (!sid || m.sid === sid) && (m.to || []).some((r) => r.u === u.id)).slice(-80).reverse().map((m) => schMsgOut(m, u)));
+  res.json(db.schMsgs.filter((m) => m.sent && (!sid || m.sid === sid) && (m.to || []).some((r) => r.u === u.id) && schAlive(m.sid)).slice(-80).reverse().map((m) => schMsgOut(m, u)));
 });
 app.get('/api/sch/:sid/sent', auth, (req, res) => { if (!schOn(res)) return; const c = schCtx(req, res); if (!c) return; res.json(db.schMsgs.filter((m) => m.sid === c.s.id && (schIsHead(c.st) || m.by === req.user.id) && m.kind !== 'receipt').slice(-60).reverse().map((m) => schMsgOut(m, req.user))); });
 app.get('/api/sch/msg/:id', auth, (req, res) => {
@@ -10889,9 +10889,26 @@ setInterval(() => { for (const s of db.schools) if (s.status === 'approved') sch
 
 // ---- 🛡️ admin ----
 app.get('/admin/api/sch', adminAuth, (req, res) => res.json(db.schools.filter((s) => s.status !== 'removed').slice().reverse().map((s) => ({ ...schOut(s, true), featList: SCH_FEATS, photo: s.photo || '', owner: (userById(s.ownerId) || {}).name || '', ownerPhone: (userById(s.ownerId) || {}).phone || '', at: s.createdAt, msgs: db.schMsgs.filter((m) => m.sid === s.id).length }))));
+// v505: removing a school deletes ALL its data — students, staff, voice messages, fees, attendance, salaries, daybook…
+// (before, only the school was hidden and its old messages stayed in parents' / principal's message list)
+const SCH_DATA = ['schStudents', 'schStaff', 'schMsgs', 'schPay', 'schAtt', 'schLeave', 'schComp', 'schSal', 'schAdv', 'schBook', 'schTAtt'];
+function schPurge(s) {
+  let n = 0; const ppl = new Set([s.ownerId]);
+  for (const m of db.schStaff.filter((x) => x.sid === s.id)) if (m.userId) ppl.add(m.userId);
+  for (const m of db.schMsgs.filter((x) => x.sid === s.id)) for (const r of m.to || []) ppl.add(r.u);
+  for (const c of SCH_DATA) { if (!Array.isArray(db[c])) continue; const before = db[c].length; db[c] = db[c].filter((x) => x.sid !== s.id); n += before - db[c].length; }
+  s.buses = []; s.fee = null; s.trips = 0; save();
+  for (const id of ppl) if (id) io.to('user:' + id).emit('sch:me', {}); // their School screen refreshes
+  return n;
+}
+setTimeout(() => { // schools removed before v505 still have their data — clear it once
+  let n = 0; for (const s of db.schools.filter((x) => x.status === 'removed')) if (SCH_DATA.some((c) => (db[c] || []).some((x) => x.sid === s.id))) n += schPurge(s);
+  if (n) console.log('[school] removed schools: ' + n + ' old records deleted');
+}, 15000);
+const schAlive = (sid) => { const s = sch(sid); return !!(s && s.status !== 'removed'); };
 app.post('/admin/api/sch/:id', adminAuth, (req, res) => {
   const s = sch(req.params.id); if (!s) return res.status(404).json({ error: 'Not found.' }); const act = String(req.body?.act || '');
-  if (act === 'approve') { s.status = 'approved'; s.approvedAt = now(); s.reason = ''; } else if (act === 'reject') { s.status = 'rejected'; s.reason = clip(req.body.reason, 160); } else if (act === 'suspend') { s.status = 'suspended'; s.reason = clip(req.body.reason, 160); } else if (act === 'remove') s.status = 'removed'; else if (act === 'feats') { const f = req.body.feats || {}; s.feats = Object.fromEntries(Object.keys(SCH_FEATS).map((k) => [k, k in f ? !!f[k] : schF(s, k)])); audit(req.admin, 'school-options', s.name, Object.keys(s.feats).filter((k) => s.feats[k]).join(',')); save(); schFeeSync(s); for (const u of [userById(s.ownerId), ...db.schStaff.filter((m) => m.sid === s.id && m.userId).map((m) => userById(m.userId))]) if (u) io.to('user:' + u.id).emit('sch:me', {}); return res.json({ ok: true, feats: s.feats }); } else return res.status(400).json({ error: 'Unknown action.' });
+  if (act === 'approve') { s.status = 'approved'; s.approvedAt = now(); s.reason = ''; } else if (act === 'reject') { s.status = 'rejected'; s.reason = clip(req.body.reason, 160); } else if (act === 'suspend') { s.status = 'suspended'; s.reason = clip(req.body.reason, 160); } else if (act === 'remove') { s.status = 'removed'; s.removedAt = now(); const n = schPurge(s); audit(req.admin, 'school-purge', s.name, n + ' records deleted'); } else if (act === 'feats') { const f = req.body.feats || {}; s.feats = Object.fromEntries(Object.keys(SCH_FEATS).map((k) => [k, k in f ? !!f[k] : schF(s, k)])); audit(req.admin, 'school-options', s.name, Object.keys(s.feats).filter((k) => s.feats[k]).join(',')); save(); schFeeSync(s); for (const u of [userById(s.ownerId), ...db.schStaff.filter((m) => m.sid === s.id && m.userId).map((m) => userById(m.userId))]) if (u) io.to('user:' + u.id).emit('sch:me', {}); return res.json({ ok: true, feats: s.feats }); } else return res.status(400).json({ error: 'Unknown action.' });
   audit(req.admin, 'school-' + act, s.name, s.reason || ''); save();
   const u = userById(s.ownerId); if (u && (act === 'approve' || act === 'reject')) { const ok = act === 'approve'; pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🏫 ' + s.name, body: ok ? '✅ Your school is approved on Maata' : '❌ Not approved: ' + s.reason, tag: 'sch-ok-' + s.id, url: '/?sch=1', ...vPick(u, ok ? { te: s.name + ' మాట స్కూల్ లో ఆమోదం పొందింది. ఇప్పుడు విద్యార్థుల లిస్ట్ అప్‌లోడ్ చేయండి.', hi: s.name + ' को माटा स्कूल में मंज़ूरी मिल गई। अब छात्रों की सूची अपलोड करें।', en: s.name + ' is approved on Maata School. Now upload the students list.', kn: s.name + ' ಮಾಟಾ ಶಾಲೆಯಲ್ಲಿ ಅನುಮೋದನೆ ಪಡೆದಿದೆ. ಈಗ ವಿದ್ಯಾರ್ಥಿಗಳ ಪಟ್ಟಿ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.', ta: s.name + ' மாட்டா பள்ளியில் அங்கீகரிக்கப்பட்டது. இப்போது மாணவர் பட்டியலை பதிவேற்றுங்கள்.' } : { te: s.name + ' ఆమోదం పొందలేదు. కారణం యాప్‌లో చూడండి.', hi: s.name + ' को मंज़ूरी नहीं मिली। कारण ऐप में देखें।', en: s.name + ' was not approved. See the reason in the app.', kn: s.name + ' ಅನುಮೋದನೆ ಪಡೆದಿಲ್ಲ. ಕಾರಣ ಆ್ಯಪ್‌ನಲ್ಲಿ ನೋಡಿ.', ta: s.name + ' அங்கீகரிக்கப்படவில்லை. காரணத்தை செயலியில் பாருங்கள்.' }), audio: '' }, { urgency: 'high', ttl: 86400 }).catch(() => {}); io.to('user:' + u.id).emit('sch:me', {}); }
   res.json({ ok: true });
