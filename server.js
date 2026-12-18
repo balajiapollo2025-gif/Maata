@@ -2566,7 +2566,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 494;
+const MAATA_VERSION = 495;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
@@ -3290,7 +3290,7 @@ function groupView(viewer, g, extra = {}) {
     members: g.members.map((x) => { const u = userById(x.id); return { id: x.id, name: u ? saved.get(x.id) || u.name : 'Deleted user', phone: u ? u.phone : '', role: x.role, lang: u ? u.lang || null : null }; }),
     settings: g.settings, createdBy: g.createdBy, createdAt: g.createdAt, inContacts: true, online: false,
     community: g.communityId && db.communities.find((x) => x.id === g.communityId) ? { id: g.communityId, name: db.communities.find((x) => x.id === g.communityId).name, announce: !!g.isAnnounce } : null,
-    ...(me2 && me2.role === 'admin' ? { invite: g.invite } : {}),
+    ...(me2 && me2.role === 'admin' ? { invite: g.invite, pending: (g.pending || []).map((x) => { const u = userById(x.id); return u ? { id: x.id, name: saved.get(x.id) || u.name, phone: u.phone, at: x.at } : null; }).filter(Boolean) } : {}),
     activeCall: c ? { id: c.id, kind: c.kind, count: c.parts.size } : null,
     lastMessage: null, unread: 0, ...extra,
   };
@@ -3344,8 +3344,12 @@ app.put('/api/groups/:id', auth, (req, res) => {
   if (b.name !== undefined) { const n = String(b.name).trim().slice(0, 60); if (n && n !== g.name) { g.name = n; sysMsg(g, req.user, req.user.name + ' changed the group name to "' + n + '"'); } }
   if (b.description !== undefined) { g.description = String(b.description).trim().slice(0, 500); sysMsg(g, req.user, req.user.name + ' changed the group description'); }
   if (b.settings && admin) {
-    for (const k of ['onlyAdminsMessage', 'onlyAdminsEdit', 'onlyAdminsAdd']) if (typeof b.settings[k] === 'boolean' && g.settings[k] !== b.settings[k]) {
+    for (const k of ['onlyAdminsMessage', 'onlyAdminsEdit', 'onlyAdminsAdd', 'approveJoin']) if (typeof b.settings[k] === 'boolean' && !!g.settings[k] !== b.settings[k]) {
       g.settings[k] = b.settings[k];
+      if (k === 'approveJoin') { // v495: like WhatsApp — "Approve new members"; turning it off lets everyone who asked in
+        if (!b.settings[k] && (g.pending || []).length) { for (const x of g.pending) if (!gMember(g, x.id) && userById(x.id) && g.members.length < GROUP_MAX) { g.members.push({ id: x.id, role: 'member', joinedAt: now(), via: 'link' }); joinGroupRoom(x.id, g.id); } g.pending = []; }
+        sysMsg(g, req.user, req.user.name + (b.settings[k] ? ' turned on admin approval to join this group' : ' turned off admin approval to join this group')); continue;
+      }
       sysMsg(g, req.user, req.user.name + (k === 'onlyAdminsMessage' ? (b.settings[k] ? ' allowed only admins to send messages' : ' allowed all members to send messages') : k === 'onlyAdminsAdd' ? (b.settings[k] ? ' allowed only admins to add members' : ' allowed all members to add members') : (b.settings[k] ? ' allowed only admins to edit group info' : ' allowed all members to edit group info')));
     }
   }
@@ -3389,6 +3393,12 @@ app.post('/api/groups/join', auth, (req, res) => {
   if (!g) return res.status(404).json({ error: 'This invite link is not valid any more.' });
   if (!gMember(g, req.user.id)) {
     if (g.members.length >= GROUP_MAX) return res.status(400).json({ error: 'This group is full.' });
+    if (g.settings.approveJoin) { // v495: an admin must approve
+      g.pending = g.pending || []; if (!g.pending.some((x) => x.id === req.user.id)) { g.pending.push({ id: req.user.id, at: now() }); g.pending = g.pending.slice(-200); save();
+        for (const a of g.members.filter((x) => x.role === 'admin')) { const au = userById(a.id); if (!au) continue; io.to('user:' + a.id).emit('group:pending', { id: 'g:' + g.id, name: g.name, who: req.user.name }); try { pushTo(au, { title: g.name, body: req.user.name + ' asked to join the group', tag: 'gpend-' + g.id, url: '/?chat=g:' + g.id }); } catch {} }
+        groupChanged(g); }
+      return res.json({ pending: true, name: g.name });
+    }
     g.members.push({ id: req.user.id, role: 'member', joinedAt: now(), via: 'link' }); joinGroupRoom(req.user.id, g.id);
     sysMsg(g, req.user, req.user.name + ' joined using the invite link'); save(); groupChanged(g);
   }
@@ -3397,7 +3407,22 @@ app.post('/api/groups/join', auth, (req, res) => {
 app.get('/api/groups/preview/:code', auth, (req, res) => {
   const g = db.groups.find((x) => x.invite === req.params.code);
   if (!g) return res.status(404).json({ error: 'This invite link is not valid any more.' });
-  res.json({ name: g.name, memberCount: g.members.length, description: g.description || '', member: gMember(g, req.user.id) });
+  res.json({ name: g.name, memberCount: g.members.length, description: g.description || '', member: gMember(g, req.user.id), approve: !!g.settings.approveJoin, asked: (g.pending || []).some((x) => x.id === req.user.id) });
+});
+app.post('/api/groups/:id/pending/:uid', auth, (req, res) => { // v495: admin approves / rejects a join request
+  const g = groupFor(req, res, true); if (!g) return; const uid = req.params.uid, i = (g.pending || []).findIndex((x) => x.id === uid);
+  if (i < 0) return res.status(404).json({ error: 'This request is no longer pending.' }); g.pending.splice(i, 1); const u = userById(uid);
+  if (req.body?.ok && u && !gMember(g, uid)) {
+    if (g.members.length >= GROUP_MAX) return res.status(400).json({ error: 'This group is full.' });
+    g.members.push({ id: uid, role: 'member', joinedAt: now(), via: 'link', addedBy: req.user.id }); joinGroupRoom(uid, g.id);
+    sysMsg(g, req.user, req.user.name + ' approved ' + u.name + ' to join');
+    try { pushTo(u, { title: g.name, body: 'Your request to join was approved', tag: 'gjoin-' + g.id, url: '/?chat=g:' + g.id }); } catch {}
+  }
+  save(); groupChanged(g); res.json(groupView(req.user, g));
+});
+app.get('/api/groups/:id/qr', auth, async (req, res) => { // v495: the group link as a QR picture (admins), high error-correction so the Maata logo can sit in the middle
+  const g = groupFor(req, res, true); if (!g) return; const link = (process.env.APP_ORIGIN || ('https://' + req.headers.host)).replace(/\/$/, '') + '/#join=' + g.invite;
+  try { res.json({ link, png: await QRCode.toDataURL(link, { margin: 2, width: 520, errorCorrectionLevel: 'H', color: { dark: '#0A2E36', light: '#FFFFFF' } }) }); } catch { res.status(500).json({ error: 'Could not make the QR code.' }); }
 });
 app.post('/api/groups/:id/photo', auth, express.raw({ type: ['image/*'], limit: '3mb' }), async (req, res) => {
   const g = groupFor(req, res); if (!g) return;
