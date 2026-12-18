@@ -2609,7 +2609,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 503;
+const MAATA_VERSION = 504;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -9178,7 +9178,7 @@ app.post('/api/ls/me/provider/submit', auth, (req, res) => {
   const p = lsProv(req.user.id); if (!p) return res.status(400).json({ error: 'Fill your details first.' });
   const b = req.body || {}, miss = [];
   if (!p.cats.length) miss.push('what work you do'); if (!p.area || p.area.lat == null) miss.push('your area (tap “Use my location”)'); if (!p.face) miss.push('your face photo');
-  if (!(p.prices || []).length && !p.visit) miss.push('your prices'); if (!p.idDoc?.fid) miss.push('your ID photo');
+  if (!p.idDoc?.fid) miss.push('your ID photo'); // v504: prices are no longer asked in the form (v467: agreed after seeing the work; visit charge optional, events have none) — so they are not required here either
   if (miss.length) return res.status(400).json({ error: 'Please add: ' + miss.join(', ') + '.' });
   const last4 = String(b.last4 || '').replace(/\D/g, ''); if (last4.length !== 4) return res.status(400).json({ error: 'Type the last 4 digits of your ID number.' });
   p.idDoc = { ...p.idDoc, kind: ['aadhaar', 'voter', 'dl', 'pan', 'other'].includes(b.kind) ? b.kind : 'other', last4 };
