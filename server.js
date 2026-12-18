@@ -579,7 +579,7 @@ app.get('/manifest.webmanifest', (req, res) => {
     shortcuts: [{ name: 'Maata AI', url: '/#chat=ai', icons: [{ src: '/icons/icon-192.png?v=5', sizes: '192x192' }] }, { name: 'Status', url: '/#tab=status', icons: [{ src: '/icons/icon-192.png?v=5', sizes: '192x192' }] }],
   });
 });
-const ICON_FILES = ['icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'badge-96.png', 'maata-logo.png', 'menu-icons.png', 'menu-auto.png', 'menu-settings.png', 'menu-secure.png', 'menu-communities.png', 'gs-lady.png', 'ls-mangala.webp', 'menu-captain.webp', 'ls-purohit.webp', 'ls-catering.webp', 'ls-tent.webp', 'ls-sound.webp', 'ls-photo.webp', 'ls-decor.webp', 'ls-beauty.webp', 'ls-plumber.webp', 'ls-electrician.webp', 'ls-carpenter.webp', 'ls-painter.webp', 'ls-ac.webp', 'ls-fridge.webp', 'ls-washing.webp', 'ls-dth.webp', 'ls-ro.webp', 'ls-tv.webp', 'ls-bike.webp', 'ls-car.webp'];
+const ICON_FILES = ['icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'badge-96.png', 'maata-logo.png', 'menu-icons.png', 'menu-auto.png', 'menu-settings.png', 'menu-secure.png', 'menu-communities.png', 'gs-lady.png', 'ls-mangala.webp', 'ls-band.webp', 'menu-captain.webp', 'ls-purohit.webp', 'ls-catering.webp', 'ls-tent.webp', 'ls-sound.webp', 'ls-photo.webp', 'ls-decor.webp', 'ls-beauty.webp', 'ls-plumber.webp', 'ls-electrician.webp', 'ls-carpenter.webp', 'ls-painter.webp', 'ls-ac.webp', 'ls-fridge.webp', 'ls-washing.webp', 'ls-dth.webp', 'ls-ro.webp', 'ls-tv.webp', 'ls-bike.webp', 'ls-car.webp'];
 app.get('/icons/:f', (req, res) => {
   if (!ICON_FILES.includes(req.params.f)) return res.status(404).end();
   const p1 = path.join(PAGES, 'icons', req.params.f), p2 = path.join(PAGES, req.params.f);
@@ -2609,7 +2609,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 502;
+const MAATA_VERSION = 503;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -8985,6 +8985,7 @@ const LS_CATS = [
   ['photographer', 'events', '📸', 'Photography & Videography', 'ఫోటోగ్రఫీ & వీడియోగ్రఫీ', 3000, 50000, 0, 0, 'per event'], // v446: one service for photo + video (old 'videographer' merged in) ['videographer', 'events', '🎥', 'Videographer', 'వీడియోగ్రాఫర్', 5000, 40000, 0, 0, 'per event'],
   ['decoration', 'events', '🎊', 'Stage & Flower Decor', 'స్టేజ్ & పూల అలంకరణ', 2000, 50000, 0, 0, 'per event'], // v447: one service for stage + flower decoration (old 'flowers' merged in)
   ['mangala', 'events', '🎺', 'Mangala vaidyam', 'మంగళ వాయిద్యం', 5000, 30000, 0, 0, 'per event'],
+  ['band', 'events', '🥁', 'Drums / Band set', 'డప్పులు / బ్యాండ్ సెట్', 3000, 25000, 0, 0, 'per event'], // v503: dappu, tinmaar, band set with trumpets — weddings, processions, festivals, Ganesh immersion
   ['purohit', 'events', '🙏', 'Purohit / Pantulu', 'పురోహితులు / పంతులు', 1500, 10000, 0, 0, 'per function'], // v441: pelli, gruhapravesam, vratham, homam
   ['catering', 'events', '🍛', 'Catering / Cook', 'క్యాటరింగ్ / వంట మేస్త్రీ', 150, 500, 0, 0, 'per plate'],
   ['tent', 'events', '⛺', 'Tent house / Shamiana', 'టెంట్ హౌస్ / షామియానా', 3000, 25000, 0, 0, 'per event'],
@@ -8993,12 +8994,12 @@ const LS_CATS = [
   ['cleaning', 'other', '🧹', 'Home cleaning', 'ఇంటి క్లీనింగ్', 1000, 4000, 0, 90], ['pest', 'other', '🐜', 'Pest control', 'పెస్ట్ కంట్రోల్', 800, 3000, 0, 90],
   ['shifting', 'other', '🚚', 'Packers & shifting', 'ఇల్లు మార్చడం', 3000, 15000, 0, 0],
 ].map(([k, g, e, en, te, lo, hi, visit, remind, unit]) => ({ k, g, e, en, te, lo, hi, visit, remind, unit: unit || '' }));
-const LS_IMG = { mangala: '/icons/ls-mangala.webp', purohit: '/icons/ls-purohit.webp', catering: '/icons/ls-catering.webp', tent: '/icons/ls-tent.webp', sound: '/icons/ls-sound.webp', photographer: '/icons/ls-photo.webp', decoration: '/icons/ls-decor.webp', beauty: '/icons/ls-beauty.webp', plumber: '/icons/ls-plumber.webp', electrician: '/icons/ls-electrician.webp', carpenter: '/icons/ls-carpenter.webp', painter: '/icons/ls-painter.webp', ac: '/icons/ls-ac.webp', fridge: '/icons/ls-fridge.webp', washing: '/icons/ls-washing.webp', dth: '/icons/ls-dth.webp', ro: '/icons/ls-ro.webp', tv: '/icons/ls-tv.webp', bike: '/icons/ls-bike.webp', car: '/icons/ls-car.webp' }; // v440: a picture icon in place of the emoji (the emoji stays for titles and old phones)
+const LS_IMG = { mangala: '/icons/ls-mangala.webp', band: '/icons/ls-band.webp', purohit: '/icons/ls-purohit.webp', catering: '/icons/ls-catering.webp', tent: '/icons/ls-tent.webp', sound: '/icons/ls-sound.webp', photographer: '/icons/ls-photo.webp', decoration: '/icons/ls-decor.webp', beauty: '/icons/ls-beauty.webp', plumber: '/icons/ls-plumber.webp', electrician: '/icons/ls-electrician.webp', carpenter: '/icons/ls-carpenter.webp', painter: '/icons/ls-painter.webp', ac: '/icons/ls-ac.webp', fridge: '/icons/ls-fridge.webp', washing: '/icons/ls-washing.webp', dth: '/icons/ls-dth.webp', ro: '/icons/ls-ro.webp', tv: '/icons/ls-tv.webp', bike: '/icons/ls-bike.webp', car: '/icons/ls-car.webp' }; // v440: a picture icon in place of the emoji (the emoji stays for titles and old phones)
 for (const c of LS_CATS) if (LS_IMG[c.k]) c.img = LS_IMG[c.k] + '?v=458'; // v450: new clearer pictures — the ?v makes phones fetch them again (icons are cached 7 days)
 
 // v466: 💰 suggested jobs + usual prices for each service (filled in for the provider, who can change them),
 // the most a provider may ask as visit charge, and "package" services (events, beauty) that have no visit charge.
-const LS_PKG = new Set(['beauty', 'photographer', 'decoration', 'mangala', 'purohit', 'catering', 'tent', 'sound']);
+const LS_PKG = new Set(['beauty', 'photographer', 'decoration', 'mangala', 'band', 'purohit', 'catering', 'tent', 'sound']);
 const LS_VMAX = { electrician: 300, plumber: 300, carpenter: 300, painter: 300, ac: 300, fridge: 300, washing: 300, tv: 300, ro: 300, dth: 300, bike: 200, car: 500, puncture: 100, towing: 500 };
 const LS_JOBS = {
   ac: [['AC service (cleaning)', 400, 700], ['Gas filling', 2000, 3500], ['New AC fitting', 1200, 1800], ['AC removal', 500, 800], ['PCB repair', 1500, 4000]],
@@ -9017,6 +9018,7 @@ const LS_JOBS = {
   towing: [['Bike towing (city)', 500, 1200], ['Car towing (city)', 1500, 3500]],
   beauty: [['Threading', 30, 60], ['Facial', 300, 1500], ['Hair cut', 150, 500], ['Party makeup', 1500, 4000], ['Bridal makeup', 5000, 25000]],
   mangala: [['Small team (2–3 people)', 3000, 6000], ['Full team (5–7 people)', 8000, 20000], ['Procession (extra)', 2000, 5000]],
+  band: [['Dappu / drums team', 3000, 8000], ['Band set (full team)', 8000, 25000], ['Marriage procession / baraat', 5000, 15000], ['Festival / Ganesh immersion', 5000, 20000], ['Extra hour', 1000, 3000]],
   purohit: [['Satyanarayana vratham', 1500, 3000], ['Gruhapravesam', 3000, 7000], ['Marriage', 7000, 25000], ['Abdikam / taddinam', 1500, 4000]],
   catering: [['Tiffin (per plate)', 60, 120], ['Veg meals (per plate)', 150, 300], ['Non-veg meals (per plate)', 250, 500], ['Cook only (per day)', 3000, 10000]],
   tent: [['Small (50 chairs)', 3000, 6000], ['Medium', 8000, 15000], ['Big pandal', 20000, 50000], ['Chair (each)', 10, 15]],
