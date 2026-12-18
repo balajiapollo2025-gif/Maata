@@ -373,13 +373,14 @@ const TEST_SAY = { shop: { en: 'Test. New order from Maata. Please accept the or
   ride: { en: 'Test. New delivery for you from Maata.', te: 'ఇది టెస్ట్. మీకు కొత్త డెలివరీ వచ్చింది.', hi: 'यह टेस्ट है. आपके लिए नई डिलीवरी है.' } };
 TEST_SAY.gsbc = { en: 'Test. The sarpanch of your village has posted a new announcement.', te: 'ఇది టెస్ట్. మీ గ్రామ సర్పంచ్ గారు కొత్త నోటిఫికేషన్ పెట్టారు. ఈ మాట వినిపిస్తే, సర్పంచ్ ప్రకటనలు మీకు వినిపిస్తాయి.' }; // v375
 TEST_SAY.gsnew = { en: 'Test. New complaint in Grama Seva. Street light problem.', te: 'ఇది టెస్ట్. గ్రామ సేవ లో కొత్త ఫిర్యాదు. వీధి దీపం సమస్య. ఈ మాట వినిపిస్తే, Maata మూసి ఉన్నా ఫిర్యాదులు మీకు వినిపిస్తాయి.' };
+TEST_SAY.chat = { en: 'Test. Message from Maata. This is how new messages will be read out, even when Maata is closed.', te: 'ఇది టెస్ట్. మాట నుండి మెసేజ్. Maata మూసి ఉన్నా కొత్త మెసేజ్‌లు ఇలాగే వినిపిస్తాయి.', hi: 'यह टेस्ट है. Maata का मैसेज. Maata बंद होने पर भी नए मैसेज ऐसे ही सुनाई देंगे.', kn: 'ಇದು ಪರೀಕ್ಷೆ. Maata ಇಂದ ಸಂದೇಶ. Maata ಮುಚ್ಚಿದ್ದರೂ ಹೊಸ ಸಂದೇಶಗಳು ಹೀಗೆ ಕೇಳಿಸುತ್ತವೆ.', ta: 'இது சோதனை. Maata இடமிருந்து செய்தி. Maata மூடியிருந்தாலும் புதிய செய்திகள் இப்படிக் கேட்கும்.' }; // v496
 const testOrderAt = new Map();
 app.post('/api/push/test-order', auth, (req, res) => {
   const u = req.user, kind = TEST_SAY[req.body?.kind] ? req.body.kind : 'shop';
   if (now() - (testOrderAt.get(u.id) || 0) < 20000) return res.status(429).json({ error: 'Wait a few seconds and try again.' });
   testOrderAt.set(u.id, now());
-  const lang = kind === 'gsbc' || kind === 'gsnew' ? 'te' : TEST_SAY[kind][u.lang] ? u.lang : 'en', android = !!(FCM && (u.fcmTokens || []).length);
-  setTimeout(() => pushTo(u, { type: 'order_alert', title: kind === 'gsnew' ? '🔊 టెస్ట్ · కొత్త ఫిర్యాదు' : kind === 'gsbc' ? '📢 టెస్ట్ · సర్పంచ్ ప్రకటన' : kind === 'job' ? '🔔 Test job' : kind === 'ride' ? '🛵 Test delivery' : '🛒 Test order', body: 'This is how Maata rings when Maata is closed', tag: 'order-test', url: '/',
+  const lang = kind === 'chat' ? vLang(u) : kind === 'gsbc' || kind === 'gsnew' ? 'te' : TEST_SAY[kind][u.lang] ? u.lang : 'en', android = !!(FCM && (u.fcmTokens || []).length);
+  setTimeout(() => pushTo(u, { type: 'order_alert', ...(kind === 'chat' ? { kind: 'gsbc', audio: '-' } : {}), title: kind === 'chat' ? '🔊 Test · Voice alert' : kind === 'gsnew' ? '🔊 టెస్ట్ · కొత్త ఫిర్యాదు' : kind === 'gsbc' ? '📢 టెస్ట్ · సర్పంచ్ ప్రకటన' : kind === 'job' ? '🔔 Test job' : kind === 'ride' ? '🛵 Test delivery' : '🛒 Test order', body: 'This is how Maata rings when Maata is closed', tag: 'order-test', url: '/',
     say: TEST_SAY[kind][lang], sayEn: TEST_SAY[kind].en, lang }, { urgency: 'high', ttl: 120 }).catch(() => {}), 10000);
   res.json({ ok: true, android });
 });
@@ -487,19 +488,59 @@ function previewOf(m) {
   if (m.type === 'call') return (m.call && m.call.kind === 'video' ? '🎥 Missed video call' : '📞 Missed voice call');
   return ({ image: '📷 Photo', video: '🎥 Video', audio: m.file && m.file.voice ? '🎤 Voice message' : '🎵 Audio', file: '📄 Document', contact: '👤 Contact', poll: '📊 Poll', event: '📅 Event', location: '📍 Location', gif: '🎞️ GIF', sticker: '💟 Sticker', product: '🛍️ Product', reel: '🎬 Reel' })[m.type] || 'New message';
 }
-function notifyOffline(fromUser, m) {
+// 🔊 v496: per-chat "Voice alert" — the person chose to HEAR new messages from this chat, even with Maata closed (Android reads it aloud)
+const VA_KIND = { image: ['ఫోటో పంపారు', 'फ़ोटो भेजी', 'sent a photo', 'ಫೋಟೋ ಕಳುಹಿಸಿದ್ದಾರೆ', 'புகைப்படம் அனுப்பினார்'], video: ['వీడియో పంపారు', 'वीडियो भेजा', 'sent a video', 'ವೀಡಿಯೊ ಕಳುಹಿಸಿದ್ದಾರೆ', 'வீடியோ அனுப்பினார்'],
+  voice: ['వాయిస్ మెసేజ్ పంపారు. వినండి.', 'वॉइस मैसेज भेजा. सुनिए.', 'sent a voice message. Listen.', 'ಧ್ವನಿ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದಾರೆ. ಕೇಳಿ.', 'குரல் செய்தி அனுப்பினார். கேளுங்கள்.'], audio: ['ఆడియో పంపారు', 'ऑडियो भेजा', 'sent an audio', 'ಆಡಿಯೋ ಕಳುಹಿಸಿದ್ದಾರೆ', 'ஆடியோ அனுப்பினார்'],
+  file: ['డాక్యుమెంట్ పంపారు', 'डॉक्यूमेंट भेजा', 'sent a document', 'ದಾಖಲೆ ಕಳುಹಿಸಿದ್ದಾರೆ', 'ஆவணம் அனுப்பினார்'], location: ['లొకేషన్ పంపారు', 'लोकेशन भेजी', 'sent a location', 'ಸ್ಥಳ ಕಳುಹಿಸಿದ್ದಾರೆ', 'இருப்பிடம் அனுப்பினார்'],
+  other: ['కొత్త మెసేజ్ పంపారు', 'नया मैसेज भेजा', 'sent a new message', 'ಹೊಸ ಸಂದೇಶ ಕಳುಹಿಸಿದ್ದಾರೆ', 'புதிய செய்தி அனுப்பினார்'] };
+const VA_LI = { te: 0, hi: 1, en: 2, kn: 3, ta: 4 };
+const vaSig = (fid) => crypto.createHmac('sha256', JWT_SECRET).update('va:' + fid).digest('hex').slice(0, 32);
+const vaLast = new Map(); // userId|chat → last spoken time (a burst of messages is read once, then normal notifications)
+function vaSayOf(u, fromUser, m, g) {
+  const L = vLang(u), i = VA_LI[L] ?? 2, saved = contactsOf(u).find((c) => c.id === fromUser.id), who = (saved ? saved.name : fromUser.name) || 'Maata';
+  const isVoice = m.type === 'audio' && m.file && m.file.voice, k = m.type === 'text' ? '' : isVoice ? 'voice' : VA_KIND[m.type] ? m.type : 'other';
+  const txt = m.type === 'text' && !m.viewOnce ? vTxt(String(m.text || '').replace(/https?:\/\/\S+/g, ' link ').replace(/\s+/g, ' ').trim().slice(0, 220), L) : '';
+  const head = g ? [g.name + ' గ్రూప్‌లో ' + who, g.name + ' ग्रुप में ' + who, who + ' in ' + g.name, g.name + ' ಗುಂಪಿನಲ್ಲಿ ' + who, g.name + ' குழுவில் ' + who][i]
+    : [who + ' నుండి మెసేజ్', who + ' का मैसेज', 'Message from ' + who, who + ' ಅವರಿಂದ ಸಂದೇಶ', who + ' இடமிருந்து செய்தி'][i];
+  const say = k ? (g ? head : who) + ' ' + VA_KIND[k][i] : head + (txt ? '. ' + txt : '');
+  const en = k ? (g ? who + ' in ' + g.name : who) + ' ' + VA_KIND[k][2] : g ? who + ' in ' + g.name : 'Message from ' + who;
+  return { say, sayEn: en, lang: L, audio: isVoice && m.file.size < 3 * 1048576 ? PUB() + '/api/va/' + m.file.id + '?s=' + vaSig(m.file.id) : '' };
+}
+function voiceAlerts(fromUser, m) { // returns the ids that got a spoken alert (they need no second notification)
+  const done = new Set(); if (m.type === 'system' || m.type === 'call' || m.call || m.self) return done;
+  const g = m.group ? groupById(m.group) : null, chat = g ? 'g:' + g.id : fromUser.id;
+  const ids = g ? g.members.map((x) => x.id).filter((id) => id !== fromUser.id) : [m.to];
+  for (const id of ids) {
+    const u = userById(id); if (!u || !(u.voiceAlerts || []).includes(chat) || (u.muted || []).includes(chat) || !hasPush(u)) continue;
+    const key = id + '|' + chat; if (now() - (vaLast.get(key) || 0) < 12000) continue; vaLast.set(key, now());
+    const v = vaSayOf(u, fromUser, m, g), saved = contactsOf(u).find((c) => c.id === fromUser.id);
+    // 'gsbc' + an audio link = the Android app says the line ONCE, then plays the voice note (no voice note: '-' → nothing to play)
+    pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🔊 ' + (g ? g.name : saved ? saved.name : fromUser.name), body: (g ? (saved ? saved.name : fromUser.name) + ': ' : '') + previewOf(m), tag: chat, url: '/#chat=' + chat, say: v.say, sayEn: v.sayEn, lang: v.lang, audio: v.audio || '-' }, { urgency: 'high', ttl: 600 }).catch(() => {});
+    done.add(id);
+  }
+  if (vaLast.size > 5000) for (const [k2, t] of vaLast) if (now() - t > 60000) vaLast.delete(k2);
+  return done;
+}
+app.get('/api/va/:fid', (req, res) => { // the voice note for the phone's alert player (signed link, voice notes only)
+  const fid = String(req.params.fid || ''), sig = String(req.query.s || '');
+  if (sig.length !== 32 || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(vaSig(fid)))) return res.status(404).end();
+  const m = db.messages.find((x) => x.file && x.file.id === fid && x.file.voice && !x.deleted); if (!m) return res.status(404).end();
+  const f = m.file; res.setHeader('Content-Type', f.mime || 'audio/webm'); res.setHeader('Content-Length', f.size); res.setHeader('Cache-Control', 'private, max-age=3600');
+  const st = chatFileStream(f.id, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
+});
+function notifyOffline(fromUser, m, skip) {
   if (!VAPID || m.type === 'system' || m.viewOnce) return;
   const body = m.viewOnce ? '① View once' : previewOf(m);
   if (m.group) {
     const g = groupById(m.group); if (!g) return;
     for (const x of g.members) {
-      if (x.id === fromUser.id || isOnline(x.id)) continue;
+      if (x.id === fromUser.id || isOnline(x.id) || (skip && skip.has(x.id))) continue;
       const u = userById(x.id); if (!u || (u.muted || []).includes('g:' + g.id)) continue;
       const saved = contactsOf(u).find((c) => c.id === fromUser.id);
       pushTo(u, { type: 'msg', title: g.name, body: (saved ? saved.name : fromUser.name) + ': ' + body, tag: 'g:' + g.id, url: '/#chat=g:' + g.id });
     }
   } else {
-    const u = userById(m.to); if (!u || isOnline(u.id) || (u.muted || []).includes(fromUser.id)) return;
+    const u = userById(m.to); if (!u || isOnline(u.id) || (u.muted || []).includes(fromUser.id) || (skip && skip.has(u.id))) return;
     const saved = contactsOf(u).find((c) => c.id === fromUser.id);
     pushTo(u, { type: 'msg', title: saved ? saved.name : fromUser.name + ' (' + fromUser.phone + ')', body, tag: fromUser.id, url: '/#chat=' + fromUser.id });
   }
@@ -2451,7 +2492,7 @@ function deliverMessage(fromUser, target, fields, exceptSocketId) {
     const m = { id: newId(), from: fromUser.id, to: target.id, group: g.id, ts: now(), status: anyOn ? 'delivered' : 'sent', readBy: {}, type: 'text', text: '', ...(ttl ? { expiresAt: now() + ttl * 1000 } : {}), ...fields };
     db.messages.push(m); save();
     (exceptSocketId ? io.to('grp:' + g.id).except(exceptSocketId) : io.to('grp:' + g.id)).emit('msg:new', m);
-    notifyOffline(fromUser, m);
+    notifyOffline(fromUser, m, voiceAlerts(fromUser, m));
     if (m.type !== 'system') feed('message', `${fromUser.name} → group ${g.name}: ${m.type === 'text' ? 'message' : m.type}`);
     return m;
   }
@@ -2464,7 +2505,7 @@ function deliverMessage(fromUser, target, fields, exceptSocketId) {
   const m = { id: newId(), from: fromUser.id, to: target.id, ts: now(), status: online2 ? 'delivered' : 'sent', ...(online2 ? { deliveredAt: now() } : {}), ...(ttl ? { expiresAt: now() + ttl * 1000 } : {}), type: 'text', text: '', ...fields };
   db.messages.push(m); save();
   io.to('user:' + target.id).emit('msg:new', m);
-  if (!online2) notifyOffline(fromUser, m);
+  { const va = voiceAlerts(fromUser, m); if (!online2) notifyOffline(fromUser, m, va); }
   (exceptSocketId ? io.to('user:' + fromUser.id).except(exceptSocketId) : io.to('user:' + fromUser.id)).emit('msg:new', m);
   feed('message', `${fromUser.name} → ${target.name}: ${m.type === 'text' ? 'message' : m.type}`);
   return m;
@@ -2522,7 +2563,7 @@ app.put('/api/me/settings-sync', auth, (req, res) => {
   if (JSON.stringify(cur).length > 80000) return res.status(413).json({ error: 'Too many settings.' });
   save(); res.json({ ok: true });
 });
-app.get('/api/prefs', auth, (req, res) => res.json({ quickReplies: req.user.quickReplies || [], lists: req.user.lists || [], favs: req.user.favs || [], stickers: req.user.stickers || [], muted: req.user.muted || [] }));
+app.get('/api/prefs', auth, (req, res) => res.json({ quickReplies: req.user.quickReplies || [], lists: req.user.lists || [], favs: req.user.favs || [], stickers: req.user.stickers || [], voiceAlerts: req.user.voiceAlerts || [], muted: req.user.muted || [] }));
 app.put('/api/prefs', auth, (req, res) => {
   const b = req.body || {};
   if (Array.isArray(b.quickReplies)) {
@@ -2533,9 +2574,10 @@ app.put('/api/prefs', auth, (req, res) => {
   }
   if (Array.isArray(b.favs)) req.user.favs = b.favs.map(String).slice(0, 500);
   if (Array.isArray(b.muted)) req.user.muted = b.muted.map(String).slice(0, 500);
+  if (Array.isArray(b.voiceAlerts)) req.user.voiceAlerts = [...new Set(b.voiceAlerts.map(String))].slice(0, 300); // v496 🔊
   if (Array.isArray(b.stickers)) req.user.stickers = b.stickers.map(String).filter((x) => /^[\w-]{8,64}$/.test(x)).slice(-60);
   save();
-  res.json({ quickReplies: req.user.quickReplies || [], lists: req.user.lists || [], favs: req.user.favs || [], stickers: req.user.stickers || [], muted: req.user.muted || [] });
+  res.json({ quickReplies: req.user.quickReplies || [], lists: req.user.lists || [], favs: req.user.favs || [], stickers: req.user.stickers || [], voiceAlerts: req.user.voiceAlerts || [], muted: req.user.muted || [] });
 });
 // GIF search through Tenor (set TENOR_KEY, or enable "Tenor API" on the same Google key)
 const TENOR_KEY = process.env.TENOR_KEY || process.env.GOOGLE_TRANSLATE_KEY || '';
@@ -2566,7 +2608,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 495;
+const MAATA_VERSION = 496;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
