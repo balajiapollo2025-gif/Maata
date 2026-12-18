@@ -2608,13 +2608,21 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 496;
+const MAATA_VERSION = 497;
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
   const prev = req.user.androidVer || ''; if (prev !== ver) { req.user.androidVer = ver; req.user.androidVerAt = now(); save(); }
   res.json({ prev });
 });
+const cErrHits = new Map(); // v497: phone / browser errors → Render log (look for "[client-error]")
+app.post('/api/client-error', express.json({ limit: '8kb' }), (req, res) => {
+  const ip = String(req.ip || ''), n = (cErrHits.get(ip) || 0) + 1; cErrHits.set(ip, n); if (cErrHits.size > 2000) cErrHits.clear(); if (n > 30) return res.json({ ok: true });
+  let who = ''; try { const t = String(req.headers.authorization || '').replace(/^Bearer /, ''); if (t) { const d = jwt.verify(t, JWT_SECRET); const u = userById(d.id || d.uid || d.sub); if (u) who = u.name + ' ' + String(u.phone || '').slice(-4); } } catch {}
+  const b = req.body || {}; console.warn('[client-error]', 'v' + (Number(b.v) || 0), clip(b.where, 20), '|', clip(b.msg, 300), '|', who, '|', clip(b.ua, 160), '\n', clip(b.stack, 800));
+  res.json({ ok: true });
+});
+setInterval(() => cErrHits.clear(), 3600000).unref?.();
 app.get('/api/version', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   let android = 0; for (const f of [path.join(PAGES, 'app-version.json'), path.join(__dirname, 'app-version.json')]) { try { android = JSON.parse(fs.readFileSync(f, 'utf8')).version || 0; break; } catch { /* next */ } }
