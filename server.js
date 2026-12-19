@@ -516,7 +516,7 @@ function voiceAlerts0(fromUser, m) { // returns the ids that got a spoken alert 
     const key = id + '|' + chat; if (now() - (vaLast.get(key) || 0) < 12000) continue; vaLast.set(key, now());
     const v = vaSayOf(u, fromUser, m, g), saved = contactsOf(u).find((c) => c.id === fromUser.id);
     // 'gsbc' + an audio link = the Android app says the line ONCE, then plays the voice note (no voice note: '-' → nothing to play)
-    pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🔊 ' + (g ? g.name : saved ? saved.name : fromUser.name), body: (g ? (saved ? saved.name : fromUser.name) + ': ' : '') + previewOf(m), tag: chat, url: '/#chat=' + chat, say: v.say, sayEn: v.sayEn, lang: v.lang, audio: v.audio || '-' }, { urgency: 'high', ttl: 600 }).catch(() => {});
+    pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🔊 ' + (g ? g.name : saved ? saved.name : fromUser.name), body: (g ? (saved ? saved.name : fromUser.name) + ': ' : '') + previewOf(m), tag: chat, url: '/#chat=' + chat, say: v.say, sayEn: v.sayEn, lang: v.lang, audio: v.audio || '-', ...gmFields(m) }, { urgency: 'high', ttl: 600 }).catch(() => {});
     done.add(id);
   }
   if (vaLast.size > 5000) for (const [k2, t] of vaLast) if (now() - t > 60000) vaLast.delete(k2);
@@ -526,8 +526,33 @@ app.get('/api/va/:fid', (req, res) => { // the voice note for the phone's alert 
   const fid = String(req.params.fid || ''), sig = String(req.query.s || '');
   if (sig.length !== 32 || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(vaSig(fid)))) return res.status(404).end();
   const m = db.messages.find((x) => x.file && x.file.id === fid && x.file.voice && !x.deleted); if (!m) return res.status(404).end();
-  const f = m.file; res.setHeader('Content-Type', f.mime || 'audio/webm'); res.setHeader('Content-Length', f.size); res.setHeader('Cache-Control', 'private, max-age=3600');
+  const f = m.file; if (isR2(f.id)) return res.redirect(302, r2Url('GET', f.id, 3600, { 'response-content-type': f.mime || 'audio/webm' })); // v507: voice notes on R2 too
+  res.setHeader('Content-Type', f.mime || 'audio/webm'); res.setHeader('Content-Length', f.size); res.setHeader('Cache-Control', 'private, max-age=3600');
   const st = chatFileStream(f.id, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
+});
+// 📥 v507: photos / videos for the phone to save into its Gallery by itself (signed link in the message push), like WhatsApp
+const GM_MAX = 16 * 1048576;
+const gmSig = (fid) => crypto.createHmac('sha256', JWT_SECRET).update('gm:' + fid).digest('hex').slice(0, 32);
+function gmFields(m) { // extra push fields for a photo / video message
+  const f = m.file; if (!f || m.viewOnce || f.sticker || f.purged || !['image', 'video'].includes(m.type) || !(f.size > 0) || f.size > GM_MAX) return {};
+  const ext = (/\.[a-z0-9]{2,5}$/i.exec(f.name || '') || [m.type === 'video' ? '.mp4' : '.jpg'])[0].toLowerCase();
+  return { gm: PUB() + '/api/gm/' + f.id + '?s=' + gmSig(f.id), gmId: f.id, gmMime: f.mime || (m.type === 'video' ? 'video/mp4' : 'image/jpeg'), gmName: 'Maata-' + (m.type === 'video' ? 'VID' : 'IMG') + '-' + istDay(m.ts || now()).replace(/-/g, '') + '-' + String(f.id).slice(-6) + ext };
+}
+app.get('/api/gm/:fid', (req, res) => {
+  const fid = String(req.params.fid || ''), sig = String(req.query.s || '');
+  if (sig.length !== 32 || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(gmSig(fid)))) return res.status(404).end();
+  const m = db.messages.find((x) => x.file && x.file.id === fid && ['image', 'video'].includes(x.type) && !x.deleted && !x.viewOnce); if (!m || m.file.purged) return res.status(404).end();
+  const f = m.file; if (isR2(f.id)) return res.redirect(302, r2Url('GET', f.id, 3600, { 'response-content-type': f.mime }));
+  res.setHeader('Content-Type', f.mime); res.setHeader('Content-Length', f.size); res.setHeader('Cache-Control', 'private, max-age=3600');
+  const st = chatFileStream(f.id, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
+});
+app.get('/api/media/recent', auth, (req, res) => { // photos / videos sent to me since … (the app saves the ones it missed while closed)
+  const u = req.user, since = Math.max(Number(req.query.since) || 0, now() - 3 * 864e5), out = [];
+  const myGroups = new Set(db.groups.filter((g) => gMember(g, u.id)).map((g) => g.id));
+  for (let i = db.messages.length - 1; i >= 0 && out.length < 80; i--) { const m = db.messages[i]; if (m.ts < since) break;
+    if (!m.file || m.from === u.id || m.deleted || m.viewOnce || m.file.purged || m.file.sticker || !['image', 'video'].includes(m.type)) continue;
+    if (!(m.to === u.id || (m.group && myGroups.has(m.group)))) continue; out.push(m); }
+  res.json(out.reverse());
 });
 function notifyOffline(fromUser, m, skip) {
   if (!VAPID || m.type === 'system' || m.viewOnce) return;
@@ -538,12 +563,12 @@ function notifyOffline(fromUser, m, skip) {
       if (x.id === fromUser.id || isOnline(x.id) || (skip && skip.has(x.id))) continue;
       const u = userById(x.id); if (!u || (u.muted || []).includes('g:' + g.id)) continue;
       const saved = contactsOf(u).find((c) => c.id === fromUser.id);
-      pushTo(u, { type: 'msg', title: g.name, body: (saved ? saved.name : fromUser.name) + ': ' + body, tag: 'g:' + g.id, url: '/#chat=g:' + g.id });
+      pushTo(u, { type: 'msg', title: g.name, body: (saved ? saved.name : fromUser.name) + ': ' + body, tag: 'g:' + g.id, url: '/#chat=g:' + g.id, ...gmFields(m) });
     }
   } else {
     const u = userById(m.to); if (!u || isOnline(u.id) || (u.muted || []).includes(fromUser.id) || (skip && skip.has(u.id))) return;
     const saved = contactsOf(u).find((c) => c.id === fromUser.id);
-    pushTo(u, { type: 'msg', title: saved ? saved.name : fromUser.name + ' (' + fromUser.phone + ')', body, tag: fromUser.id, url: '/#chat=' + fromUser.id });
+    pushTo(u, { type: 'msg', title: saved ? saved.name : fromUser.name + ' (' + fromUser.phone + ')', body, tag: fromUser.id, url: '/#chat=' + fromUser.id, ...gmFields(m) });
   }
 }
 // Calls to someone whose app is closed: wake the phone with a push, keep the call waiting ~40 s
@@ -2609,7 +2634,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 506;
+const MAATA_VERSION = 507;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
