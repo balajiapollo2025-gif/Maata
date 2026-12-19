@@ -204,6 +204,7 @@ textarea.input{min-height:110px;resize:vertical}
     <button data-view="tunes">🎵 Caller tunes</button>
     <button data-view="gs"><svg class="ico" viewBox="0 0 24 24"><path d="M3 21h18M4 10h16M12 3l9 7H3z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/></svg>🏛️ Grama Seva <span class="count" id="gsCount" hidden></span></button>
     <button data-view="sch"><svg class="ico" viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M10 21v-5h4v5M12 5V2"/></svg>🏫 Schools <span class="count" id="schCount" hidden></span></button>
+    <button data-view="pr"><svg class="ico" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>🖨️ Print shops <span class="count" id="prCount" hidden></span></button>
     <button data-view="plans"><svg class="ico" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Plans &amp; payments <span class="count" id="plCount" hidden></span></button>
     <button data-view="sms"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>SMS &amp; OTP</button>
     <button data-view="smail"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Support mail <span class="count" id="smCount" hidden></span></button>
@@ -357,6 +358,11 @@ textarea.input{min-height:110px;resize:vertical}
       <div class="top"><h2>🏫 Maata School — schools &amp; colleges</h2></div>
       <p style="color:#64748B;margin-top:-6px">Call the office number to check the school is real, then approve. The school then uploads its students list; parents link by their phone number.</p>
       <div id="schBox"></div>
+    </section>
+    <section data-page="pr" hidden>
+      <div class="top"><h2>🖨️ Maata Print — Xerox / print shops</h2></div>
+      <p style="color:#64748B;margin-top:-6px">Call the owner, check the shop is real and the UPI ID is the shop's own, then approve. Customers pay the shop's UPI directly; files are deleted after printing.</p>
+      <div id="prBox"></div>
     </section>
     <section data-page="plans" hidden>
       <div class="top"><h2>💳 Plans &amp; subscriptions</h2></div>
@@ -623,7 +629,7 @@ function boot() {
 }
 
 // ---------- navigation ----------
-const loaders = { sch: loadSchAdmin, tunes: loadTunes, mcat: loadMcat, gs: loadGsAdmin, plans: loadPlans, sms: loadSms, smail: loadSupportMail, mr: loadMr, ls: loadLs, files: loadFiles, bm: loadBmAdmin, coins: loadReferrals, features: loadFeaturesAdmin, helpdesk: loadHelpdesk, reels: loadReelsAdmin, channels: loadChannelsAdmin, ads: loadAds, dash: loadDash, customers: loadCustomers, calls: loadCalls, messages: loadMessages, logins: loadLogins, reports: loadReports, announce: loadAnnouncements, audit: loadAudit };
+const loaders = { sch: loadSchAdmin, pr: loadPrAdmin, tunes: loadTunes, mcat: loadMcat, gs: loadGsAdmin, plans: loadPlans, sms: loadSms, smail: loadSupportMail, mr: loadMr, ls: loadLs, files: loadFiles, bm: loadBmAdmin, coins: loadReferrals, features: loadFeaturesAdmin, helpdesk: loadHelpdesk, reels: loadReelsAdmin, channels: loadChannelsAdmin, ads: loadAds, dash: loadDash, customers: loadCustomers, calls: loadCalls, messages: loadMessages, logins: loadLogins, reports: loadReports, announce: loadAnnouncements, audit: loadAudit };
 
 // ---------- 🏛️ v358 Grama Seva: check sarpanch sign-ups ----------
 async function loadGsOff() { // 📊 v412 officer dashboard links
@@ -1033,6 +1039,17 @@ async function loadGsBcAdmin() { // 📢 v372 → v491: each panchayat's own box
   box.innerHTML = rep.length ? gsBcHtml(rep) : '<p style="color:#64748B">✅ No reported announcements. Each village’s announcements are inside its card above — tap 📢 Announcements.</p>'; gsBcWire(box);
 }
 setTimeout(() => { if (token) api('/admin/api/gs').then((d) => { $('#gsCount').textContent = d.stats.pending; $('#gsCount').hidden = !d.stats.pending; }).catch(() => {}); }, 2500);
+async function loadPrAdmin() { // 🖨️ v506
+  const l = await api('/admin/api/pr'), box = $('#prBox'); const p = l.filter((s) => s.status === 'pending').length; $('#prCount').textContent = p; $('#prCount').hidden = !p;
+  const st = { pending: '⏳ pending', approved: '✅ approved', rejected: '❌ rejected', suspended: '⏸️ suspended' };
+  box.innerHTML = l.length ? l.map((s) => `<div style="background:var(--panel,#fff);color:inherit;border-radius:14px;padding:12px 14px;margin:0 0 10px;border:1px solid rgba(127,127,127,.3)">
+    <div><b>${esc(s.name)}</b> · <small>${esc(st[s.status] || s.status)}</small></div>
+    <div style="font-size:14px">${esc(s.place || '')} · 👤 ${esc(s.owner)} · 📞 <a href="tel:${esc(s.phone)}">${esc(s.phone)}</a> · UPI ${esc(s.upi || '—')}</div>
+    <small>B/W ₹${s.rates.bw}${s.rates.bw2 ? ' (2-sided ₹' + s.rates.bw2 + ')' : ''} · colour ₹${s.rates.col} · spiral ₹${s.rates.spiral} · lamination ₹${s.rates.lam} · ${s.lat != null ? '📍 location set' : '⚠️ no location'} · code ${esc(s.code)} · ${s.orders} orders done · ${new Date(s.at).toLocaleString('en-IN')}${s.reason ? ' · reason: ' + esc(s.reason) : ''}</small>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">${s.status !== 'approved' ? `<button class="btn" data-pra="approve" data-id="${s.id}">✅ Approve</button>` : ''}${s.status === 'pending' ? `<button class="btn danger" data-pra="reject" data-id="${s.id}">❌ Reject…</button>` : ''}${s.status === 'approved' ? `<button class="btn danger" data-pra="suspend" data-id="${s.id}">⏸️ Suspend…</button>` : ''}<button class="btn danger" data-pra="remove" data-id="${s.id}">🗑️ Remove</button></div></div>`).join('') : '<p style="color:#64748B">No print shops yet.</p>';
+  box.querySelectorAll('[data-pra]').forEach((b) => b.onclick = async () => { const act = b.dataset.pra; let reason = ''; if (act === 'reject' || act === 'suspend') { reason = prompt('Reason (the shop owner sees it)'); if (reason === null) return; } if (act === 'remove' && !confirm('Remove this print shop from Maata?')) return;
+    try { await api('/admin/api/pr/' + b.dataset.id, { method: 'POST', body: JSON.stringify({ act, reason }) }); toast('Done'); loadPrAdmin(); } catch (e) { toast(e.message); } });
+}
 async function loadSchAdmin() { // 🏫 v475
   const l = await api('/admin/api/sch'), box = $('#schBox'); const p = l.filter((s) => s.status === 'pending').length; $('#schCount').textContent = p; $('#schCount').hidden = !p;
   const st = { pending: '⏳ pending', approved: '✅ approved', rejected: '❌ rejected', suspended: '⏸️ suspended' };
@@ -1056,6 +1073,7 @@ async function loadSchAdmin() { // 🏫 v475
   $$('[data-sch]').forEach((b) => b.onclick = async () => { const act = b.dataset.sch; let reason = ''; if (act === 'reject' || act === 'suspend') { reason = prompt('Reason (shown to the principal)'); if (reason === null) return; } if (act === 'remove' && !confirm('Remove this school AND delete all its data forever?\n\nStudents, staff, voice messages, fees & receipts, attendance, salaries, daybook — everything of this school is deleted. This cannot be undone.')) return;
     try { await api('/admin/api/sch/' + b.dataset.id, { method: 'POST', body: JSON.stringify({ act, reason }) }); toast('Done'); loadSchAdmin(); } catch (e) { toast(e.message); } });
 }
+setTimeout(() => { if (token) api('/admin/api/pr').then((l) => { const p = l.filter((s) => s.status === 'pending').length; $('#prCount').textContent = p; $('#prCount').hidden = !p; }).catch(() => {}); }, 2600); // v506
 setTimeout(() => { if (token) api('/admin/api/sch').then((l) => { const p = l.filter((s) => s.status === 'pending').length; $('#schCount').textContent = p; $('#schCount').hidden = !p; }).catch(() => {}); }, 3000);
 function go(v) {
   if (!loaders[v]) v = 'dash';

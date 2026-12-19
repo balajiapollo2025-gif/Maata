@@ -27,8 +27,8 @@ if (!ADMIN_HASH) console.warn('[warn] ADMIN_PASSWORD is not set. Admin panel is 
 // Without it, data goes to data/db.json (fine for testing only).
 const { MongoClient, GridFSBucket } = require('mongodb');
 const MONGODB_URI = process.env.MONGODB_URI || '';
-const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot', 'smsAudit', 'gsOffMsg', 'schools', 'schStudents', 'schStaff', 'schMsgs', 'schPay', 'schAtt', 'schLeave', 'schComp', 'schSal', 'schAdv', 'schBook', 'schTAtt'];
-const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt', kot: 'createdAt', smsAudit: 'createdAt' };
+const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot', 'smsAudit', 'gsOffMsg', 'schools', 'schStudents', 'schStaff', 'schMsgs', 'schPay', 'schAtt', 'schLeave', 'schComp', 'schSal', 'schAdv', 'schBook', 'schTAtt', 'prShops', 'prOrders'];
+const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt', kot: 'createdAt', smsAudit: 'createdAt' , prShops: 'at', prOrders: 'at'};
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 let db = {};
@@ -2609,7 +2609,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 505;
+const MAATA_VERSION = 506;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -5688,6 +5688,7 @@ app.get('/api/home/quick', auth, (req, res) => {
     shop: bizIds.length > 0, orders: bizIds.length ? db.orders.filter((o) => bizIds.includes(o.bizId) && o.status === 'PLACED').length : 0,
     captain: !!(drv && drv.status === 'approved'), online: !!(drv && drv.online),
     pro: !!(pro && pro.status === 'approved'),
+    print: (() => { if (!featOn('print') || !db.prShops) return null; const ps = db.prShops.find((x) => x.ownerId === u.id && x.status !== 'removed'); if (!ps) return null; return { status: ps.status, waiting: db.prOrders.filter((o) => o.shop === ps.id && ['claimed', 'cash', 'paid'].includes(o.status)).length }; })(), // v506 🖨️
     school: (() => { if (!featOn('school')) return null; const m = schMine(u); if (!(m.own.length || m.staff.length || m.kids.length || m.ask.length)) return null; const lm = db.schMsgs.slice().reverse().find((x) => x.sent && (x.to || []).some((r) => r.u === u.id) && schAlive(x.sid)), lr = lm ? lm.to.find((r) => r.u === u.id) : null; return { role: m.own.length ? 'principal' : m.staff.length ? m.staff[0].role : 'parent', unread: m.unread, ask: m.ask.length, name: (m.own[0] || m.staff[0] || m.kids[0] || {}).name || (m.kids[0] || {}).school || '', school: (m.own[0] || m.staff[0] || {}).name || (m.kids[0] || {}).school || '', last: lm ? { id: lm.id, t: (lr && lr.t) || (lm.v ? schVT(lm.v, vLang(u)) : '') || lm.text || lm.title || '🔊', at: lm.sendAt || lm.at, kind: lm.kind, unread: !(lm.heard || []).includes(u.id) } : null }; })(),
     jobsNew: (db.jobs || []).filter((j) => j.status === 'open' && j.by !== u.id && j.createdAt > since).length,
     gs: (() => { if (!featureFlags().gramaSeva) return null; const off = gsOfficial(u); return { joined: !!(u.gs && u.gs.pid), official: off ? off.m.role : '', newCount: off ? db.gsComplaints.filter((c) => c.pid === off.p.id && ['new', 'reopened'].includes(c.status) && gsIsTeam(u, c)).length : 0, mineOpen: db.gsComplaints.filter((c) => c.userId === u.id && c.status !== 'solved').length }; })(),
@@ -10911,6 +10912,171 @@ app.post('/admin/api/sch/:id', adminAuth, (req, res) => {
   if (act === 'approve') { s.status = 'approved'; s.approvedAt = now(); s.reason = ''; } else if (act === 'reject') { s.status = 'rejected'; s.reason = clip(req.body.reason, 160); } else if (act === 'suspend') { s.status = 'suspended'; s.reason = clip(req.body.reason, 160); } else if (act === 'remove') { s.status = 'removed'; s.removedAt = now(); const n = schPurge(s); audit(req.admin, 'school-purge', s.name, n + ' records deleted'); } else if (act === 'feats') { const f = req.body.feats || {}; s.feats = Object.fromEntries(Object.keys(SCH_FEATS).map((k) => [k, k in f ? !!f[k] : schF(s, k)])); audit(req.admin, 'school-options', s.name, Object.keys(s.feats).filter((k) => s.feats[k]).join(',')); save(); schFeeSync(s); for (const u of [userById(s.ownerId), ...db.schStaff.filter((m) => m.sid === s.id && m.userId).map((m) => userById(m.userId))]) if (u) io.to('user:' + u.id).emit('sch:me', {}); return res.json({ ok: true, feats: s.feats }); } else return res.status(400).json({ error: 'Unknown action.' });
   audit(req.admin, 'school-' + act, s.name, s.reason || ''); save();
   const u = userById(s.ownerId); if (u && (act === 'approve' || act === 'reject')) { const ok = act === 'approve'; pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🏫 ' + s.name, body: ok ? '✅ Your school is approved on Maata' : '❌ Not approved: ' + s.reason, tag: 'sch-ok-' + s.id, url: '/?sch=1', ...vPick(u, ok ? { te: s.name + ' మాట స్కూల్ లో ఆమోదం పొందింది. ఇప్పుడు విద్యార్థుల లిస్ట్ అప్‌లోడ్ చేయండి.', hi: s.name + ' को माटा स्कूल में मंज़ूरी मिल गई। अब छात्रों की सूची अपलोड करें।', en: s.name + ' is approved on Maata School. Now upload the students list.', kn: s.name + ' ಮಾಟಾ ಶಾಲೆಯಲ್ಲಿ ಅನುಮೋದನೆ ಪಡೆದಿದೆ. ಈಗ ವಿದ್ಯಾರ್ಥಿಗಳ ಪಟ್ಟಿ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.', ta: s.name + ' மாட்டா பள்ளியில் அங்கீகரிக்கப்பட்டது. இப்போது மாணவர் பட்டியலை பதிவேற்றுங்கள்.' } : { te: s.name + ' ఆమోదం పొందలేదు. కారణం యాప్‌లో చూడండి.', hi: s.name + ' को मंज़ूरी नहीं मिली। कारण ऐप में देखें।', en: s.name + ' was not approved. See the reason in the app.', kn: s.name + ' ಅನುಮೋದನೆ ಪಡೆದಿಲ್ಲ. ಕಾರಣ ಆ್ಯಪ್‌ನಲ್ಲಿ ನೋಡಿ.', ta: s.name + ' அங்கீகரிக்கப்படவில்லை. காரணத்தை செயலியில் பாருங்கள்.' }), audio: '' }, { urgency: 'high', ttl: 86400 }).catch(() => {}); io.to('user:' + u.id).emit('sch:me', {}); }
+  res.json({ ok: true });
+});
+
+// ==================== 🖨️ MAATA PRINT (v506) — Xerox / print shops ====================
+// Customer scans the shop QR (or Maata → More → Print) → uploads PDF / photos → pages counted here → price from the
+// shop's own rates → pays the shop's UPI (or cash) → the shop's Print Desk gets the order with a sound + voice →
+// shop confirms the money, prints with one click, marks Ready → customer hears "Token 27 ready".
+// Files are only for that shop, never downloadable from the desk, and are deleted when the order is done (or in 24 h).
+const PR_MAX_FILE = 15 * 1048576, PR_MAX_FILES = 20, PR_KEEP_MS = 24 * 3600000;
+function pdfPages(buf) { // page count of a PDF without libraries: /Count of the page tree (also inside compressed object streams)
+  if (!buf || buf.length < 8 || buf.subarray(0, 5).toString('latin1') !== '%PDF-') return null;
+  const counts = []; let pageObjs = 0;
+  const scan = (txt) => { for (const part of txt.split(/endobj|\bobj\b/)) { if (/\/Type\s*\/Pages\b/.test(part)) { const c = /\/Count\s+(\d+)/.exec(part); if (c) counts.push(+c[1]); } const p = part.match(/\/Type\s*\/Page\b(?!s)/g); if (p) pageObjs += p.length; } };
+  const s = buf.toString('latin1'); scan(s);
+  let i = 0; while ((i = s.indexOf('stream', i)) >= 0) { let st = i + 6; if (s[st] === '\r') st++; if (s[st] === '\n') st++; const en = s.indexOf('endstream', st); if (en < 0) break; const head = s.slice(Math.max(0, i - 400), i); if (/\/FlateDecode/.test(head) && /\/Type\s*\/ObjStm/.test(head)) { try { scan(zlib.inflateSync(buf.subarray(st, en)).toString('latin1')); } catch { try { scan(zlib.inflateSync(buf.subarray(st, en - 1)).toString('latin1')); } catch { /* skip */ } } } i = en + 9; }
+  if (counts.length) return Math.max(...counts);
+  return pageObjs || null;
+}
+const prShop = (id) => db.prShops.find((s) => s.id === id || s.code === id);
+const prMine = (u) => db.prShops.find((s) => s.ownerId === u.id && s.status !== 'removed');
+const prRates = (r = {}) => { const n = (v, d) => { const x = Math.round(Number(v)); return Number.isFinite(x) && x >= 0 && x <= 1000 ? x : d; }; return { bw: n(r.bw, 2), bw2: n(r.bw2, 0), col: n(r.col, 10), col2: n(r.col2, 0), spiral: n(r.spiral, 30), lam: n(r.lam, 20), min: n(r.min, 0) }; };
+const prOpenNow = (s) => s.open !== false;
+function prShopOut(s, own) {
+  return { id: s.id, code: s.code, name: s.name, place: s.place || '', lat: s.lat ?? null, lng: s.lng ?? null, rates: prRates(s.rates), open: prOpenNow(s), status: s.status, queue: db.prOrders.filter((o) => o.shop === s.id && ['paid', 'cash', 'claimed', 'printing'].includes(o.status)).length,
+    ...(own ? { upi: s.upi || '', reason: s.reason || '', link: '/p/' + s.code } : { upi: !!s.upi }) };
+}
+const prRangeCount = (range, pages) => { // "1-5, 8" → 6 (only pages that exist)
+  const t = String(range || '').replace(/\s+/g, ''); if (!t) return pages; const set = new Set();
+  for (const part of t.split(',')) { const m = /^(\d+)(?:-(\d+))?$/.exec(part); if (!m) return -1; let a = +m[1], b = m[2] ? +m[2] : a; if (a > b) [a, b] = [b, a]; for (let p = Math.max(1, a); p <= Math.min(pages, b); p++) set.add(p); }
+  return set.size;
+};
+function prPrice(shop, files, extras) { // everything in rupees; the server always decides the price
+  const r = prRates(shop.rates); let total = 0; const lines = [];
+  for (const f of files) { const per = f.color ? (f.sides === 2 && r.col2 ? r.col2 : r.col) : (f.sides === 2 && r.bw2 ? r.bw2 : r.bw); const amt = f.count * f.copies * per; total += amt; lines.push({ name: f.name, pages: f.count, copies: f.copies, color: f.color, sides: f.sides, per, amt }); }
+  const sp = Math.min(20, Math.max(0, Math.round(Number(extras?.spiral) || 0))), lm = Math.min(50, Math.max(0, Math.round(Number(extras?.lam) || 0)));
+  if (sp) { total += sp * r.spiral; lines.push({ name: 'Spiral binding', copies: sp, per: r.spiral, amt: sp * r.spiral }); }
+  if (lm) { total += lm * r.lam; lines.push({ name: 'Lamination', copies: lm, per: r.lam, amt: lm * r.lam }); }
+  if (r.min && total < r.min) { lines.push({ name: 'Minimum charge', amt: r.min - total }); total = r.min; }
+  return { total, lines, spiral: sp, lam: lm };
+}
+function prOrderOut(o, forShop) {
+  const s = prShop(o.shop) || {}; const u = userById(o.user) || {};
+  return { id: o.id, token: o.token, shop: { id: s.id, name: s.name, code: s.code }, at: o.at, status: o.status, pay: o.pay, total: o.total, lines: o.lines, utr: o.utr || '', note: o.note || '', filesGone: !!o.filesGone,
+    files: o.files.map((f) => ({ id: f.fid, name: f.name, mime: f.mime, pages: f.pages, count: f.count, range: f.range || '', copies: f.copies, color: f.color, sides: f.sides })),
+    who: forShop ? (u.name || 'Customer') + ' ···' + String(u.phone || '').slice(-2) : undefined,
+    upi: !forShop && s.upi && ['unpaid', 'claimed'].includes(o.status) ? upiLink(s.upi, s.name, o.total * 100, 'Print ' + o.token) : '', readyAt: o.readyAt || 0 };
+}
+const prFilesMeta = () => { let m = db.meta.find((x) => x.id === 'prFiles'); if (!m) { m = { id: 'prFiles', f: {} }; db.meta.push(m); } return m.f; };
+async function prDropFiles(o) { if (o.filesGone) return; for (const f of o.files) { await deleteChatFile(f.fid).catch(() => {}); delete prFilesMeta()[f.fid]; } o.filesGone = true; save(); }
+function prNotifyShop(s, o, say) {
+  io.to('user:' + s.ownerId).emit('pr:desk', { id: o.id, token: o.token, status: o.status });
+  const u = userById(s.ownerId); if (!u) return;
+  const pages = o.files.reduce((a, f) => a + f.count * f.copies, 0);
+  pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🖨️ ' + s.name + ' · ' + o.token, body: say || (pages + ' pages · ₹' + o.total), tag: 'pr-' + o.id, url: '/?printdesk=1', say: say || vPick(u, { te: 'కొత్త ప్రింట్ ఆర్డర్. టోకెన్ ' + o.token.replace(/\D/g, '') + '. ' + pages + ' పేజీలు.', hi: 'नया प्रिंट ऑर्डर. टोकन ' + o.token.replace(/\D/g, '') + '. ' + pages + ' पेज.', en: 'New print order. Token ' + o.token.replace(/\D/g, '') + '. ' + pages + ' pages.', kn: 'ಹೊಸ ಪ್ರಿಂಟ್ ಆರ್ಡರ್. ಟೋಕನ್ ' + o.token.replace(/\D/g, '') + '.', ta: 'புதிய பிரிண்ட் ஆர்டர். டோக்கன் ' + o.token.replace(/\D/g, '') + '.' }), sayEn: 'New print order. Token ' + o.token.replace(/\D/g, ''), lang: vLang(u), audio: '-' }, { urgency: 'high', ttl: 900 }).catch(() => {});
+}
+function prNotifyCustomer(o, kind) {
+  const u = userById(o.user), s = prShop(o.shop); if (!u || !s) return; io.to('user:' + u.id).emit('pr:order', prOrderOut(o));
+  const n = o.token.replace(/\D/g, '');
+  const T = { ready: { te: 'మీ ప్రింట్ రెడీ. టోకెన్ ' + n + '. ' + s.name + ' కి వచ్చి తీసుకోండి.', hi: 'आपका प्रिंट तैयार है. टोकन ' + n + '.', en: 'Your print is ready. Token ' + n + '. Please collect it at ' + s.name + '.', kn: 'ನಿಮ್ಮ ಪ್ರಿಂಟ್ ಸಿದ್ಧ. ಟೋಕನ್ ' + n + '.', ta: 'உங்கள் பிரிண்ட் தயார். டோக்கன் ' + n + '.' },
+    paid: { te: 'పేమెంట్ అందింది. టోకెన్ ' + n + ' ప్రింట్ మొదలవుతుంది.', hi: 'पेमेंट मिल गया. टोकन ' + n + '.', en: 'Payment received. Token ' + n + ' will be printed now.', kn: 'ಪಾವತಿ ಸಿಕ್ಕಿತು. ಟೋಕನ್ ' + n + '.', ta: 'பணம் கிடைத்தது. டோக்கன் ' + n + '.' },
+    rejected: { te: 'క్షమించండి, ' + s.name + ' మీ ప్రింట్ ఆర్డర్ ' + n + ' తీసుకోలేదు.', hi: 'माफ़ कीजिए, ऑर्डर ' + n + ' नहीं लिया गया.', en: 'Sorry, ' + s.name + ' could not take print order ' + n + '.', kn: 'ಕ್ಷಮಿಸಿ, ಆರ್ಡರ್ ' + n + ' ತೆಗೆದುಕೊಳ್ಳಲಿಲ್ಲ.', ta: 'மன்னிக்கவும், ஆர்டர் ' + n + ' எடுக்கப்படவில்லை.' } }[kind];
+  if (!T) return;
+  pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🖨️ ' + s.name + ' · ' + o.token, body: T.en, tag: 'pro-' + o.id, url: '/?printorder=' + o.id, say: vPick(u, T), sayEn: T.en, lang: vLang(u), audio: '-' }, { urgency: 'high', ttl: 1800 }).catch(() => {});
+}
+const prOn = (res) => { if (featOn('print') === false) { res.status(404).json({ error: 'Maata Print is not available right now.' }); return false; } return true; };
+// --- shop owner ---
+app.get('/api/pr/mine', auth, (req, res) => { if (!prOn(res)) return; const s = prMine(req.user); res.json({ shop: s ? prShopOut(s, true) : null }); });
+app.post('/api/pr/shop', auth, (req, res) => { // register or update my print shop
+  if (!prOn(res)) return; const b = req.body || {}; let s = prMine(req.user); const isNew = !s;
+  if (isNew) { if (!clip(b.name, 60)) return res.status(400).json({ error: 'Enter the shop name.' }); let code; do { code = Array.from({ length: 6 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[crypto.randomInt(32)]).join(''); } while (prShop(code)); s = { id: newId(), ownerId: req.user.id, code, status: 'pending', at: now(), open: true, rates: prRates({}) }; db.prShops.push(s); }
+  if (b.name !== undefined) s.name = clip(b.name, 60) || s.name; if (b.place !== undefined) s.place = clip(b.place, 80);
+  if (b.lat != null && b.lng != null && Number.isFinite(+b.lat) && Number.isFinite(+b.lng)) { s.lat = +(+b.lat).toFixed(6); s.lng = +(+b.lng).toFixed(6); }
+  if (b.upi !== undefined) { const v = clip(b.upi, 60).toLowerCase(); if (v && !/^[\w.\-]{2,}@[a-z]{2,}$/.test(v)) return res.status(400).json({ error: 'Check the UPI ID (like name@okaxis).' }); s.upi = v; }
+  if (b.rates) s.rates = prRates({ ...s.rates, ...b.rates }); if (typeof b.open === 'boolean') s.open = b.open;
+  if (isNew) { audit('user:' + req.user.name, 'print-shop-new', s.name, s.place || ''); feed('print', '🖨️ New print shop waiting for approval: ' + s.name); }
+  save(); res.json({ shop: prShopOut(s, true) });
+});
+app.get('/api/pr/desk', auth, (req, res) => { // the shop's queue
+  if (!prOn(res)) return; const s = prMine(req.user); if (!s) return res.status(404).json({ error: 'Register your print shop first.' });
+  const day = istDay(), list = db.prOrders.filter((o) => o.shop === s.id && o.status !== 'unpaid' && (istDay(o.at) === day || ['claimed', 'paid', 'cash', 'printing', 'ready'].includes(o.status)));
+  const done = list.filter((o) => ['ready', 'done'].includes(o.status) && istDay(o.at) === day);
+  res.json({ shop: prShopOut(s, true), orders: list.slice().reverse().map((o) => prOrderOut(o, true)), today: { orders: done.length, pages: done.reduce((a, o) => a + o.files.reduce((b, f) => b + f.count * f.copies, 0), 0), upi: done.filter((o) => o.pay === 'upi').reduce((a, o) => a + o.total, 0), cash: done.filter((o) => o.pay === 'cash').reduce((a, o) => a + o.total, 0) } });
+});
+app.post('/api/pr/desk/:id', auth, async (req, res) => { // shop: paid ✓ / cash ✓ / printing / ready / done / reject
+  if (!prOn(res)) return; const s = prMine(req.user); const o = s && db.prOrders.find((x) => x.id === req.params.id && x.shop === s.id); if (!o) return res.status(404).json({ error: 'Order not found.' });
+  const act = String(req.body?.act || '');
+  if (act === 'paid') { if (!['claimed', 'cash', 'unpaid'].includes(o.status)) return res.status(400).json({ error: 'Already confirmed.' }); o.pay = o.status === 'cash' ? 'cash' : 'upi'; o.status = 'paid'; o.paidAt = now(); prNotifyCustomer(o, 'paid'); }
+  else if (act === 'printing') { if (!['paid', 'printing'].includes(o.status)) return res.status(400).json({ error: 'Confirm the payment first.' }); o.status = 'printing'; o.printedAt = now(); }
+  else if (act === 'ready') { if (!['paid', 'printing'].includes(o.status)) return res.status(400).json({ error: 'Confirm the payment first.' }); o.status = 'ready'; o.readyAt = now(); prNotifyCustomer(o, 'ready'); }
+  else if (act === 'done') { o.status = 'done'; o.doneAt = now(); await prDropFiles(o); io.to('user:' + o.user).emit('pr:order', prOrderOut(o)); }
+  else if (act === 'reject') { if (['done'].includes(o.status)) return res.status(400).json({ error: 'Already given.' }); o.status = 'rejected'; o.note = clip(req.body.reason, 120); prNotifyCustomer(o, 'rejected'); await prDropFiles(o); }
+  else return res.status(400).json({ error: 'Unknown action.' });
+  save(); io.to('user:' + s.ownerId).emit('pr:desk', { id: o.id }); res.json(prOrderOut(o, true));
+});
+app.get('/api/pr/file/:oid/:fid', auth, (req, res) => { // only the shop, only to print (shown inline, never as a download)
+  const s = prMine(req.user), o = s && db.prOrders.find((x) => x.id === req.params.oid && x.shop === s.id), f = o && !o.filesGone && o.files.find((x) => x.fid === req.params.fid);
+  if (!f || !['paid', 'printing', 'ready'].includes(o.status)) return res.status(404).end();
+  res.setHeader('Content-Type', f.mime); res.setHeader('Content-Disposition', 'inline'); res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
+  const st = chatFileStream(f.fid, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
+});
+app.get('/api/pr/qr', auth, async (req, res) => { const s = prMine(req.user); if (!s) return res.status(404).json({ error: 'No print shop.' }); const link = (process.env.APP_ORIGIN || ('https://' + req.headers.host)).replace(/\/$/, '') + '/p/' + s.code; try { res.json({ link, png: await QRCode.toDataURL(link, { margin: 2, width: 640, errorCorrectionLevel: 'H', color: { dark: '#0A2E36', light: '#FFFFFF' } }) }); } catch { res.status(500).json({ error: 'Could not make the QR code.' }); } });
+// --- customer ---
+app.get('/api/pr/shops', auth, (req, res) => { // nearby approved shops
+  if (!prOn(res)) return; const lat = +req.query.lat, lng = +req.query.lng, here = Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+  const list = db.prShops.filter((s) => s.status === 'approved').map((s) => ({ ...prShopOut(s), km: here && s.lat != null ? Math.round(kmBetween(here, s) * 10) / 10 : null }));
+  list.sort((a, b) => (a.km ?? 9999) - (b.km ?? 9999)); res.json(list.filter((s) => s.km == null || s.km <= 30).slice(0, 40));
+});
+app.get('/api/pr/s/:code', auth, (req, res) => { if (!prOn(res)) return; const s = prShop(String(req.params.code || '').toUpperCase()) || prShop(req.params.code); if (!s || s.status !== 'approved') return res.status(404).json({ error: 'This print shop is not on Maata.' }); res.json(prShopOut(s)); });
+app.post('/api/pr/upload', auth, express.raw({ type: () => true, limit: '16mb' }), async (req, res) => {
+  if (!prOn(res)) return; const s = prShop(String(req.query.shop || '')); if (!s || s.status !== 'approved') return res.status(404).json({ error: 'Print shop not found.' });
+  const buf = req.body; if (!Buffer.isBuffer(buf) || !buf.length) return res.status(400).json({ error: 'Empty file.' }); if (buf.length > PR_MAX_FILE) return res.status(400).json({ error: 'File is too big (max 15 MB).' });
+  const head = buf.subarray(0, 8).toString('latin1'); let mime = '', pages = null;
+  if (head.startsWith('%PDF-')) { mime = 'application/pdf'; pages = pdfPages(buf); }
+  else if (buf[0] === 0xff && buf[1] === 0xd8) { mime = 'image/jpeg'; pages = 1; } else if (head.startsWith('\x89PNG')) { mime = 'image/png'; pages = 1; } else if (head.startsWith('RIFF') && buf.subarray(8, 12).toString('latin1') === 'WEBP') { mime = 'image/webp'; pages = 1; }
+  else return res.status(400).json({ error: 'Only PDF files and photos (JPG / PNG) for now. Save Word files as PDF first.' });
+  if (!pages) return res.status(400).json({ error: 'Could not read the pages of this PDF. Please give it at the shop counter.' });
+  const fid = 'pr-' + newId(); await saveChatFile(fid, buf, mime);
+  prFilesMeta()[fid] = { user: req.user.id, shop: s.id, name: clip(req.query.name, 80) || (mime === 'application/pdf' ? 'Document.pdf' : 'Photo'), mime, size: buf.length, pages, at: now() }; save();
+  res.json({ fid, name: prFilesMeta()[fid].name, mime, pages, size: buf.length });
+});
+function prBuild(req, s) { // validate files + options from the phone; returns { files, price } or { error }
+  const b = req.body || {}, meta = prFilesMeta(), files = [];
+  const list = Array.isArray(b.files) ? b.files.slice(0, PR_MAX_FILES) : []; if (!list.length) return { error: 'Add a file to print.' };
+  for (const x of list) {
+    const m = meta[x.fid]; if (!m || m.user !== req.user.id || m.shop !== s.id) return { error: 'A file is missing. Please add it again.' };
+    const count = prRangeCount(x.range, m.pages); if (count < 0) return { error: 'Pages to print should look like 1-5, 8.' }; if (!count) return { error: 'No pages chosen in ' + m.name + '.' };
+    files.push({ fid: x.fid, name: m.name, mime: m.mime, size: m.size, pages: m.pages, count, range: count === m.pages ? '' : clip(x.range, 60), copies: Math.min(50, Math.max(1, Math.round(Number(x.copies) || 1))), color: !!x.color, sides: x.sides === 2 || x.sides === '2' ? 2 : 1 });
+  }
+  return { files, price: prPrice(s, files, b.extras) };
+}
+app.post('/api/pr/quote', auth, (req, res) => { if (!prOn(res)) return; const s = prShop(String(req.body?.shop || '')); if (!s || s.status !== 'approved') return res.status(404).json({ error: 'Print shop not found.' }); const r = prBuild(req, s); if (r.error) return res.status(400).json({ error: r.error }); res.json(r.price); });
+app.post('/api/pr/order', auth, (req, res) => {
+  if (!prOn(res)) return; const s = prShop(String(req.body?.shop || '')); if (!s || s.status !== 'approved') return res.status(404).json({ error: 'Print shop not found.' });
+  if (!prOpenNow(s)) return res.status(400).json({ error: s.name + ' is closed now.' });
+  const r = prBuild(req, s); if (r.error) return res.status(400).json({ error: r.error });
+  if (db.prOrders.filter((o) => o.user === req.user.id && o.at > now() - 3600000).length >= 15) return res.status(429).json({ error: 'Too many print orders. Try again later.' });
+  const day = istDay(); if (!s.tok || s.tok.d !== day) s.tok = { d: day, n: 0 }; s.tok.n++;
+  const o = { id: newId(), shop: s.id, user: req.user.id, token: 'P-' + s.tok.n, at: now(), status: 'unpaid', pay: '', files: r.files, lines: r.price.lines, extras: { spiral: r.price.spiral, lam: r.price.lam }, total: r.price.total };
+  for (const f of r.files) delete prFilesMeta()[f.fid]; // now kept by the order
+  db.prOrders.push(o); save(); res.json(prOrderOut(o));
+});
+app.post('/api/pr/order/:id/pay', auth, (req, res) => { // customer: "I paid by UPI" (with UTR) or "I will pay cash"
+  const o = db.prOrders.find((x) => x.id === req.params.id && x.user === req.user.id); if (!o) return res.status(404).json({ error: 'Order not found.' });
+  if (!['unpaid', 'claimed', 'cash'].includes(o.status)) return res.json(prOrderOut(o));
+  const how = String(req.body?.how || ''); const s = prShop(o.shop);
+  if (how === 'cash') { o.status = 'cash'; o.pay = 'cash'; } else { o.status = 'claimed'; o.pay = 'upi'; o.utr = clip(req.body?.utr, 30); }
+  o.claimedAt = now(); save(); if (s) prNotifyShop(s, o); res.json(prOrderOut(o));
+});
+app.get('/api/pr/orders', auth, (req, res) => res.json(db.prOrders.filter((o) => o.user === req.user.id).slice(-30).reverse().map((o) => prOrderOut(o))));
+app.get('/api/pr/order/:id', auth, (req, res) => { const o = db.prOrders.find((x) => x.id === req.params.id && x.user === req.user.id); if (!o) return res.status(404).json({ error: 'Order not found.' }); res.json(prOrderOut(o)); });
+app.post('/api/pr/order/:id/cancel', auth, async (req, res) => { const o = db.prOrders.find((x) => x.id === req.params.id && x.user === req.user.id); if (!o) return res.status(404).json({ error: 'Order not found.' }); if (!['unpaid', 'claimed', 'cash'].includes(o.status)) return res.status(400).json({ error: 'The shop has started — please talk to the shop.' }); o.status = 'cancelled'; await prDropFiles(o); save(); const s = prShop(o.shop); if (s) io.to('user:' + s.ownerId).emit('pr:desk', { id: o.id }); res.json(prOrderOut(o)); });
+app.get(['/p/:code', '/print/:code'], (req, res) => res.redirect('/?print=' + encodeURIComponent(String(req.params.code || '').slice(0, 12))));
+app.get('/printdesk', (req, res) => res.redirect('/?printdesk=1'));
+setInterval(async () => { // privacy: files go 24 h after the order (or upload), whatever happened
+  const t = now(); for (const o of db.prOrders) if (!o.filesGone && o.at < t - PR_KEEP_MS) { await prDropFiles(o); if (['unpaid', 'claimed', 'cash'].includes(o.status)) o.status = 'expired'; }
+  const m = prFilesMeta(); for (const [fid, f] of Object.entries(m)) if (f.at < t - 3 * 3600000) { await deleteChatFile(fid).catch(() => {}); delete m[fid]; }
+  if (db.prOrders.length > 20000) db.prOrders.splice(0, db.prOrders.length - 20000); save();
+}, 15 * 60000);
+// --- admin ---
+app.get('/admin/api/pr', adminAuth, (req, res) => res.json(db.prShops.filter((s) => s.status !== 'removed').slice().reverse().map((s) => { const u = userById(s.ownerId) || {}; return { ...prShopOut(s, true), owner: u.name || '', phone: u.phone || '', at: s.at, orders: db.prOrders.filter((o) => o.shop === s.id && o.status === 'done').length }; })));
+app.post('/admin/api/pr/:id', adminAuth, (req, res) => {
+  const s = db.prShops.find((x) => x.id === req.params.id); if (!s) return res.status(404).json({ error: 'Not found.' }); const act = String(req.body?.act || '');
+  if (act === 'approve') { s.status = 'approved'; s.reason = ''; } else if (act === 'reject' || act === 'suspend') { s.status = act === 'reject' ? 'rejected' : 'suspended'; s.reason = clip(req.body.reason, 160); } else if (act === 'remove') s.status = 'removed'; else return res.status(400).json({ error: 'Unknown action.' });
+  audit(req.admin, 'print-shop-' + act, s.name, s.reason || ''); save();
+  const u = userById(s.ownerId); if (u && (act === 'approve' || act === 'reject')) pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🖨️ ' + s.name, body: act === 'approve' ? '✅ Your print shop is approved on Maata. Put the QR at your counter.' : '❌ Not approved: ' + s.reason, tag: 'pr-ok', url: '/?printdesk=1', say: act === 'approve' ? vPick(u, { te: 'మీ ప్రింట్ షాప్ Maata లో ఆమోదించబడింది.', en: 'Your print shop is approved on Maata.', hi: 'आपकी प्रिंट शॉप Maata पर मंज़ूर हो गई.', kn: 'ನಿಮ್ಮ ಪ್ರಿಂಟ್ ಅಂಗಡಿ ಅನುಮೋದನೆ ಆಯಿತು.', ta: 'உங்கள் பிரிண்ட் கடை அனுமதிக்கப்பட்டது.' }) : '', lang: vLang(u), audio: '-' }).catch(() => {});
   res.json({ ok: true });
 });
 
