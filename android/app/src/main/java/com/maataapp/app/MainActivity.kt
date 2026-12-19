@@ -830,6 +830,14 @@ class MainActivity : Activity() {
                 savedUri = uri; savedMime = mime; "ok"
             }
         } catch (e: Exception) { "error" }
+        /** 📥 v507: photos / videos into Pictures/Maata or Movies/Maata (Gallery album "Maata"), like WhatsApp. */
+        @JavascriptInterface fun saveMediaEnd(mime: String, id: String): String = try {
+            val f = shareOut ?: throw IllegalStateException("no file")
+            if (id.isNotEmpty() && GallerySaver.has(this@MainActivity, id)) "ok"
+            else if (f.inputStream().use { GallerySaver.save(this@MainActivity, f.name, mime, it) }) { if (id.isNotEmpty()) GallerySaver.mark(this@MainActivity, id); "ok" } else "error"
+        } catch (e: Exception) { "error" }
+        @JavascriptInterface fun galHas(id: String): Boolean = GallerySaver.has(this@MainActivity, id)
+        @JavascriptInterface fun setGalleryAuto(on: Boolean) { GallerySaver.setOn(this@MainActivity, on) }
         /** Open the file saved last (PDF viewer). */
         @JavascriptInterface fun openSavedFile(): Boolean = try {
             val u = savedUri ?: throw IllegalStateException("none")

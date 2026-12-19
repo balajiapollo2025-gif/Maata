@@ -43,5 +43,7 @@ class MaataMessagingService : FirebaseMessagingService() {
             "secure_found" -> { SecureAlarm.stop(this); Notifier.showMessage(this, d["title"] ?: "Maata Secure", d["body"] ?: "", "maata-secure", d["url"] ?: "/") }
             else -> Notifier.showMessage(this, d["title"] ?: "Maata", d["body"] ?: "", d["tag"] ?: (d["type"] ?: "maata"), d["url"] ?: "/")
         }
+        // 📥 v507: a photo / video came — save it into the Gallery now, like WhatsApp (also when Maata is closed)
+        if (!d["gm"].isNullOrEmpty()) GallerySaver.fromPush(this, d)
     }
 }
