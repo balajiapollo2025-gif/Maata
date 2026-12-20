@@ -229,6 +229,7 @@ textarea.input{min-height:110px;resize:vertical}
       <button class="btn" id="dashFeatures" style="margin:0 0 12px;font-weight:700">⚙️ App features — choose what customers see</button>
       <div class="grid kpis" id="kpis"></div>
       <div class="card" id="storCard" style="margin-top:14px;padding:14px" hidden></div>
+      <div class="card" id="healthCard" style="margin-top:14px;padding:14px" hidden></div>
       <div class="card" id="mailCard" style="margin-top:14px;padding:14px" hidden></div>
       <div class="grid two">
         <div class="card chart"><h3>Daily logins &amp; new customers <span class="hint">last 14 days</span></h3><div id="chLogins"></div></div>
@@ -1124,6 +1125,43 @@ function addFeed(f) {
 const debounceDash = debounce(() => { if (view === 'dash') loadDash(); }, 4000);
 function kpi(label, value, sub, color) { return `<div class="kpi" style="--c:${color || 'var(--peacock-2)'}"><div class="l">${label}</div><div class="v">${value}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`; }
 
+// v511 🩺 Server health: is the server overloaded? (Render free: 512 MB RAM · MongoDB Atlas free: 512 MB)
+function loadHealth() {
+  const c = $('#healthCard'); if (!c) return;
+  api('/admin/api/health').then((h) => {
+    const MB = (b) => (b == null ? '—' : (b / 1048576).toFixed(0) + ' MB'), last = h.minute[h.minute.length - 1] || {};
+    const lvl = (v, warn, bad) => (v >= bad ? ['#C8413A', '🔴'] : v >= warn ? ['#E8A317', '🟠'] : ['#2E8B57', '🟢']);
+    const box = (title, val, sub, l) => `<div style="flex:1 1 150px;border-left:4px solid ${l[0]};padding:6px 10px;background:rgba(127,127,127,.08);border-radius:10px"><div class="muted">${title}</div><b style="font-size:20px">${l[1]} ${val}</b><div class="muted" style="font-size:12px">${sub}</div></div>`;
+    const ramL = lvl(h.rss / 1048576, 380, 460), lag = last.lagMax || 0, lagL = lvl(lag, 300, 1500), cpuL = lvl(h.cpu, 60, 90);
+    const mUsed = h.mongo && !h.mongo.error ? (h.mongo.storage || 0) + (h.mongo.index || 0) : null, mL = mUsed == null ? ['#888', '⚪'] : lvl(mUsed / 1048576, 380, 470);
+    const mpL = h.mongo && h.mongo.pingMs != null ? lvl(h.mongo.pingMs, 300, 1500) : ['#888', '⚪'];
+    const reasons = [];
+    if (ramL[1] !== '🟢') reasons.push('RAM ' + MB(h.rss) + ' of 512 MB is used. Old messages, login history and the reel cache (' + MB(h.cache) + ') are all kept in memory. When it is full the server becomes slow or restarts.');
+    if (mUsed != null && mL[1] !== '🟢') reasons.push('The MongoDB database is ' + MB(mUsed) + ' of the free 512 MB. When it is full, saving stops (uploads hang). ' + (h.files.chatDb || h.files.reelDb ? 'Old files still inside MongoDB: ' + h.files.chatDb + ' chat files (' + MB(h.files.chatDbB) + '), ' + h.files.reelDb + ' reels (' + MB(h.files.reelDbB) + ').' : ''));
+    if (lagL[1] !== '🟢') reasons.push('The server was busy for up to ' + (lag / 1000).toFixed(1) + ' s at a time in the last minute — the app waits during that time.');
+    if (cpuL[1] !== '🟢') reasons.push('CPU ' + h.cpu + '%. Render free gives only a small part of one CPU.');
+    if (h.mongo && h.mongo.pingMs != null && mpL[1] !== '🟢') reasons.push('The database answers slowly (' + h.mongo.pingMs + ' ms).');
+    const spark = (k, max, col) => { const v = h.minute.map((x) => x[k] || 0), W = 220, H = 36, mx = Math.max(max, ...v); return v.length < 2 ? '' : `<svg width="${W}" height="${H}" style="display:block"><polyline fill="none" stroke="${col}" stroke-width="2" points="${v.map((y, i) => (i * W / (v.length - 1)).toFixed(1) + ',' + (H - 2 - (y / mx) * (H - 4)).toFixed(1)).join(' ')}"/></svg>`; };
+    c.hidden = false;
+    c.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🩺 Server health (load)</b><button class="btn" id="hRef" style="padding:6px 12px">↻ Refresh</button></div>
+      <div class="muted" style="margin:4px 0 10px">Running ${h.upMin < 120 ? h.upMin + ' min' : (h.upMin / 60).toFixed(1) + ' h'} since the last restart · ${h.online} phones connected now · ${last.reqs != null ? last.reqs + ' requests in the last minute' : 'collecting…'}</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        ${box('Server RAM (Render)', MB(h.rss) + ' / 512', 'program ' + MB(h.heap) + ' · reel cache ' + MB(h.cache), ramL)}
+        ${box('CPU', h.cpu + '%', 'last minute', cpuL)}
+        ${box('Busy pauses', lag + ' ms', 'longest wait in the last minute', lagL)}
+        ${box('MongoDB used', mUsed == null ? (h.mongo && h.mongo.error ? 'error' : 'file DB') : MB(mUsed) + ' / 512', h.mongo && h.mongo.error ? esc(h.mongo.error) : h.mongo ? 'data ' + MB(h.mongo.data) + ' · ' + (h.mongo.objects || 0).toLocaleString() + ' records' : 'no MongoDB', mL)}
+        ${box('Database speed', h.mongo && h.mongo.pingMs != null ? h.mongo.pingMs + ' ms' : '—', 'one round trip', mpL)}
+      </div>
+      ${h.minute.length > 1 ? `<div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:10px"><div><div class="muted" style="font-size:12px">RAM, last ${h.minute.length} min</div>${spark('rss', 512 * 1048576, '#2D7FF9')}</div><div><div class="muted" style="font-size:12px">Requests per minute</div>${spark('reqs', 10, '#2E8B57')}</div><div><div class="muted" style="font-size:12px">Busy pauses</div>${spark('lagMax', 300, '#E8A317')}</div></div>` : ''}
+      <div style="margin-top:10px;padding:10px;border-radius:10px;background:${reasons.length ? 'rgba(200,65,58,.12)' : 'rgba(46,139,87,.12)'}">${reasons.length ? '<b>Why it can be slow:</b><ul style="margin:6px 0 0 18px;padding:0">' + reasons.map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul>' : '<b>✅ The server is not overloaded right now.</b> If the app still feels slow, the cause is more likely the phone or its internet.'}</div>
+      <details style="margin-top:8px"><summary class="muted">Details</summary><div class="muted" style="font-size:13px;line-height:1.6;margin-top:6px">
+        Files on R2: ${h.files.chatR2} chat (${MB(h.files.chatR2B)}), ${h.files.reelR2} reels (${MB(h.files.reelR2B)}) · inside MongoDB: ${h.files.chatDb} chat (${MB(h.files.chatDbB)}), ${h.files.reelDb} reels (${MB(h.files.reelDbB)})<br>
+        Records in memory: ${Object.entries(h.records).map(([k, v]) => k + ' ' + v.toLocaleString()).join(' · ')}<br>
+        Since restart: ${h.reqs.toLocaleString()} requests · ${h.slow} slower than 3 s · ${h.err5} server errors${h.slowPaths.length ? '<br>Slow screens: ' + h.slowPaths.map((x) => esc(x.path) + ' ×' + x.n + ' (max ' + (x.max / 1000).toFixed(1) + ' s)').join(' · ') : ''}<br>Node ${esc(h.node)}</div></details>`;
+    $('#hRef').onclick = () => loadHealth();
+  }).catch((e) => { c.hidden = false; c.innerHTML = '<b>🩺 Server health</b><div class="muted">Could not load: ' + esc(e.message || '') + '</div>'; });
+}
+
 async function loadDash() {
   const s = await api('/admin/api/stats?days=14');
   setLive(s.live);
@@ -1135,6 +1173,7 @@ async function loadDash() {
       <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="mailTo" type="email" placeholder="your@gmail.com" style="padding:8px 12px;border-radius:10px;border:1px solid #ccc;min-width:240px"><button class="btn" id="mailTestBtn">Send test email</button></div>`;
     $('#mailTestBtn').onclick = async () => { const b = $('#mailTestBtn'); b.disabled = true; b.textContent = 'Sending…'; try { const r = await api('/admin/api/mail-test', { method: 'POST', body: JSON.stringify({ to: $('#mailTo').value }) }); toast('✅ Test email sent via ' + r.via + ' — check the inbox (and Spam).'); } catch (e) { alert(e.message); } b.disabled = false; b.textContent = 'Send test email'; };
   }).catch(() => {});
+  loadHealth();
   api('/admin/api/storage').then((st) => {
     const mb = (b) => (b / 1048576).toFixed(1) + ' MB', c = $('#storCard'); c.hidden = false;
     c.innerHTML = `<b>📦 Server storage</b><div class="muted" style="margin:4px 0 8px">Chat photos, videos, voice notes and files stay on the server for <b>${st.keepDays || '∞'}</b> days, then only on customers' phones (like WhatsApp).${st.graceUntil && st.graceUntil > Date.now() ? ' First clean-up starts ' + dt(st.graceUntil) + ' (older media gets this grace period).' : ''}</div>

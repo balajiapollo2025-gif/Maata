@@ -284,6 +284,15 @@ const fmtLocal = (ts) => (ts ? new Date(ts + TZ * 60000).toISOString().replace('
 
 // ---------- HTTP ----------
 const app = express();
+// v511 🩺 server health: how busy the server is (requests, slow requests, memory, event-loop delay) — shown in Admin → Dashboard
+const HEALTH = { start: Date.now(), reqs: 0, slow: 0, err5: 0, slowPaths: new Map(), lagMax: 0, lagSum: 0, lagN: 0, minute: [], cpuPct: 0 };
+app.use((req, res, next) => { const t0 = Date.now(); HEALTH.reqs++; res.on('finish', () => { const ms = Date.now() - t0; if (res.statusCode >= 500) HEALTH.err5++;
+  if (ms > 3000 && !/\/socket\.io\//.test(req.path) && !/upload|reel|\/media|\/file|\/gm\/|\/va\//.test(req.path)) { HEALTH.slow++; const k = req.method + ' ' + req.path.replace(/\/[0-9a-f-]{8,}|\/r2-[\w-]+|\/\d{3,}/gi, '/:id').slice(0, 60); const x = HEALTH.slowPaths.get(k) || { n: 0, max: 0 }; x.n++; x.max = Math.max(x.max, ms); HEALTH.slowPaths.set(k, x); if (HEALTH.slowPaths.size > 60) HEALTH.slowPaths.delete(HEALTH.slowPaths.keys().next().value); } }); next(); });
+{ let last = Date.now(); setInterval(() => { const n = Date.now(), lag = Math.max(0, n - last - 500); last = n; HEALTH.lagMax = Math.max(HEALTH.lagMax, lag); HEALTH.lagSum += lag; HEALTH.lagN++; }, 500).unref(); }
+{ let cu = process.cpuUsage(), ct = Date.now(), lastReqs = 0; setInterval(() => { const d = process.cpuUsage(cu), dt = (Date.now() - ct) * 1000; cu = process.cpuUsage(); ct = Date.now(); HEALTH.cpuPct = Math.round(((d.user + d.system) / Math.max(1, dt)) * 100);
+  const m = process.memoryUsage(); HEALTH.minute.push({ t: Date.now(), rss: m.rss, heap: m.heapUsed, cpu: HEALTH.cpuPct, lag: HEALTH.lagN ? Math.round(HEALTH.lagSum / HEALTH.lagN) : 0, lagMax: HEALTH.lagMax, reqs: HEALTH.reqs - lastReqs }); lastReqs = HEALTH.reqs; if (HEALTH.minute.length > 60) HEALTH.minute.shift();
+  const h = HEALTH.minute[HEALTH.minute.length - 1]; if (HEALTH.minute.length % 10 === 0 || h.rss > 430 * 1048576 || h.lagMax > 1000) console.log('[health] RAM ' + Math.round(h.rss / 1048576) + ' MB · CPU ' + h.cpu + '% · delay avg ' + h.lag + ' ms, max ' + h.lagMax + ' ms · ' + h.reqs + ' requests/min');
+  HEALTH.lagMax = 0; HEALTH.lagSum = 0; HEALTH.lagN = 0; }, 60000).unref(); }
 app.set('trust proxy', 1);
 // v425: the visitor's real address. Behind Render (and Cloudflare) req.ip can be the host's own inside address (10.x), which made every
 // visitor look like one network — limits per network then hit everybody together. Use Cloudflare's header, else the nearest public address.
@@ -2178,6 +2187,19 @@ async function purgeOldMedia() {
   } finally { purging = false; }
 }
 setTimeout(() => purgeOldMedia().catch(() => {}), 90_000); setInterval(() => purgeOldMedia().catch(() => {}), 3600_000);
+app.get('/admin/api/health', adminAuth, async (req, res) => { // v511 🩺
+  const m = process.memoryUsage(), out = { now: Date.now(), upMin: Math.round(process.uptime() / 60), rss: m.rss, heap: m.heapUsed, heapTotal: m.heapTotal, ext: m.external, cache: typeof memBytes !== 'undefined' ? memBytes : 0,
+    cpu: HEALTH.cpuPct, minute: HEALTH.minute.slice(-30), reqs: HEALTH.reqs, slow: HEALTH.slow, err5: HEALTH.err5, online: io.engine ? io.engine.clientsCount : 0, node: process.version,
+    slowPaths: [...HEALTH.slowPaths.entries()].map(([k, v]) => ({ path: k, n: v.n, max: v.max })).sort((a, b) => b.n - a.n).slice(0, 8),
+    records: Object.fromEntries(['messages', 'users', 'logins', 'activity', 'calls', 'audit', 'statuses', 'reels', 'teamTracks', 'smsAudit'].filter((c) => Array.isArray(db[c])).map((c) => [c, db[c].length])),
+    files: { chatR2: 0, chatDb: 0, chatR2B: 0, chatDbB: 0, reelR2: 0, reelDb: 0, reelR2B: 0, reelDbB: 0 }, r2: R2_ON, mongo: null };
+  for (const x of db.messages) if (x.file && !x.file.purged && x.file.id) { if (isR2(x.file.id)) { out.files.chatR2++; out.files.chatR2B += x.file.size || 0; } else { out.files.chatDb++; out.files.chatDbB += x.file.size || 0; } }
+  for (const r of db.reels) if (r.file && r.file.id) { if (isR2(r.file.id)) { out.files.reelR2++; out.files.reelR2B += r.file.size || 0; } else { out.files.reelDb++; out.files.reelDbB += r.file.size || 0; } }
+  if (mongo) { try { const st = await Promise.race([mongo.command({ dbStats: 1 }), new Promise((_, j) => setTimeout(() => j(new Error('timeout')), 8000))]);
+    out.mongo = { data: st.dataSize, storage: st.storageSize, index: st.indexSize, objects: st.objects, fsUsed: st.fsUsedSize || null, fsTotal: st.fsTotalSize || null };
+    const t0 = Date.now(); await mongo.command({ ping: 1 }); out.mongo.pingMs = Date.now() - t0; } catch (e) { out.mongo = { error: e.message }; } }
+  res.json(out);
+});
 app.get('/admin/api/storage', adminAuth, (req, res) => {
   const meta = (db.meta || []).find((x) => x.id === 'mediaPurge') || null;
   let files = 0, bytes = 0; for (const m of db.messages) if (m.file && !m.file.purged) { files++; bytes += m.file.size || 0; }
@@ -2634,7 +2656,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 510;
+const MAATA_VERSION = 511;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
