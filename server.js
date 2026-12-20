@@ -2656,7 +2656,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 511;
+const MAATA_VERSION = 512;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -11121,6 +11121,7 @@ app.get('/api/pr/order/:id', auth, (req, res) => { const o = db.prOrders.find((x
 app.post('/api/pr/order/:id/cancel', auth, async (req, res) => { const o = db.prOrders.find((x) => x.id === req.params.id && x.user === req.user.id); if (!o) return res.status(404).json({ error: 'Order not found.' }); if (!['unpaid', 'claimed', 'cash'].includes(o.status)) return res.status(400).json({ error: 'The shop has started — please talk to the shop.' }); o.status = 'cancelled'; await prDropFiles(o); save(); const s = prShop(o.shop); if (s) io.to('user:' + s.ownerId).emit('pr:desk', { id: o.id }); res.json(prOrderOut(o)); });
 app.get(['/p/:code', '/print/:code'], (req, res) => res.redirect('/?print=' + encodeURIComponent(String(req.params.code || '').slice(0, 12))));
 app.get('/printdesk', (req, res) => res.redirect('/?printdesk=1'));
+app.get(['/desktop', '/download/desktop'], (req, res) => res.redirect('/?desktop=1')); // v512 💻 desktop app link
 setInterval(async () => { // privacy: files go 24 h after the order (or upload), whatever happened
   const t = now(); for (const o of db.prOrders) if (!o.filesGone && o.at < t - PR_KEEP_MS) { await prDropFiles(o); if (['unpaid', 'claimed', 'cash'].includes(o.status)) o.status = 'expired'; }
   const m = prFilesMeta(); for (const [fid, f] of Object.entries(m)) if (f.at < t - 3 * 3600000) { await deleteChatFile(fid).catch(() => {}); delete m[fid]; }
