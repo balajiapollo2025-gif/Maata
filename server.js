@@ -2656,7 +2656,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 513;
+const MAATA_VERSION = 514;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -11105,10 +11105,29 @@ app.post('/api/pr/desk/:id', auth, async (req, res) => { // shop: paid ✓ / cas
   else return res.status(400).json({ error: 'Unknown action.' });
   save(); io.to('user:' + s.ownerId).emit('pr:desk', { id: o.id }); res.json(prOrderOut(o, true));
 });
+// ✂️ v514: a PDF with only the chosen pages ("1-5, 8"), so a computer printing with no print window never prints pages nobody paid for
+async function prFileBuf(f) {
+  if (isR2(f.fid)) { const g = await fetch(r2Url('GET', f.fid, 600), { signal: AbortSignal.timeout(120000) }); if (!g.ok) throw new Error('R2 ' + g.status); return Buffer.from(await g.arrayBuffer()); }
+  return await new Promise((ok, bad) => { const parts = []; const st = chatFileStream(f.fid, 0, f.size - 1); st.on('data', (c) => parts.push(c)); st.on('end', () => ok(Buffer.concat(parts))); st.on('error', bad); });
+}
+function prRangeList(range, pages) { const out = []; for (const part of String(range || '').replace(/\s+/g, '').split(',')) { const m = /^(\d+)(?:-(\d+))?$/.exec(part); if (!m) return null; let a = +m[1], b = m[2] ? +m[2] : a; if (a > b) [a, b] = [b, a]; for (let p = Math.max(1, a); p <= Math.min(pages, b); p++) if (!out.includes(p - 1)) out.push(p - 1); } return out.length ? out : null; }
+async function prTrimmed(f) {
+  const buf = await prFileBuf(f);
+  try {
+    const { PDFDocument } = require('pdf-lib');
+    const src = await PDFDocument.load(buf, { ignoreEncryption: true, updateMetadata: false });
+    const idx = prRangeList(f.range, src.getPageCount()); if (!idx || idx.length === src.getPageCount()) return { buf, trimmed: false };
+    const out = await PDFDocument.create(); const pages = await out.copyPages(src, idx); pages.forEach((pg) => out.addPage(pg));
+    return { buf: Buffer.from(await out.save()), trimmed: true };
+  } catch (e) { console.error('[print] could not cut pages:', e.message); return { buf, trimmed: false }; }
+}
 app.get('/api/pr/file/:oid/:fid', auth, (req, res) => { // only the shop, only to print (shown inline, never as a download)
   const s = prMine(req.user), o = s && db.prOrders.find((x) => x.id === req.params.oid && x.shop === s.id), f = o && !o.filesGone && o.files.find((x) => x.fid === req.params.fid);
   if (!f || !['paid', 'printing', 'ready'].includes(o.status)) return res.status(404).end();
   res.setHeader('Content-Type', f.mime); res.setHeader('Content-Disposition', 'inline'); res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (req.query.pages === '1' && f.mime === 'application/pdf' && String(f.range || '').trim()) { // v514: only the pages the customer paid for (computer printing)
+    return prTrimmed(f).then((b) => { res.setHeader('X-Maata-Pages', b.trimmed ? 'only' : 'all'); res.end(b.buf); }).catch((e) => { console.error('[print] page cut failed:', e.message); if (!res.headersSent) res.status(502).end(); });
+  }
   if (isR2(f.fid)) { fetch(r2Url('GET', f.fid, 600), { signal: AbortSignal.timeout(120000) }).then((g) => { if (!g.ok || !g.body) return res.status(502).end(); require('stream').Readable.fromWeb(g.body).on('error', () => res.destroy()).pipe(res); }).catch(() => res.destroy()); return; }
   const st = chatFileStream(f.fid, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
 });
