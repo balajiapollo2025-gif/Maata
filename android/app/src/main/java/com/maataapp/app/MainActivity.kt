@@ -852,6 +852,40 @@ class MainActivity : Activity() {
             val bytes = btOut.toByteArray(); btOut = java.io.ByteArrayOutputStream()
             BtPrinter.print(this@MainActivity, address, bytes) { ok, msg -> runOnUiThread { web.evaluateJavascript("window.maataBtDone && maataBtDone(" + org.json.JSONObject.quote(id) + "," + ok + "," + org.json.JSONObject.quote(msg) + ")", null) } }
         }
+        /** 🖨️ v509 Maata Print from the phone: the file sent with shareFileStart/Chunk goes to Android's print screen
+         *  (mode "system": Wi-Fi / Wi-Fi Direct / plugin printers) or to the shop's 58 / 80 mm receipt printer (mode "thermal").
+         *  Answers window.maataDocDone(id, state): open, queued, done, failed, cancelled, read, noprint, error, or a receipt-printer code. */
+        @JavascriptInterface fun docPrintEnd(json: String) {
+            val f = shareOut
+            val o = try { org.json.JSONObject(json) } catch (e: Exception) { org.json.JSONObject() }
+            val id = o.optString("id")
+            val tell = { st: String -> runOnUiThread { web.evaluateJavascript("window.maataDocDone && maataDocDone(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(st) + ")", null) } }
+            if (f == null || !f.exists()) { tell("error"); return }
+            val mime = o.optString("mime", "application/pdf")
+            Thread {
+                try {
+                    if (o.optString("mode") == "thermal") {
+                        val bytes = DocPrinter.thermalBytes(f, mime, o.optInt("width", 80), o.optString("range"), o.optInt("copies", 1), o.optInt("dark", 3), o.optBoolean("cut", true)) ?: run { tell("read"); return@Thread }
+                        BtPrinter.pace = if (o.optBoolean("slow")) 2 else 1
+                        val cb = { ok: Boolean, msg: String -> tell(if (ok) "done" else msg) }
+                        when (o.optString("type")) {
+                            "usb" -> UsbNetPrinter.printUsb(this@MainActivity, o.optString("usbKey"), bytes, cb)
+                            "net" -> UsbNetPrinter.printNet(o.optString("host"), o.optInt("port", 9100), bytes, cb)
+                            else -> BtPrinter.print(this@MainActivity, o.optString("address"), bytes, cb)
+                        }
+                    } else {
+                        val pdf = if (mime == "application/pdf") f else java.io.File(f.parentFile, f.nameWithoutExtension + "-print.pdf")
+                        if (pdf != f && !DocPrinter.photoToPdf(f, pdf)) { tell("read"); return@Thread }
+                        runOnUiThread {
+                            try {
+                                val ok = DocPrinter.systemPrint(this@MainActivity, pdf, o.optString("name", "Maata Print").take(60), o.optBoolean("color"), o.optBoolean("duplex")) { st -> tell(st) }
+                                tell(if (ok) "open" else "noprint")
+                            } catch (e: Exception) { tell("noprint") }
+                        }
+                    }
+                } catch (e: Exception) { tell("error") }
+            }.start()
+        }
         /** Same as shareFileEnd, plus a caption that apps like WhatsApp show with the photo. */
         @JavascriptInterface fun shareFileEndText(mime: String, title: String, text: String): Boolean = try {
             val f = shareOut ?: throw IllegalStateException("no file")
