@@ -2634,7 +2634,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 509;
+const MAATA_VERSION = 510;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -11035,6 +11035,7 @@ app.get('/api/pr/file/:oid/:fid', auth, (req, res) => { // only the shop, only t
   const s = prMine(req.user), o = s && db.prOrders.find((x) => x.id === req.params.oid && x.shop === s.id), f = o && !o.filesGone && o.files.find((x) => x.fid === req.params.fid);
   if (!f || !['paid', 'printing', 'ready'].includes(o.status)) return res.status(404).end();
   res.setHeader('Content-Type', f.mime); res.setHeader('Content-Disposition', 'inline'); res.setHeader('Cache-Control', 'private, no-store'); res.setHeader('X-Content-Type-Options', 'nosniff');
+  if (isR2(f.fid)) { fetch(r2Url('GET', f.fid, 600), { signal: AbortSignal.timeout(120000) }).then((g) => { if (!g.ok || !g.body) return res.status(502).end(); require('stream').Readable.fromWeb(g.body).on('error', () => res.destroy()).pipe(res); }).catch(() => res.destroy()); return; }
   const st = chatFileStream(f.fid, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
 });
 app.get('/api/pr/qr', auth, async (req, res) => { const s = prMine(req.user); if (!s) return res.status(404).json({ error: 'No print shop.' }); const link = (process.env.APP_ORIGIN || ('https://' + req.headers.host)).replace(/\/$/, '') + '/p/' + s.code; try { res.json({ link, png: await QRCode.toDataURL(link, { margin: 2, width: 640, errorCorrectionLevel: 'H', color: { dark: '#0A2E36', light: '#FFFFFF' } }) }); } catch { res.status(500).json({ error: 'Could not make the QR code.' }); } });
@@ -11045,6 +11046,13 @@ app.get('/api/pr/shops', auth, (req, res) => { // nearby approved shops
   list.sort((a, b) => (a.km ?? 9999) - (b.km ?? 9999)); res.json(list.filter((s) => s.km == null || s.km <= 30).slice(0, 40));
 });
 app.get('/api/pr/s/:code', auth, (req, res) => { if (!prOn(res)) return; const s = prShop(String(req.params.code || '').toUpperCase()) || prShop(req.params.code); if (!s || s.status !== 'approved') return res.status(404).json({ error: 'This print shop is not on Maata.' }); res.json(prShopOut(s)); });
+async function prStore(buf, mime) {
+  const t0 = Date.now(); let fid;
+  if (R2_ON) { fid = 'r2-pr-' + newId(); const r = await fetch(r2Url('PUT', fid, 600), { method: 'PUT', body: buf, headers: { 'Content-Type': mime }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error('R2 ' + r.status); }
+  else { fid = 'pr-' + newId(); await Promise.race([saveChatFile(fid, buf, mime), new Promise((_, rej) => setTimeout(() => rej(new Error('database save took over 60 s')), 60000))]); }
+  const ms = Date.now() - t0; if (ms > 8000) console.log('[print] slow file save:', (buf.length / 1048576).toFixed(1) + ' MB in ' + (ms / 1000).toFixed(1) + ' s');
+  return fid;
+}
 app.post('/api/pr/upload', auth, express.raw({ type: () => true, limit: '16mb' }), async (req, res) => {
   if (!prOn(res)) return; const s = prShop(String(req.query.shop || '')); if (!s || s.status !== 'approved') return res.status(404).json({ error: 'Print shop not found.' });
   const buf = req.body; if (!Buffer.isBuffer(buf) || !buf.length) return res.status(400).json({ error: 'Empty file.' }); if (buf.length > PR_MAX_FILE) return res.status(400).json({ error: 'File is too big (max 15 MB).' });
@@ -11053,7 +11061,8 @@ app.post('/api/pr/upload', auth, express.raw({ type: () => true, limit: '16mb' }
   else if (buf[0] === 0xff && buf[1] === 0xd8) { mime = 'image/jpeg'; pages = 1; } else if (head.startsWith('\x89PNG')) { mime = 'image/png'; pages = 1; } else if (head.startsWith('RIFF') && buf.subarray(8, 12).toString('latin1') === 'WEBP') { mime = 'image/webp'; pages = 1; }
   else return res.status(400).json({ error: 'Only PDF files and photos (JPG / PNG) for now. Save Word files as PDF first.' });
   if (!pages) return res.status(400).json({ error: 'Could not read the pages of this PDF. Please give it at the shop counter.' });
-  const fid = 'pr-' + newId(); await saveChatFile(fid, buf, mime);
+  let fid; // v510: kept in Cloudflare R2 when it is on (fast, not the database); never waits for ever
+  try { fid = await prStore(buf, mime); } catch (e) { console.error('[print] upload store failed:', e.message); return res.status(503).json({ error: 'Could not save the file now. Please try again.' }); }
   prFilesMeta()[fid] = { user: req.user.id, shop: s.id, name: clip(req.query.name, 80) || (mime === 'application/pdf' ? 'Document.pdf' : 'Photo'), mime, size: buf.length, pages, at: now() }; save();
   res.json({ fid, name: prFilesMeta()[fid].name, mime, pages, size: buf.length });
 });
