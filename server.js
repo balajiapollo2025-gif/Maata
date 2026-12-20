@@ -2656,7 +2656,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 512;
+const MAATA_VERSION = 513;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -10983,7 +10983,7 @@ const prRates = (r = {}) => { const n = (v, d) => { const x = Math.round(Number(
 const prOpenNow = (s) => s.open !== false;
 function prShopOut(s, own) {
   return { id: s.id, code: s.code, name: s.name, place: s.place || '', lat: s.lat ?? null, lng: s.lng ?? null, rates: prRates(s.rates), open: prOpenNow(s), status: s.status, queue: db.prOrders.filter((o) => o.shop === s.id && ['paid', 'cash', 'claimed', 'printing'].includes(o.status)).length,
-    ...(own ? { upi: s.upi || '', reason: s.reason || '', link: '/p/' + s.code } : { upi: !!s.upi }) };
+    ...(own ? { upi: s.upi || '', reason: s.reason || '', link: '/p/' + s.code, auto: { on: !!(s.auto && s.auto.on), ready: !(s.auto && s.auto.ready === false) } } : { upi: !!s.upi }) };
 }
 const prRangeCount = (range, pages) => { // "1-5, 8" → 6 (only pages that exist)
   const t = String(range || '').replace(/\s+/g, ''); if (!t) return pages; const set = new Set();
@@ -11004,7 +11004,8 @@ function prOrderOut(o, forShop) {
   return { id: o.id, token: o.token, shop: { id: s.id, name: s.name, code: s.code }, at: o.at, status: o.status, pay: o.pay, total: o.total, lines: o.lines, utr: o.utr || '', note: o.note || '', filesGone: !!o.filesGone,
     files: o.files.map((f) => ({ id: f.fid, name: f.name, mime: f.mime, pages: f.pages, count: f.count, range: f.range || '', copies: f.copies, color: f.color, sides: f.sides })),
     who: forShop ? (u.name || 'Customer') + ' ···' + String(u.phone || '').slice(-2) : undefined,
-    upi: !forShop && s.upi && ['unpaid', 'claimed'].includes(o.status) ? upiLink(s.upi, s.name, o.total * 100, 'Print ' + o.token) : '', readyAt: o.readyAt || 0 };
+    upi: !forShop && s.upi && ['unpaid', 'claimed'].includes(o.status) ? upiLink(s.upi, s.name, o.total * 100, 'Print ' + o.token) : '', readyAt: o.readyAt || 0,
+    ...(forShop ? { auto: o.autoBy || '', autoErr: o.autoErr || '' } : {}) };
 }
 const prFilesMeta = () => { let m = db.meta.find((x) => x.id === 'prFiles'); if (!m) { m = { id: 'prFiles', f: {} }; db.meta.push(m); } return m.f; };
 async function prDropFiles(o) { if (o.filesGone) return; for (const f of o.files) { await deleteChatFile(f.fid).catch(() => {}); delete prFilesMeta()[f.fid]; } o.filesGone = true; save(); }
@@ -11033,6 +11034,7 @@ app.post('/api/pr/shop', auth, (req, res) => { // register or update my print sh
   if (b.lat != null && b.lng != null && Number.isFinite(+b.lat) && Number.isFinite(+b.lng)) { s.lat = +(+b.lat).toFixed(6); s.lng = +(+b.lng).toFixed(6); }
   if (b.upi !== undefined) { const v = clip(b.upi, 60).toLowerCase(); if (v && !/^[\w.\-]{2,}@[a-z]{2,}$/.test(v)) return res.status(400).json({ error: 'Check the UPI ID (like name@okaxis).' }); s.upi = v; }
   if (b.rates) s.rates = prRates({ ...s.rates, ...b.rates }); if (typeof b.open === 'boolean') s.open = b.open;
+  if (b.auto && typeof b.auto === 'object') s.auto = { on: !!b.auto.on, ready: b.auto.ready !== false, at: now() }; // v513 ⚡ auto print after payment
   if (isNew) { audit('user:' + req.user.name, 'print-shop-new', s.name, s.place || ''); feed('print', '🖨️ New print shop waiting for approval: ' + s.name); }
   save(); res.json({ shop: prShopOut(s, true) });
 });
@@ -11042,10 +11044,60 @@ app.get('/api/pr/desk', auth, (req, res) => { // the shop's queue
   const done = list.filter((o) => ['ready', 'done'].includes(o.status) && istDay(o.at) === day);
   res.json({ shop: prShopOut(s, true), orders: list.slice().reverse().map((o) => prOrderOut(o, true)), today: { orders: done.length, pages: done.reduce((a, o) => a + o.files.reduce((b, f) => b + f.count * f.copies, 0), 0), upi: done.filter((o) => o.pay === 'upi').reduce((a, o) => a + o.total, 0), cash: done.filter((o) => o.pay === 'cash').reduce((a, o) => a + o.total, 0) } });
 });
+// ⚡ v513 auto print: payment confirmed (by the shop now, by a payment gateway later) → the shop's phone (Maata app, even closed) or the
+// Print Desk on a computer prints by itself. Only one of them gets each order ("claim"), so nothing prints twice.
+const prSig = (k, e) => crypto.createHmac('sha256', JWT_SECRET).update('pr:' + k + ':' + e).digest('hex').slice(0, 32);
+const prSigOk = (k, e, sg) => { const e2 = Number(e); return e2 > now() && typeof sg === 'string' && sg.length === 32 && crypto.timingSafeEqual(Buffer.from(sg), Buffer.from(prSig(k, e2))); };
+function prJob(o, onlyFid) { // what the phone needs to print: signed file links (2 h) + where to report back
+  const e = now() + 2 * 3600e3, base = PUB() + '/api/pr/auto/' + o.id;
+  return { ok: true, token: o.token, done: base + '/done?e=' + e + '&s=' + prSig(o.id + ':done', e),
+    files: o.files.filter((f) => !onlyFid || f.fid === onlyFid).map((f) => ({ url: PUB() + '/api/pr/af/' + o.id + '/' + f.fid + '?e=' + e + '&s=' + prSig(o.id + ':' + f.fid, e), mime: f.mime, name: f.name, copies: f.copies || 1, color: !!f.color, sides: f.sides || 1, range: f.range || '' })) };
+}
+const prAutoTimers = new Map();
+function prAutoKick(s, o, again) {
+  if (!s || !s.auto || !s.auto.on || o.status !== 'paid' || o.filesGone || (o.autoAt && !again)) return;
+  o.autoAt = now(); const u = userById(s.ownerId); if (!u) return;
+  const e = now() + 30 * 60e3;
+  fcmTo(u, { type: 'pr_auto', prAuto: PUB() + '/api/pr/auto/' + o.id + '?e=' + e + '&s=' + prSig(o.id + ':claim', e), token: o.token, title: '🖨️ ' + o.token }, 600).catch(() => {});
+  io.to('user:' + s.ownerId).emit('pr:desk', { id: o.id, token: o.token, status: o.status, auto: 1 }); // a Print Desk open on a computer can take it too
+  clearTimeout(prAutoTimers.get(o.id));
+  prAutoTimers.set(o.id, setTimeout(() => { prAutoTimers.delete(o.id); // nobody printed it in 3 minutes → tell the owner
+    if (o.status !== 'paid' || o.autoBy) return; o.autoErr = 'No printer took this order — is the shop phone / computer on and connected to the printer?'; save();
+    io.to('user:' + s.ownerId).emit('pr:desk', { id: o.id });
+    pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🖨️ ' + o.token + ' · auto print did not start', body: 'Print it from the Print Desk.', tag: 'pr-auto-' + o.id, url: '/?printdesk=1', audio: '-',
+      say: vPick(u, { te: 'టోకెన్ ' + o.token.replace(/\D/g, '') + ' ఆటోమేటిక్‌గా ప్రింట్ కాలేదు. ప్రింట్ డెస్క్ నుండి ప్రింట్ చేయండి.', hi: 'टोकन ' + o.token.replace(/\D/g, '') + ' अपने आप प्रिंट नहीं हुआ.', en: 'Token ' + o.token.replace(/\D/g, '') + ' did not print by itself. Please print it from the Print Desk.' }), lang: vLang(u) }, { ttl: 600 }).catch(() => {});
+  }, 180000));
+}
+app.get('/api/pr/auto/:oid', (req, res) => { // the phone claims the order (signed link from the push)
+  const o = db.prOrders.find((x) => x.id === req.params.oid); if (!o || !prSigOk(o.id + ':claim', req.query.e, req.query.s)) return res.status(404).json({ ok: false });
+  if (o.status !== 'paid' || o.autoBy || o.filesGone) return res.json({ ok: false, why: 'taken' });
+  o.autoBy = 'phone'; o.autoErr = ''; o.status = 'printing'; o.printedAt = now(); save(); prNotifyCustomer(o, 'printing');
+  const s = prShop(o.shop); if (s) io.to('user:' + s.ownerId).emit('pr:desk', { id: o.id, token: o.token, status: o.status });
+  res.json(prJob(o));
+});
+app.post('/api/pr/auto/:oid/done', express.json({ limit: '4kb' }), (req, res) => { // the phone reports: printed / failed
+  const o = db.prOrders.find((x) => x.id === req.params.oid); if (!o || !prSigOk(o.id + ':done', req.query.e, req.query.s)) return res.status(404).json({ ok: false });
+  const s = prShop(o.shop), ok = !!req.body?.ok;
+  if (ok && o.status === 'printing') { if (!(s && s.auto && s.auto.ready === false)) { o.status = 'ready'; o.readyAt = now(); prNotifyCustomer(o, 'ready'); } }
+  else if (!ok && ['printing', 'paid'].includes(o.status)) { o.status = 'paid'; o.autoBy = o.autoBy || 'phone'; o.autoErr = clip(req.body?.err, 160) || 'Auto print failed';
+    const u = s && userById(s.ownerId); if (u) pushTo(u, { title: '🖨️ ' + o.token + ' · print failed', body: o.autoErr + ' — print it from the Print Desk.', tag: 'pr-auto-' + o.id, url: '/?printdesk=1' }).catch(() => {}); }
+  save(); if (s) io.to('user:' + s.ownerId).emit('pr:desk', { id: o.id, token: o.token, status: o.status }); res.json({ ok: true });
+});
+app.get('/api/pr/af/:oid/:fid', (req, res) => { // a file for the shop's phone to print (signed, short-lived)
+  const o = db.prOrders.find((x) => x.id === req.params.oid), f = o && !o.filesGone && o.files.find((x) => x.fid === req.params.fid);
+  if (!f || !prSigOk(o.id + ':' + f.fid, req.query.e, req.query.s) || !['paid', 'printing', 'ready'].includes(o.status)) return res.status(404).end();
+  res.setHeader('Content-Type', f.mime); res.setHeader('Cache-Control', 'private, no-store');
+  if (isR2(f.fid)) return res.redirect(302, r2Url('GET', f.fid, 600));
+  const st = chatFileStream(f.fid, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
+});
 app.post('/api/pr/desk/:id', auth, async (req, res) => { // shop: paid ✓ / cash ✓ / printing / ready / done / reject
   if (!prOn(res)) return; const s = prMine(req.user); const o = s && db.prOrders.find((x) => x.id === req.params.id && x.shop === s.id); if (!o) return res.status(404).json({ error: 'Order not found.' });
   const act = String(req.body?.act || '');
-  if (act === 'paid') { if (!['claimed', 'cash', 'unpaid'].includes(o.status)) return res.status(400).json({ error: 'Already confirmed.' }); o.pay = o.status === 'cash' ? 'cash' : 'upi'; o.status = 'paid'; o.paidAt = now(); prNotifyCustomer(o, 'paid'); }
+  if (act === 'paid') { if (!['claimed', 'cash', 'unpaid'].includes(o.status)) return res.status(400).json({ error: 'Already confirmed.' }); o.pay = o.status === 'cash' ? 'cash' : 'upi'; o.status = 'paid'; o.paidAt = now(); prNotifyCustomer(o, 'paid'); prAutoKick(s, o); }
+  else if (act === 'claim') { if (o.status !== 'paid' || o.autoBy) return res.status(409).json({ error: 'Already being printed.' }); o.autoBy = clip(req.body.by, 20) || 'computer'; o.autoErr = ''; o.status = 'printing'; o.printedAt = now(); prNotifyCustomer(o, 'printing'); } // v513: the Print Desk on a computer prints it by itself
+  else if (act === 'autodone') { if (o.status === 'printing' && req.body.ok) { if (!(s.auto && s.auto.ready === false)) { o.status = 'ready'; o.readyAt = now(); prNotifyCustomer(o, 'ready'); } } else if (!req.body.ok && ['printing', 'paid'].includes(o.status)) { o.status = 'paid'; o.autoErr = clip(req.body.err, 160) || 'Auto print failed'; } }
+  else if (act === 'reauto') { if (o.status !== 'paid') return res.status(400).json({ error: 'Confirm the payment first.' }); o.autoBy = ''; o.autoErr = ''; o.autoAt = 0; prAutoKick(s, o, true); }
+  else if (act === 'links') { if (!['paid', 'printing', 'ready'].includes(o.status) || o.filesGone) return res.status(400).json({ error: 'Files are not available.' }); return res.json(prJob(o, String(req.body.fid || ''))); } // v513: direct Wi-Fi print from the phone app
   else if (act === 'printing') { if (!['paid', 'printing'].includes(o.status)) return res.status(400).json({ error: 'Confirm the payment first.' }); o.status = 'printing'; o.printedAt = now(); }
   else if (act === 'ready') { if (!['paid', 'printing'].includes(o.status)) return res.status(400).json({ error: 'Confirm the payment first.' }); o.status = 'ready'; o.readyAt = now(); prNotifyCustomer(o, 'ready'); }
   else if (act === 'done') { o.status = 'done'; o.doneAt = now(); await prDropFiles(o); io.to('user:' + o.user).emit('pr:order', prOrderOut(o)); }
