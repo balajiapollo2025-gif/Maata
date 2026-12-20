@@ -852,6 +852,30 @@ class MainActivity : Activity() {
             val bytes = btOut.toByteArray(); btOut = java.io.ByteArrayOutputStream()
             BtPrinter.print(this@MainActivity, address, bytes) { ok, msg -> runOnUiThread { web.evaluateJavascript("window.maataBtDone && maataBtDone(" + org.json.JSONObject.quote(id) + "," + ok + "," + org.json.JSONObject.quote(msg) + ")", null) } }
         }
+        /** ⚡ v513 direct Wi-Fi printing (IPP, no pop-up) + auto print. Answers come to window.maataIpp(id, json). */
+        private fun ippTell(id: String, o: org.json.JSONObject) { runOnUiThread { web.evaluateJavascript("window.maataIpp && maataIpp(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(o.toString()) + ")", null) } }
+        @JavascriptInterface fun ippGet(): String = IppPrinter.cfg(this@MainActivity)?.toString() ?: ""
+        @JavascriptInterface fun ippSave(json: String) { IppPrinter.saveCfg(this@MainActivity, json) }
+        @JavascriptInterface fun ippFind(id: String) {
+            IppPrinter.discover(this@MainActivity, 6) { list -> ippTell(id, org.json.JSONObject().put("ok", true).put("list", list)) }
+        }
+        @JavascriptInterface fun ippProbe(host: String, port: Int, path: String, id: String) {
+            Thread { try { ippTell(id, org.json.JSONObject().put("ok", true).put("cfg", IppPrinter.probe(host.trim(), if (port > 0) port else 631, path))) } catch (e: Exception) { ippTell(id, org.json.JSONObject().put("ok", false).put("err", e.message ?: "no answer")) } }.start()
+        }
+        @JavascriptInterface fun ippTest(id: String) {
+            Thread {
+                val c = IppPrinter.cfg(this@MainActivity)
+                val err = if (c == null) "no printer saved" else try { IppPrinter.testPage(this@MainActivity, c) } catch (e: Exception) { e.message ?: "error" }
+                ippTell(id, org.json.JSONObject().put("ok", err == null).put("err", err ?: ""))
+            }.start()
+        }
+        @JavascriptInterface fun ippPrint(jobJson: String, id: String) {
+            Thread {
+                val c = IppPrinter.cfg(this@MainActivity)
+                val err = if (c == null) "nocfg" else try { IppPrinter.runJob(this@MainActivity, c, org.json.JSONObject(jobJson)) } catch (e: Exception) { e.message ?: "error" }
+                ippTell(id, org.json.JSONObject().put("ok", err == null).put("err", err ?: ""))
+            }.start()
+        }
         /** 🖨️ v509 Maata Print from the phone: the file sent with shareFileStart/Chunk goes to Android's print screen
          *  (mode "system": Wi-Fi / Wi-Fi Direct / plugin printers) or to the shop's 58 / 80 mm receipt printer (mode "thermal").
          *  Answers window.maataDocDone(id, state): open, queued, done, failed, cancelled, read, noprint, error, or a receipt-printer code. */

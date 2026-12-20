@@ -40,6 +40,7 @@ class MaataMessagingService : FirebaseMessagingService() {
             }
             // 📍 live location: the server has not heard from this phone for a few minutes (Android paused Maata) — send the place now
             "track_wake" -> TeamTrackService.wakeNow(this)
+            "pr_auto" -> IppPrinter.auto(this, d) // ⚡ v513 Maata Print: payment confirmed → print by itself (Maata may be closed)
             "secure_found" -> { SecureAlarm.stop(this); Notifier.showMessage(this, d["title"] ?: "Maata Secure", d["body"] ?: "", "maata-secure", d["url"] ?: "/") }
             else -> Notifier.showMessage(this, d["title"] ?: "Maata", d["body"] ?: "", d["tag"] ?: (d["type"] ?: "maata"), d["url"] ?: "/")
         }
