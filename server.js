@@ -699,8 +699,15 @@ self.addEventListener('message', (e) => {
 // Online → always the fresh copy from the server (and the saved copy is updated); offline → the saved copy.
 const withTimeout = (p, ms) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), ms); p.then((x) => { clearTimeout(t); ok(x); }, (er) => { clearTimeout(t); no(er); }); });
 const NO_API_CACHE = /^\\/api\\/(version|logout|login|register|chat\\/file\\/|app-apk|tr\\/|tts|ai\\/|admin)/;
-async function pageFetch(r) {
+async function pageFetch(r, e) {
   const c = await caches.open(CACHE);
+  // v518: like WhatsApp — open the copy kept on the phone at once; get the newest copy in the background for the next open
+  // (a newer Maata is also switched on quietly by the page itself, see bgUpdate in index.html)
+  const hit = await c.match('/');
+  if (hit && !/[?&](u|bg|loggedout)=/.test(r.url)) {
+    e.waitUntil(withTimeout(fetch(r), 20000).then((res) => { if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) return c.put('/', res); }).catch(() => {}));
+    return hit;
+  }
   try {
     const res = await withTimeout(fetch(r), 6000);
     if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) c.put('/', res.clone()).catch(() => {});
@@ -735,7 +742,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (u.pathname.startsWith('/api/chat/file/')) return;
-  if (r.mode === 'navigate') { if (u.pathname === '/' || u.pathname === '/index.html') e.respondWith(pageFetch(r)); return; }
+  if (r.mode === 'navigate') { if (u.pathname === '/' || u.pathname === '/index.html') e.respondWith(pageFetch(r, e)); return; }
   if (u.pathname.startsWith('/api/')) { if (!NO_API_CACHE.test(u.pathname) && !r.headers.get('range')) e.respondWith(apiFetch(r)); return; }
   if (u.pathname === '/school.js') { e.respondWith(caches.open(CACHE).then((c) => fetch(r).then((res) => { if (res.ok) c.put(r, res.clone()).catch(() => {}); return res; }).catch(() => c.match(r)))); return; } /* v475: School fixes show on the very next open — network first, cache only when offline */
   if (u.pathname === '/socket.io/socket.io.js' || u.pathname.startsWith('/icons/') || /\\.(png|svg|webp|ico|js|css|woff2?)$/.test(u.pathname)) { if (!u.pathname.startsWith('/socket.io/') || u.pathname.endsWith('.js')) e.respondWith(assetFetch(r)); }
@@ -2656,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 517;
+const MAATA_VERSION = 518;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
