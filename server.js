@@ -2656,7 +2656,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 515;
+const MAATA_VERSION = 516;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -11087,6 +11087,8 @@ app.post('/api/pr/agent/next', (req, res) => { // the agent asks: anything to pr
   if (!s) return res.status(401).json({ ok: false, error: 'This Print Agent is not valid any more — download it again from the Print Desk.' });
   s.agentSeen = now(); s.agentPrinter = clip(req.body && req.body.printer, 80);
   if (!(s.auto && s.auto.on) || s.status !== 'approved') return res.json({ ok: false, paused: true });
+  const q = db.prOrders.find((x) => x.shop === s.id && x.agentQ && !x.filesGone && ['paid', 'printing', 'ready'].includes(x.status)); // the shop pressed 🖨️ Print
+  if (q) { const fid = q.agentQ === '*' ? '' : q.agentQ; q.agentQ = ''; if (q.status === 'paid') { q.status = 'printing'; q.autoBy = 'agent'; q.printedAt = now(); prNotifyCustomer(q, 'printing'); } save(); io.to('user:' + s.ownerId).emit('pr:desk', { id: q.id, token: q.token, status: q.status }); return res.json(prJob(q, fid)); }
   const o = db.prOrders.filter((x) => x.shop === s.id && x.status === 'paid' && !x.autoBy && !x.filesGone).sort((a, b) => (a.paidAt || 0) - (b.paidAt || 0))[0];
   if (!o) return res.json({ ok: false });
   o.autoBy = 'agent'; o.autoErr = ''; o.status = 'printing'; o.printedAt = now(); save(); prNotifyCustomer(o, 'printing');
@@ -11122,6 +11124,7 @@ app.post('/api/pr/desk/:id', auth, async (req, res) => { // shop: paid ✓ / cas
   else if (act === 'claim') { if (o.status !== 'paid' || o.autoBy) return res.status(409).json({ error: 'Already being printed.' }); o.autoBy = clip(req.body.by, 20) || 'computer'; o.autoErr = ''; o.status = 'printing'; o.printedAt = now(); prNotifyCustomer(o, 'printing'); } // v513: the Print Desk on a computer prints it by itself
   else if (act === 'autodone') { if (o.status === 'printing' && req.body.ok) { if (!(s.auto && s.auto.ready === false)) { o.status = 'ready'; o.readyAt = now(); prNotifyCustomer(o, 'ready'); } } else if (!req.body.ok && ['printing', 'paid'].includes(o.status)) { o.status = 'paid'; o.autoErr = clip(req.body.err, 160) || 'Auto print failed'; } }
   else if (act === 'reauto') { if (o.status !== 'paid') return res.status(400).json({ error: 'Confirm the payment first.' }); o.autoBy = ''; o.autoErr = ''; o.autoAt = 0; prAutoKick(s, o, true); }
+  else if (act === 'agentq') { if (!['paid', 'printing', 'ready'].includes(o.status) || o.filesGone) return res.status(400).json({ error: 'Files are not available.' }); if (!s.agentKey || !s.agentSeen || now() - s.agentSeen > 60000) return res.status(409).json({ error: 'The Print Agent is offline — is the shop computer on?' }); o.agentQ = String(req.body.fid || '*'); o.autoErr = ''; } // v516: 🖨️ button → the Print Agent prints it
   else if (act === 'links') { if (!['paid', 'printing', 'ready'].includes(o.status) || o.filesGone) return res.status(400).json({ error: 'Files are not available.' }); return res.json(prJob(o, String(req.body.fid || ''))); } // v513: direct Wi-Fi print from the phone app
   else if (act === 'printing') { if (!['paid', 'printing'].includes(o.status)) return res.status(400).json({ error: 'Confirm the payment first.' }); o.status = 'printing'; o.printedAt = now(); }
   else if (act === 'ready') { if (!['paid', 'printing'].includes(o.status)) return res.status(400).json({ error: 'Confirm the payment first.' }); o.status = 'ready'; o.readyAt = now(); prNotifyCustomer(o, 'ready'); }
