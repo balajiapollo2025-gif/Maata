@@ -229,6 +229,7 @@ textarea.input{min-height:110px;resize:vertical}
       <button class="btn" id="dashFeatures" style="margin:0 0 12px;font-weight:700">⚙️ App features — choose what customers see</button>
       <div class="grid kpis" id="kpis"></div>
       <div class="card" id="storCard" style="margin-top:14px;padding:14px" hidden></div>
+      <div class="card" id="appUpdCard" style="margin-top:14px;padding:14px" hidden></div>
       <div class="card" id="healthCard" style="margin-top:14px;padding:14px" hidden></div>
       <div class="card" id="mailCard" style="margin-top:14px;padding:14px" hidden></div>
       <div class="grid two">
@@ -1224,6 +1225,18 @@ function loadHealth() {
   }).catch((e) => { c.hidden = false; c.innerHTML = '<b>🩺 Server health</b><div class="muted">Could not load: ' + esc(e.message || '') + '</div>'; });
 }
 
+async function loadAppUpd() { // 📲 v523 "new version — update" notifications
+  const c = $('#appUpdCard'); let d; try { d = await api('/admin/api/app-upd'); } catch { return; } c.hidden = false;
+  const row = (k, l) => { const x = d[k]; return `<tr><td><b>${l}</b></td><td>${x.latest ? '1.0.' + x.latest : '—'}</td><td>${x.users}</td><td>${x.onLatest}</td><td>${Math.max(0, x.users - x.onLatest)}</td><td>${x.told}</td></tr>`; };
+  c.innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="flex:1">📲 App update notifications</b><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="auAuto" ${d.auto ? 'checked' : ''}> Send by itself (9 am – 9 pm, once per version)</label></div>
+    <table style="width:100%;margin:10px 0;border-collapse:collapse;font-size:14px" class="plx-t"><tr><th style="text-align:left">App</th><th>Newest</th><th>Phones (60 days)</th><th>Up to date</th><th>Old</th><th>Told</th></tr>${row('web', '🌐 maataapp.com APK')}${row('play', '▶️ Google Play')}</table>
+    <div class="muted" style="margin-bottom:8px">Newest build on GitHub: 1.0.${d.newest || '?'}. Google Play phones are told only after Play has the version (a Play phone reports it, or press “Play has it”).</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="auPlay">▶️ Play has 1.0.${d.newest || '?'} — tell Play phones</button><button class="btn" id="auSend">📲 Send now to all old phones</button></div>`;
+  const go = async (body, msg) => { try { const r = await api('/admin/api/app-upd', { method: 'POST', body: JSON.stringify(body) }); toast(msg + (r.sent != null && body.send ? ' · ' + r.sent + ' sent' : '')); loadAppUpd(); } catch (e) { toast(e.message); } };
+  $('#auAuto').onchange = (e) => go({ auto: e.target.checked }, e.target.checked ? 'Automatic on' : 'Automatic off');
+  $('#auPlay').onclick = () => { if (confirm('Is Maata 1.0.' + d.newest + ' live on Google Play now? (Play Console → Release → "Available on Google Play")')) go({ playLive: true, send: true }, 'Play phones told'); };
+  $('#auSend').onclick = () => { if (confirm('Send the update notification now to every old phone that was not told yet?')) go({ send: true }, 'Sent'); };
+}
 async function loadDash() {
   const s = await api('/admin/api/stats?days=14');
   setLive(s.live);
@@ -1235,7 +1248,7 @@ async function loadDash() {
       <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="mailTo" type="email" placeholder="your@gmail.com" style="padding:8px 12px;border-radius:10px;border:1px solid #ccc;min-width:240px"><button class="btn" id="mailTestBtn">Send test email</button></div>`;
     $('#mailTestBtn').onclick = async () => { const b = $('#mailTestBtn'); b.disabled = true; b.textContent = 'Sending…'; try { const r = await api('/admin/api/mail-test', { method: 'POST', body: JSON.stringify({ to: $('#mailTo').value }) }); toast('✅ Test email sent via ' + r.via + ' — check the inbox (and Spam).'); } catch (e) { alert(e.message); } b.disabled = false; b.textContent = 'Send test email'; };
   }).catch(() => {});
-  loadHealth();
+  loadHealth(); loadAppUpd();
   api('/admin/api/storage').then((st) => {
     const mb = (b) => (b / 1048576).toFixed(1) + ' MB', c = $('#storCard'); c.hidden = false;
     c.innerHTML = `<b>📦 Server storage</b><div class="muted" style="margin:4px 0 8px">Chat photos, videos, voice notes and files stay on the server for <b>${st.keepDays || '∞'}</b> days, then only on customers' phones (like WhatsApp).${st.graceUntil && st.graceUntil > Date.now() ? ' First clean-up starts ' + dt(st.graceUntil) + ' (older media gets this grace period).' : ''}</div>

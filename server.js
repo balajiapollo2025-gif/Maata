@@ -2663,15 +2663,44 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 522;
+const MAATA_VERSION = 523;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 // remembers which Maata Android app version each person last opened, so the app can say "Update successful" after an update
 app.post('/api/app-seen', auth, (req, res) => {
   const ver = String(req.body?.ver || '').slice(0, 20); if (!/^\d+\.\d+\.\d+$/.test(ver)) return res.json({ prev: '' });
+  { const st = req.body?.store === 'play' ? 'play' : req.body?.store === 'web' ? 'web' : ''; if (st && req.user.androidStore !== st) req.user.androidStore = st; } // v523: which store updates this phone
   const prev = req.user.androidVer || ''; if (prev !== ver) { req.user.androidVer = ver; req.user.androidVerAt = now(); save(); }
   res.json({ prev });
+});
+// ==================== 📲 v523 "New Maata version — update" notification, like Play Store apps ====================
+// maataapp.com APK: the new build is on the website at once → tell those phones.  Play version: Google checks it first (hours),
+// so Play phones are told only when Play really has it — a Play phone reported it (In-App Updates), or the admin pressed the button.
+function appUpdCfg() { return db.meta.find((m) => m.id === 'appUpd') || (() => { const m = { id: 'appUpd', playLive: 0, auto: true, sent: {} }; db.meta.push(m); return m; })(); }
+const appBuildOf = (u) => (u && u.androidVer ? Number(String(u.androidVer).split('.').pop()) || 0 : 0);
+const appUpdTarget = (u) => (u.androidStore === 'play' ? appUpdCfg().playLive || 0 : u.androidStore === 'web' ? latestApk() : 0); // store not known yet → wait until the phone tells us
+function appUpdStats() { const t = now() - 60 * 864e5, L = db.users.filter((u) => appBuildOf(u) && (u.lastSeen || u.androidVerAt || 0) > t), c = appUpdCfg();
+  const by = (st) => { const l = L.filter((u) => u.androidStore === st), tg = st === 'play' ? c.playLive : latestApk(); return { users: l.length, latest: tg || 0, onLatest: l.filter((u) => tg && appBuildOf(u) >= tg).length, told: l.filter((u) => tg && appBuildOf(u) < tg && u.updTold >= tg).length }; };
+  return { web: by('web'), play: by('play'), auto: c.auto !== false, newest: latestApk() }; }
+function appUpdRun(force) { // every hour, 9 am – 9 pm India time: one notification per new version per person
+  const c = appUpdCfg(); if (!force && c.auto === false) return 0; const h = new Date(now() + 5.5 * 3600000).getUTCHours(); if (!force && (h < 9 || h >= 21)) return 0;
+  const t = now() - 60 * 864e5; let n = 0;
+  for (const u of db.users) { if (n >= 400) break; const b = appBuildOf(u), tg = appUpdTarget(u); if (!b || !tg || b >= tg || (u.updTold || 0) >= tg || (u.lastSeen || u.androidVerAt || 0) < t || !(u.fcmTokens || []).length) continue;
+    u.updTold = tg; n++; const te = u.lang === 'te' || !u.lang;
+    pushTo(u, { type: 'msg', title: te ? '📲 Maata కొత్త వెర్షన్ వచ్చింది' : '📲 New Maata version', body: te ? 'కొత్త ఫీచర్లు, సమస్యల పరిష్కారాలతో Maata 1.0.' + tg + ' వచ్చింది. ఇక్కడ నొక్కి అప్‌డేట్ చేసుకోండి — మీ చాట్‌లు అలాగే ఉంటాయి.' : 'Maata 1.0.' + tg + ' is here with new features and fixes. Tap to update — your chats stay.', tag: 'maata-update', url: '/?appupdate=1' }).catch(() => {}); }
+  if (n) { save(); feed('app', '📲 Update notification sent to ' + n + ' phone(s)'); } return n;
+}
+setInterval(() => { try { appUpdRun(false); } catch (e) { console.error('[appupd]', e.message); } }, 3600000).unref?.();
+app.post('/api/app-upd-seen', auth, (req, res) => { // a Play phone: Google Play says version v is ready for it
+  const v = Math.round(Number(req.body?.v) || 0), c = appUpdCfg(); if (req.user.androidStore === 'play' && v > (c.playLive || 0) && v <= latestApk() + 5) { c.playLive = v; save(); feed('app', '▶️ Google Play now has Maata 1.0.' + v); } res.json({ ok: true });
+});
+app.get('/admin/api/app-upd', adminAuth, (req, res) => res.json(appUpdStats()));
+app.post('/admin/api/app-upd', adminAuth, (req, res) => {
+  const c = appUpdCfg(), b = req.body || {};
+  if (b.auto != null) c.auto = !!b.auto;
+  if (b.playLive) { c.playLive = Math.max(c.playLive || 0, latestApk()); audit(req.admin, 'appupd:play-live', '1.0.' + c.playLive); }
+  const n = b.send ? appUpdRun(true) : 0; save(); res.json({ ok: true, sent: n, ...appUpdStats() });
 });
 const cErrHits = new Map(); // v497: phone / browser errors → Render log (look for "[client-error]")
 app.post('/api/client-error', express.json({ limit: '8kb' }), (req, res) => {
