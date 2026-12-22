@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 518;
+const MAATA_VERSION = 519;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -10735,9 +10735,171 @@ const SCH_FEATS = { // key: [emoji, Telugu, English, on by default for a school]
   reports: ['📈', 'రిపోర్ట్స్ (బేసిక్)', 'Reports (basic)', true], feeplan: ['🧮', 'ఫీజు స్ట్రక్చర్ · వాయిదాలు · తగ్గింపు', 'Fee structure · terms · concession', false],
   payroll: ['💵', 'జీతాలు (Payroll)', 'Salaries (payroll)', false], book: ['📒', 'ఖర్చులు & ఆదాయం (డేబుక్)', 'Expenses & income (daybook)', false],
   adv: ['📊', 'అన్ని రిపోర్ట్స్ + నెల PDF', 'All reports + monthly PDF', false], year: ['🎓', 'కొత్త విద్యా సంవత్సరం', 'New academic year', false] };
-const schF = (s, k) => (s && s.feats && k in s.feats ? !!s.feats[k] : !!(SCH_FEATS[k] || [])[3]);
+const schF = (s, k) => schTick(s, k) && schOptState(s, k).ok; // v519: ticked by Maata AND (billing off · free · paid · free months · grace)
+const schFeatsRaw = (s) => Object.fromEntries(Object.keys(SCH_FEATS).map((k) => [k, schTick(s, k)]));
 const schFeatsOut = (s) => Object.fromEntries(Object.keys(SCH_FEATS).map((k) => [k, schF(s, k)]));
 function schNeed(res, s, k) { if (schF(s, k)) return true; res.status(403).json({ error: 'This option is not on for your school yet. Please contact Maata to turn it on.', feat: k }); return false; }
+// ==================== 💎 v519 Maata School plans: a price for every option, per school · free months · UPI + UTR · auto-off when it ends ====================
+// Admin ticks options per school (as before). With billing OFF (default) a ticked option simply works.
+// With billing ON a ticked option works while: it is free (price 0) · complimentary for that school · in the school's free period · paid till a date (+ grace days).
+// An option that ends is hidden from the school (data is kept); paying brings it back the same minute.
+function schBillCfg() {
+  const c = db.meta.find((m) => m.id === 'schBill') || (() => { const m = { id: 'schBill' }; db.meta.push(m); return m; })();
+  if (c.on == null) Object.assign(c, { on: false, onAt: 0, free: 180, grace: 7, prices: {}, packs: [], next: 1 });
+  for (const k of Object.keys(SCH_FEATS)) c.prices[k] = { m: SCH_PRICE_DEF[k][0], y: SCH_PRICE_DEF[k][1], ps: 0, offer: true, ...(c.prices[k] || {}) };
+  if (!c.packs.length) c.packs = [
+    { id: 'basic', name: 'Basic', feats: ['msg', 'att', 'fees', 'comp'], m: 499, y: 4990 },
+    { id: 'std', name: 'Standard', feats: ['msg', 'att', 'tatt', 'bus', 'fees', 'comp', 'reports', 'feeplan'], m: 999, y: 9990 },
+    { id: 'full', name: 'Full', feats: Object.keys(SCH_FEATS), m: 1499, y: 14990 }];
+  return c;
+}
+const SCH_PRICE_DEF = { msg: [199, 1990], att: [149, 1490], tatt: [149, 1490], bus: [199, 1990], fees: [149, 1490], comp: [49, 490], reports: [49, 490], feeplan: [149, 1490], payroll: [199, 1990], book: [99, 990], adv: [149, 1490], year: [49, 490] };
+const schBillOf = (s) => (s.bill = s.bill || { until: {}, price: {}, comp: {}, disc: 0, reqs: [], log: [], told: {} });
+const schStuN = (s) => db.schStudents.filter((x) => x.sid === s.id && !x.left).length;
+const schFreeEnd = (s, c = schBillCfg()) => schBillOf(s).freeOff ? 0 : Math.max(s.approvedAt || s.createdAt || 0, c.onAt || 0) + (c.free || 0) * 864e5 + (schBillOf(s).freeAdd || 0) * 864e5;
+function schPriceOf(s, k, c = schBillCfg()) { // ₹ a month for this option for this school (after its own price / discount)
+  const b = schBillOf(s), p = c.prices[k] || { m: 0, ps: 0 };
+  const base = b.price[k] != null && b.price[k] !== '' ? Number(b.price[k]) || 0 : (p.m || 0) + (p.ps || 0) * schStuN(s);
+  return Math.round(base * (1 - Math.min(90, Math.max(0, b.disc || 0)) / 100));
+}
+function schOptState(s, k, c = schBillCfg()) { // the one place that decides the money side of one option
+  const b = schBillOf(s), t = now();
+  if (!c.on) return { st: 'on', ok: true };
+  if (b.comp[k]) return { st: 'comp', ok: true };
+  const price = schPriceOf(s, k, c); if (!price) return { st: 'free', ok: true, price: 0 };
+  const paid = b.until[k] || 0, fr = schFreeEnd(s, c), end = Math.max(paid, fr);
+  const st = paid > t ? 'paid' : fr > t ? 'trial' : end + c.grace * 864e5 > t ? 'grace' : 'off';
+  return { st, ok: st !== 'off', until: end, graceUntil: end + c.grace * 864e5, days: Math.ceil((end - t) / 864e5), price };
+}
+const schTick = (s, k) => (s && s.feats && k in s.feats ? !!s.feats[k] : !!(SCH_FEATS[k] || [])[3]);
+function schPackOf(feats, c) { const set = [...new Set(feats)].sort().join(); return c.packs.find((p) => [...new Set(p.feats)].sort().join() === set) || null; }
+function schQuote(s, feats, months, c = schBillCfg()) { // months: 1 · 3 · 6 · 12, or 0 = "till my plan's end date"
+  feats = [...new Set((feats || []).filter((k) => SCH_FEATS[k] && c.prices[k] && (schTick(s, k) || c.prices[k].offer)))];
+  if (!feats.length) return { error: 'Choose at least one option.' };
+  const b = schBillOf(s), t = now(), lines = feats.map((k) => ({ k, m: schPriceOf(s, k, c) })), sumM = lines.reduce((a, x) => a + x.m, 0);
+  if (!sumM) return { error: 'These options are free for your school.' };
+  let days, amount, how = '', pack = null;
+  if (!months) { // add options so they end on the same day as the rest of the plan (pay only for the days left)
+    const end = Math.max(0, ...Object.keys(SCH_FEATS).filter((k) => schTick(s, k) && !feats.includes(k)).map((k) => b.until[k] || 0));
+    if (end - t < 5 * 864e5) return { error: 'Your plan has no end date to match yet. Choose months.' };
+    days = Math.ceil((end - t) / 864e5); amount = Math.ceil((sumM * days) / 30); how = days + ' days (till ' + new Date(end).toLocaleDateString('en-IN') + ')';
+  } else {
+    if (![1, 3, 6, 12].includes(months)) return { error: 'Choose 1, 3, 6 or 12 months.' };
+    days = months === 12 ? 365 : months * 30; const disc = (100 - Math.min(90, Math.max(0, b.disc || 0))) / 100;
+    if (months === 12) { amount = Math.round(feats.reduce((a, k) => a + (b.price[k] != null && b.price[k] !== '' ? schPriceOf(s, k, c) * 10 : Math.round(((c.prices[k].y || c.prices[k].m * 10) + (c.prices[k].ps || 0) * schStuN(s) * 10) * disc)), 0)); how = '1 year (2 months free)'; }
+    else { amount = Math.round(sumM * months * (months === 6 ? 0.95 : 1)); how = months + (months === 1 ? ' month' : ' months') + (months === 6 ? ' (5% off)' : ''); }
+    pack = schPackOf(feats, c);
+    if (pack) { const pa = Math.round((months === 12 ? pack.y : pack.m * months * (months === 6 ? 0.95 : 1)) * disc); if (pa < amount) { amount = pa; how += ' · ' + pack.name + ' pack'; } else pack = null; }
+  }
+  return { feats, months, days, amount, how, pack: pack ? pack.id : '', lines, monthly: sumM };
+}
+function schBillOut(s, admin) {
+  const c = schBillCfg(), b = schBillOf(s), t = now();
+  const opts = Object.entries(SCH_FEATS).filter(([k]) => admin || schTick(s, k) || (c.on && c.prices[k].offer)).map(([k, f]) => ({ k, icon: f[0], te: f[1], en: f[2], tick: schTick(s, k), price: schPriceOf(s, k, c), ...schOptState(s, k, c), paidTill: b.until[k] || 0 }));
+  return { on: c.on, free: c.free, grace: c.grace, freeEnd: schFreeEnd(s, c), opts, packs: c.packs.map((p) => ({ ...p, feats: p.feats.filter((k) => SCH_FEATS[k]) })), disc: b.disc || 0,
+    reqs: (b.reqs || []).slice(-20).reverse().map((q) => ({ id: q.id, at: q.at, feats: q.feats, months: q.months, days: q.days, amount: q.amount, utr: admin ? q.utr : String(q.utr).replace(/^(.*)(.{4})$/, '••••$2'), status: q.status, no: q.no || '', why: q.why || '', how: q.how || '' })),
+    upi: !!planCfg().upi, payee: planCfg().payee || MAATA_ENTITY, students: schStuN(s), now: t };
+}
+const schBillPrin = (req, res) => { const s = sch(req.params.id); if (!s || s.status !== 'approved') { res.status(404).json({ error: 'School not found.' }); return null; } const st = schStaffOf(req.user, s); if (!schPrin(st)) { res.status(403).json({ error: 'Only the principal can see the Maata plan.' }); return null; } return s; };
+app.get('/api/sch/:id/bill', auth, (req, res) => { const s = schBillPrin(req, res); if (s) res.json(schBillOut(s)); });
+app.post('/api/sch/:id/bill/quote', auth, (req, res) => { const s = schBillPrin(req, res); if (!s) return; const q = schQuote(s, req.body?.feats, Number(req.body?.months) || 0); if (q.error) return res.status(400).json(q); res.json(q); });
+app.post('/api/sch/:id/bill/upi', auth, async (req, res) => {
+  const s = schBillPrin(req, res); if (!s) return; const cfg = planCfg(); if (!cfg.upi) return res.status(503).json({ error: 'Payments are not set up yet. Call Maata: +91 95737 99056.' });
+  const q = schQuote(s, req.body?.feats, Number(req.body?.months) || 0); if (q.error) return res.status(400).json(q);
+  const note = 'Maata School ' + s.code + ' ' + (q.months ? q.months + 'm' : q.days + 'd'), link = upiLink(cfg.upi, cfg.payee || MAATA_ENTITY, q.amount * 100, note);
+  res.json({ ...q, link, upi: cfg.upi, payee: cfg.payee || MAATA_ENTITY, note, svg: await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }) });
+});
+app.post('/api/sch/:id/bill/pay', auth, (req, res) => {
+  const s = schBillPrin(req, res); if (!s) return; const b = schBillOf(s);
+  const utr = String(req.body?.utr || '').replace(/\s/g, '').toUpperCase();
+  if (!/^[A-Z0-9]{10,22}$/.test(utr)) return res.status(400).json({ error: 'Type the 12-digit UPI reference number (UTR) from your payment app.' });
+  const used = (x) => (x.reqs || []).some((r) => r.utr === utr && r.status !== 'rejected');
+  if (db.schools.some((x) => x.bill && used(x.bill)) || db.subs.some(used)) return res.status(409).json({ error: 'This UTR number was already used. Check the number.' });
+  if (b.reqs.filter((r) => r.status === 'pending').length >= 3) return res.status(429).json({ error: 'You already have payments waiting. Maata will check them soon.' });
+  const q = schQuote(s, req.body?.feats, Number(req.body?.months) || 0); if (q.error) return res.status(400).json(q);
+  const r = { id: newId(), at: now(), by: req.user.id, feats: q.feats, months: q.months, days: q.days, amount: q.amount, how: q.how, utr, status: 'pending' };
+  b.reqs = [...b.reqs, r].slice(-60); save();
+  io.to('admins').emit('plan:pay', { feat: 'school', name: s.name, amount: r.amount });
+  feed('plan', '🏫 ' + s.name + ' paid ₹' + r.amount + ' for ' + q.feats.length + ' school option(s) · ' + q.how + ' · UTR ' + utr + ' — check and approve');
+  res.json({ ok: true, bill: schBillOut(s) });
+});
+app.post('/api/sch/:id/bill/ask', auth, (req, res) => { // "I want this option" — the admin sees it with the school
+  const s = schBillPrin(req, res); if (!s) return; const k = String(req.body?.k || ''); if (!SCH_FEATS[k]) return res.status(400).json({ error: 'Unknown option.' });
+  const b = schBillOf(s); b.asks = [...(b.asks || []).filter((a) => a.k !== k), { k, at: now(), note: clip(req.body?.note, 160) }].slice(-20); save();
+  feed('plan', '🏫 ' + s.name + ' asks for “' + SCH_FEATS[k][2] + '”'); io.to('admins').emit('plan:pay', { feat: 'school', name: s.name, amount: 0 });
+  res.json({ ok: true });
+});
+function schUsage(s) { const t = now() - 30 * 864e5, n = (c) => db[c].filter((x) => x.sid === s.id && (x.at || 0) > t).length;
+  return { msg: n('schMsgs'), att: n('schAtt'), tatt: n('schTAtt'), fees: n('schPay'), feeplan: n('schPay'), comp: n('schComp') + n('schLeave'), payroll: n('schSal') + n('schAdv'), book: n('schBook'), bus: (s.buses || []).length }; }
+const schMeEmit = (s) => { for (const u of [userById(s.ownerId), ...db.schStaff.filter((m) => m.sid === s.id && m.userId).map((m) => userById(m.userId))]) if (u) io.to('user:' + u.id).emit('sch:me', {}); };
+// ---- admin ----
+app.get('/admin/api/schbill', adminAuth, (req, res) => {
+  const c = schBillCfg(), t = now(), m0 = new Date(); m0.setDate(1); m0.setHours(0, 0, 0, 0);
+  const pending = [], schools = []; let month = 0, all = 0, mrr = 0;
+  for (const s of db.schools.filter((x) => x.status === 'approved')) {
+    const b = schBillOf(s), opts = Object.keys(SCH_FEATS).filter((k) => schTick(s, k)).map((k) => ({ k, ...schOptState(s, k, c) }));
+    for (const q of b.reqs || []) { if (q.status === 'approved') { all += q.amount; if ((q.doneAt || q.at) >= m0.getTime()) month += q.amount; } if (q.status === 'pending') pending.push({ ...q, sid: s.id, school: s.name, code: s.code }); }
+    mrr += opts.filter((o) => o.st === 'paid').reduce((a, o) => a + (o.price || 0), 0);
+    const ends = opts.filter((o) => o.until).map((o) => o.until);
+    schools.push({ id: s.id, name: s.name, code: s.code, students: schStuN(s), opts, asks: b.asks || [], disc: b.disc || 0, price: b.price, comp: b.comp, freeEnd: schFreeEnd(s, c), next: ends.length ? Math.min(...ends) : 0, usage: schUsage(s), paid: (b.reqs || []).filter((q) => q.status === 'approved').reduce((a, q) => a + q.amount, 0) });
+  }
+  pending.sort((a, b) => a.at - b.at); schools.sort((a, b) => (a.next || 9e15) - (b.next || 9e15));
+  res.json({ cfg: c, feats: SCH_FEATS, upi: planCfg().upi, payee: planCfg().payee, pending, schools, stats: { month, all, mrr, expiring: schools.filter((s) => s.opts.some((o) => o.until && o.until > t && o.until - t < 7 * 864e5)).length, off: schools.filter((s) => s.opts.some((o) => o.st === 'off')).length, grace: schools.filter((s) => s.opts.some((o) => o.st === 'grace')).length }, now: t });
+});
+app.put('/admin/api/schbill/cfg', adminAuth, (req, res) => {
+  const c = schBillCfg(), b = req.body || {}, num = (v, lo, hi) => { const n = Math.round(Number(v)); if (!(n >= lo && n <= hi)) throw new Error('Check the numbers.'); return n; };
+  try {
+    if (b.on != null && !!b.on !== c.on) { c.on = !!b.on; if (c.on && !c.onAt) c.onAt = now(); audit(req.admin, 'schbill:' + (c.on ? 'on' : 'off'), 'school plans'); feed('plan', '🏫 School plans are now ' + (c.on ? 'ON (paid)' : 'OFF (free)')); }
+    if (b.free != null) c.free = num(b.free, 0, 3650); if (b.grace != null) c.grace = num(b.grace, 0, 60);
+    for (const [k, v] of Object.entries(b.prices || {})) { if (!c.prices[k]) continue; for (const f of ['m', 'y', 'ps']) if (v[f] != null) c.prices[k][f] = num(v[f], 0, 1000000); if (v.offer != null) c.prices[k].offer = !!v.offer; }
+    if (Array.isArray(b.packs)) c.packs = b.packs.slice(0, 8).map((p, i) => ({ id: String(p.id || 'p' + i).slice(0, 20), name: clip(p.name, 30) || 'Pack', feats: (p.feats || []).filter((k) => SCH_FEATS[k]), m: num(p.m, 0, 1000000), y: num(p.y, 0, 10000000) })).filter((p) => p.feats.length);
+  } catch (e) { return res.status(400).json({ error: e.message }); }
+  save(); for (const s of db.schools) if (s.status === 'approved') schMeEmit(s);
+  res.json({ ok: true, warn: c.on && !planCfg().upi ? 'Add the Maata UPI ID (💳 Maata Plans card) so schools can pay.' : '' });
+});
+app.post('/admin/api/schbill/req/:sid/:rid/:act', adminAuth, (req, res) => {
+  const s = sch(req.params.sid); if (!s) return res.status(404).json({ error: 'Not found.' }); const b = schBillOf(s), q = b.reqs.find((x) => x.id === req.params.rid);
+  if (!q) return res.status(404).json({ error: 'Not found.' }); if (q.status !== 'pending') return res.status(400).json({ error: 'Already ' + q.status + '.' });
+  const u = userById(q.by) || userById(s.ownerId), c = schBillCfg();
+  if (req.params.act === 'approve') {
+    for (const k of q.feats) { s.feats = { ...schFeatsRaw(s), [k]: true }; b.until[k] = Math.max(now(), b.until[k] || 0, q.months ? schFreeEnd(s, c) : 0) + q.days * 864e5; }
+    q.status = 'approved'; q.doneAt = now(); q.by2 = req.admin; q.no = 'MAATA-SCH-' + new Date().getFullYear() + '-' + String(c.next || 1).padStart(5, '0'); c.next = (c.next || 1) + 1;
+    b.asks = (b.asks || []).filter((a) => !q.feats.includes(a.k)); b.log = [...(b.log || []), { at: now(), kind: 'paid', feats: q.feats, days: q.days, amount: q.amount, by: req.admin }].slice(-80);
+    schFeeSync(s);
+    if (u) pushTo(u, { title: '✅ Maata School plan', body: 'Payment of ₹' + q.amount + ' received (' + q.no + '). ' + q.feats.length + ' option(s) active till ' + new Date(Math.max(...q.feats.map((k) => b.until[k]))).toLocaleDateString('en-IN') + '. Thank you!', tag: 'schbill', url: '/' }).catch(() => {});
+  } else if (req.params.act === 'reject') {
+    q.status = 'rejected'; q.doneAt = now(); q.by2 = req.admin; q.why = clip(req.body?.why, 200);
+    if (u) pushTo(u, { title: '⚠️ Maata School payment not found', body: (q.why || 'We could not find this UPI payment.') + ' Check the UTR number and try again, or call Maata.', tag: 'schbill', url: '/' }).catch(() => {});
+  } else return res.status(400).json({ error: 'Unknown action.' });
+  audit(req.admin, 'schbill:' + req.params.act, s.name, '₹' + q.amount + ' ' + q.utr); save(); schMeEmit(s); res.json({ ok: true });
+});
+app.post('/admin/api/schbill/school/:sid', adminAuth, (req, res) => { // this school's own price · discount · complimentary · give days · stop
+  const s = sch(req.params.sid); if (!s) return res.status(404).json({ error: 'Not found.' }); const b = schBillOf(s), x = req.body || {};
+  if (x.disc != null) { const d = Math.round(Number(x.disc)); if (!(d >= 0 && d <= 90)) return res.status(400).json({ error: 'Discount 0–90%.' }); b.disc = d; }
+  for (const [k, v] of Object.entries(x.price || {})) if (SCH_FEATS[k]) { if (v === '' || v == null) delete b.price[k]; else { const n = Math.round(Number(v)); if (!(n >= 0 && n <= 1000000)) return res.status(400).json({ error: 'Check the price.' }); b.price[k] = n; } }
+  for (const [k, v] of Object.entries(x.comp || {})) if (SCH_FEATS[k]) { if (v) b.comp[k] = true; else delete b.comp[k]; }
+  if (x.days) { const d = Math.round(Number(x.days)); const ks = (x.feats || []).filter((k) => SCH_FEATS[k]); if (!d || Math.abs(d) > 3650 || !ks.length) return res.status(400).json({ error: 'Choose options and days (1–3650).' });
+    for (const k of ks) b.until[k] = Math.max(now(), b.until[k] || 0, schFreeEnd(s)) + d * 864e5; b.log = [...(b.log || []), { at: now(), kind: 'gift', feats: ks, days: d, by: req.admin, note: clip(x.note, 120) }].slice(-80);
+    const u = userById(s.ownerId); if (u && d > 0) pushTo(u, { title: '🎁 Maata School', body: d + ' free days added to ' + ks.length + ' option(s)' + (x.note ? ' — ' + clip(x.note, 80) : '') + '.', tag: 'schbill', url: '/' }).catch(() => {}); }
+  if (x.stop) { for (const k of (x.feats || []).filter((k) => SCH_FEATS[k])) b.until[k] = 0; b.freeOff = true; b.log = [...(b.log || []), { at: now(), kind: 'stop', by: req.admin }].slice(-80); }
+  if (x.freeAdd != null) { const d = Math.round(Number(x.freeAdd)); if (!(Math.abs(d) <= 3650)) return res.status(400).json({ error: 'Check the days.' }); b.freeAdd = (b.freeAdd || 0) + d; b.freeOff = false; }
+  if (x.asksClear) b.asks = [];
+  audit(req.admin, 'schbill:school', s.name, JSON.stringify(x).slice(0, 160)); save(); schMeEmit(s); res.json({ ok: true });
+});
+// reminders to the principal: 7 · 3 · 1 days before an option ends, the day it ends, and when it stops
+setInterval(() => { try {
+  const c = schBillCfg(); if (!c.on) return; const t = now(); let dirty = false;
+  for (const s of db.schools.filter((x) => x.status === 'approved')) {
+    const u = userById(s.ownerId); if (!u) continue; const b = schBillOf(s), st = Object.keys(SCH_FEATS).filter((k) => schTick(s, k)).map((k) => ({ k, ...schOptState(s, k, c) })).filter((o) => o.until);
+    if (!st.length) continue; const first = st.reduce((a, o) => (o.until < a.until ? o : a)), left = (first.until - t) / 864e5;
+    const step = left <= 0 ? (first.st === 'off' ? 'off' : 'ended') : left <= 1 ? 'd1' : left <= 3 ? 'd3' : left <= 7 ? 'd7' : '';
+    if (!step || b.told[step] === first.until) continue; b.told = { ...b.told, [step]: first.until }; dirty = true;
+    const names = st.filter((o) => Math.abs(o.until - first.until) < 864e5).map((o) => SCH_FEATS[o.k][2]).slice(0, 3).join(', ');
+    const body = step === 'off' ? names + ' stopped. Your data is safe — renew in School › ⚙️ Settings › 💎 Maata plan to start again.' : step === 'ended' ? names + ' ended today. ' + c.grace + ' extra days to renew without a break.' : names + ' ends in ' + Math.ceil(left) + (Math.ceil(left) === 1 ? ' day' : ' days') + '. Renew in School › ⚙️ Settings › 💎 Maata plan.';
+    pushTo(u, { title: '💎 Maata School plan', body, tag: 'schbill', url: '/' }).catch(() => {});
+  }
+  if (dirty) save();
+} catch (e) { console.error('[schbill]', e.message); } }, 3 * 3600000);
 const schPrin = (st) => !!st && (st.owner || st.role === 'principal');
 const schMoney = (st, s) => schPrin(st) || (st && st.role === 'office' && s && s.officePay); // salaries & profit: principal; office only if allowed
 
@@ -10943,7 +11105,7 @@ app.put('/api/sch/:sid/acc', auth, (req, res) => { // money settings: holidays, 
 setInterval(() => { for (const s of db.schools) if (s.status === 'approved') schFeeSync(s); }, 3600000).unref?.();
 
 // ---- 🛡️ admin ----
-app.get('/admin/api/sch', adminAuth, (req, res) => res.json(db.schools.filter((s) => s.status !== 'removed').slice().reverse().map((s) => ({ ...schOut(s, true), featList: SCH_FEATS, photo: s.photo || '', owner: (userById(s.ownerId) || {}).name || '', ownerPhone: (userById(s.ownerId) || {}).phone || '', at: s.createdAt, msgs: db.schMsgs.filter((m) => m.sid === s.id).length }))));
+app.get('/admin/api/sch', adminAuth, (req, res) => res.json(db.schools.filter((s) => s.status !== 'removed').slice().reverse().map((s) => ({ ...schOut(s, true), feats: schFeatsRaw(s), featList: SCH_FEATS, photo: s.photo || '', owner: (userById(s.ownerId) || {}).name || '', ownerPhone: (userById(s.ownerId) || {}).phone || '', at: s.createdAt, msgs: db.schMsgs.filter((m) => m.sid === s.id).length }))));
 // v505: removing a school deletes ALL its data — students, staff, voice messages, fees, attendance, salaries, daybook…
 // (before, only the school was hidden and its old messages stayed in parents' / principal's message list)
 const SCH_DATA = ['schStudents', 'schStaff', 'schMsgs', 'schPay', 'schAtt', 'schLeave', 'schComp', 'schSal', 'schAdv', 'schBook', 'schTAtt'];
@@ -10963,7 +11125,7 @@ setTimeout(() => { // schools removed before v505 still have their data — clea
 const schAlive = (sid) => { const s = sch(sid); return !!(s && s.status !== 'removed'); };
 app.post('/admin/api/sch/:id', adminAuth, (req, res) => {
   const s = sch(req.params.id); if (!s) return res.status(404).json({ error: 'Not found.' }); const act = String(req.body?.act || '');
-  if (act === 'approve') { s.status = 'approved'; s.approvedAt = now(); s.reason = ''; } else if (act === 'reject') { s.status = 'rejected'; s.reason = clip(req.body.reason, 160); } else if (act === 'suspend') { s.status = 'suspended'; s.reason = clip(req.body.reason, 160); } else if (act === 'remove') { s.status = 'removed'; s.removedAt = now(); const n = schPurge(s); audit(req.admin, 'school-purge', s.name, n + ' records deleted'); } else if (act === 'feats') { const f = req.body.feats || {}; s.feats = Object.fromEntries(Object.keys(SCH_FEATS).map((k) => [k, k in f ? !!f[k] : schF(s, k)])); audit(req.admin, 'school-options', s.name, Object.keys(s.feats).filter((k) => s.feats[k]).join(',')); save(); schFeeSync(s); for (const u of [userById(s.ownerId), ...db.schStaff.filter((m) => m.sid === s.id && m.userId).map((m) => userById(m.userId))]) if (u) io.to('user:' + u.id).emit('sch:me', {}); return res.json({ ok: true, feats: s.feats }); } else return res.status(400).json({ error: 'Unknown action.' });
+  if (act === 'approve') { s.status = 'approved'; s.approvedAt = now(); s.reason = ''; } else if (act === 'reject') { s.status = 'rejected'; s.reason = clip(req.body.reason, 160); } else if (act === 'suspend') { s.status = 'suspended'; s.reason = clip(req.body.reason, 160); } else if (act === 'remove') { s.status = 'removed'; s.removedAt = now(); const n = schPurge(s); audit(req.admin, 'school-purge', s.name, n + ' records deleted'); } else if (act === 'feats') { const f = req.body.feats || {}; s.feats = Object.fromEntries(Object.keys(SCH_FEATS).map((k) => [k, k in f ? !!f[k] : schTick(s, k)])); audit(req.admin, 'school-options', s.name, Object.keys(s.feats).filter((k) => s.feats[k]).join(',')); save(); schFeeSync(s); for (const u of [userById(s.ownerId), ...db.schStaff.filter((m) => m.sid === s.id && m.userId).map((m) => userById(m.userId))]) if (u) io.to('user:' + u.id).emit('sch:me', {}); return res.json({ ok: true, feats: s.feats }); } else return res.status(400).json({ error: 'Unknown action.' });
   audit(req.admin, 'school-' + act, s.name, s.reason || ''); save();
   const u = userById(s.ownerId); if (u && (act === 'approve' || act === 'reject')) { const ok = act === 'approve'; pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🏫 ' + s.name, body: ok ? '✅ Your school is approved on Maata' : '❌ Not approved: ' + s.reason, tag: 'sch-ok-' + s.id, url: '/?sch=1', ...vPick(u, ok ? { te: s.name + ' మాట స్కూల్ లో ఆమోదం పొందింది. ఇప్పుడు విద్యార్థుల లిస్ట్ అప్‌లోడ్ చేయండి.', hi: s.name + ' को माटा स्कूल में मंज़ूरी मिल गई। अब छात्रों की सूची अपलोड करें।', en: s.name + ' is approved on Maata School. Now upload the students list.', kn: s.name + ' ಮಾಟಾ ಶಾಲೆಯಲ್ಲಿ ಅನುಮೋದನೆ ಪಡೆದಿದೆ. ಈಗ ವಿದ್ಯಾರ್ಥಿಗಳ ಪಟ್ಟಿ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.', ta: s.name + ' மாட்டா பள்ளியில் அங்கீகரிக்கப்பட்டது. இப்போது மாணவர் பட்டியலை பதிவேற்றுங்கள்.' } : { te: s.name + ' ఆమోదం పొందలేదు. కారణం యాప్‌లో చూడండి.', hi: s.name + ' को मंज़ूरी नहीं मिली। कारण ऐप में देखें।', en: s.name + ' was not approved. See the reason in the app.', kn: s.name + ' ಅನುಮೋದನೆ ಪಡೆದಿಲ್ಲ. ಕಾರಣ ಆ್ಯಪ್‌ನಲ್ಲಿ ನೋಡಿ.', ta: s.name + ' அங்கீகரிக்கப்படவில்லை. காரணத்தை செயலியில் பாருங்கள்.' }), audio: '' }, { urgency: 'high', ttl: 86400 }).catch(() => {}); io.to('user:' + u.id).emit('sch:me', {}); }
   res.json({ ok: true });
