@@ -624,7 +624,7 @@ class MainActivity : Activity() {
 
     // leaving Maata with an update downloaded: install it quietly (Android 12+), like Play Store apps
     override fun onStart() { super.onStart(); foreground = true }
-    override fun onResume() { super.onResume(); resumed = true }
+    override fun onResume() { super.onResume(); resumed = true; if (::web.isInitialized) StoreUpdate.check(this, web, false) } // v523 Play: new version? (at most every 3 h)
     override fun onPause() { resumed = false; super.onPause() }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); focused = hasFocus }
     override fun onStop() {
@@ -932,6 +932,9 @@ class MainActivity : Activity() {
         /** "play" = Google Play version (Play updates the app), "web" = maataapp.com version */
         @JavascriptInterface fun store(): String = BuildConfig.STORE
         @JavascriptInterface fun openPlayStore() { runOnUiThread { openPlayListing() } }
+        /** v523 Play version: open Google's "Update available" box now / install the downloaded update ("Restart"). */
+        @JavascriptInterface fun playUpdate() { runOnUiThread { StoreUpdate.check(this@MainActivity, web, true) } }
+        @JavascriptInterface fun playUpdateRestart() { runOnUiThread { StoreUpdate.complete(this@MainActivity) } }
         @JavascriptInterface fun autoUpdate(url: String): String = if (BuildConfig.STORE == "play") { runOnUiThread { openPlayListing() }; "PLAY" } else when { updFile?.exists() == true -> "READY"; updDownloading -> "BUSY"; else -> { downloadUpdate(url); "STARTED" } }
         @JavascriptInterface fun installNow(): String = if (BuildConfig.STORE == "play") "PLAY" else try { installDownloaded() } catch (e: Exception) { "ERROR" }
         @JavascriptInterface fun silentUpdate(): Boolean = BuildConfig.STORE != "play" && canSilentUpdate()
