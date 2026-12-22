@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 519;
+const MAATA_VERSION = 520;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -10633,8 +10633,57 @@ app.get('/api/sch/:sid/live', auth, (req, res) => {
 });
 
 // ---- 🚌 school bus: the driver's phone shares location during a trip (Android service via /api/teams/sb-<sid>~<bus>/loc, or the browser) ----
+// ---- 🚇 v520 metro-style bus line: stops in travel order, which are passed, where the bus is between two stops, arrival times (learned from past trips) ----
+function schRoute(s, b, dir) { // morning: stops in order → school · evening: school → stops in reverse
+  const st = (b.stops || []).filter((x) => x && x.name).map((x) => ({ name: x.name, lat: x.lat ?? null, lng: x.lng ?? null, kind: 'stop' }));
+  const sc = { name: s.name, lat: s.lat ?? null, lng: s.lng ?? null, kind: 'school' };
+  return dir === 'pm' ? [sc, ...st.reverse()] : [...st, sc];
+}
+const schHas = (n) => n && n.lat != null && n.lng != null;
+function schProj(a, b, p) { // where p falls on the straight line a→b: u (0 = at a, 1 = at b) and its distance from that line in metres
+  const k = Math.cos((a.lat * Math.PI) / 180) * 111320, ax = a.lng * k, ay = a.lat * 110540, bx = b.lng * k - ax, by = b.lat * 110540 - ay, px = p.lng * k - ax, py = p.lat * 110540 - ay;
+  const L2 = bx * bx + by * by; if (!L2) return { u: 1, d: Math.hypot(px, py) }; const u = (px * bx + py * by) / L2, cu = Math.max(0, Math.min(1, u));
+  return { u, d: Math.hypot(px - cu * bx, py - cu * by) };
+}
+const schSegLen = (R, i) => (schHas(R[i]) && schHas(R[i + 1]) ? geoDist([R[i].lng, R[i].lat], [R[i + 1].lng, R[i + 1].lat]) * 1.3 : 1500); // roads bend: ×1.3
+const schHistOf = (s, b) => ((s.busHist = s.busHist || {})[b.id] = s.busHist[b.id] || {});
+function schLineStep(s, b, t, p) { // move the bus along its line with one GPS point
+  const R = t.route || (t.route = schRoute(s, b, t.dir));
+  if (t.cur == null) { t.cur = t.dir === 'pm' ? 0 : -1; t.at = t.dir === 'pm' ? { 0: t.since } : {}; t.frac = 0; t.start = { lat: p.lat, lng: p.lng }; }
+  const kmh = t.last ? t.last.spd : 0; if (kmh > 3) t.vAvg = t.vAvg ? t.vAvg * 0.8 + kmh * 0.2 : kmh; // km/h, from schBusPoint
+  const reach = (i, how) => { for (let j = t.cur + 1; j <= i; j++) { t.at[j] = p.t; if (how) (t.skip = t.skip || {})[j] = 1; }
+    const H = schHistOf(s, b), j = i; // learn: how long this stretch took, and the usual clock time at this stop
+    if (j > 0 && t.at[j - 1] && !(t.skip || {})[j] && !(t.skip || {})[j - 1]) { const sec = (p.t - t.at[j - 1]) / 1000, key = t.dir + '|' + R[j - 1].name + '>' + R[j].name; if (sec > 20 && sec < 3600) H[key] = H[key] ? Math.round(H[key] * 0.7 + sec * 0.3) : Math.round(sec); }
+    const mk = '@' + t.dir + '|' + R[j].name, mn = schMin(p.t); H[mk] = H[mk] != null && Math.abs(H[mk] - mn) < 90 ? Math.round(H[mk] * 0.7 + mn * 0.3) : mn;
+    t.cur = i; t.frac = 0; if (i === R.length - 1) t.done = p.t; t.dirty = 1; };
+  for (let i = t.cur + 1; i < Math.min(R.length, t.cur + 4); i++) { // reached a stop (within 120 m · the school: its own area)
+    if (!schHas(R[i])) continue; const r = R[i].kind === 'school' ? Math.max(120, s.radius || 150) : 120;
+    if (geoDist([R[i].lng, R[i].lat], [p.lng, p.lat]) < r + Math.min(p.acc || 0, 60)) reach(i);
+  }
+  if (t.done) return;
+  const a = t.cur < 0 ? t.start : R[t.cur], nb = R[t.cur + 1];
+  if (schHas(a) && schHas(nb)) { // passed the next stop without coming within 120 m (stop pin a little off the road): the bus is now clearly on the stretch after it
+    const pr = schProj(a, nb, p), nn = R[t.cur + 2];
+    if (pr.u > 1.02 && schHas(nn)) { const q = schProj(nb, nn, p); if (q.u > 0.05 && q.d < Math.min(250, pr.d)) { reach(t.cur + 1, 'passed'); const q2 = schProj(R[t.cur], R[t.cur + 1] || R[t.cur], p); t.frac = Math.max(0, Math.min(0.97, q2.u)); return; } }
+    t.frac = Math.max(t.frac || 0, Math.max(0, Math.min(0.97, pr.u))); // never slides back because of GPS wobble
+  }
+}
+function schLineOut(s, b, t) { // the board: every stop with its real time (passed) or expected time (coming)
+  const T0 = now(), H = schHistOf(s, b), dir = t ? t.dir : schMin(T0) < 720 ? 'am' : 'pm', R = t && t.route ? t.route : schRoute(s, b, dir), n = R.length;
+  const usual = (i) => H['@' + dir + '|' + R[i].name] ?? null;
+  const nodes = R.map((x, i) => ({ name: x.name, kind: x.kind, pin: schHas(x), at: t && t.at && t.at[i] ? t.at[i] : 0, eta: 0, usual: usual(i), kids: x.kind === 'stop' ? db.schStudents.filter((k) => k.busId === b.id && !k.left && schNameKey(k.stop) === schNameKey(x.name)).length : 0 }));
+  if (!t) return { dir, nodes, cur: -2, frac: 0, on: false };
+  const v = Math.max(12, Math.min(45, t.vAvg || 20)) / 3.6, segSec = (i) => H[dir + '|' + R[i].name + '>' + R[i + 1].name] || schSegLen(R, i) / v + 25; // +25 s: children getting in / out
+  const last = t.last, stale = last ? T0 - last.t > 120000 : false;
+  if (!t.done) { let c = Math.max(last ? last.t : T0, T0 - 60000), cur = t.cur;
+    if (cur < 0) { const f = R[0]; c += (schHas(f) && last ? (geoDist([f.lng, f.lat], [last.lng, last.lat]) * 1.3) / v : 300) * 1000; nodes[0].eta = Math.round(c); cur = 0; }
+    else { c += segSec(cur) * 1000 * (1 - (t.frac || 0)); if (cur + 1 < n) nodes[cur + 1].eta = Math.round(c); cur += 1; }
+    for (let i = cur; i + 1 < n; i++) { c += segSec(i) * 1000; nodes[i + 1].eta = Math.round(c); } }
+  const nx = nodes.findIndex((x, i) => i > t.cur && x.eta), late = nx >= 0 && nodes[nx].usual != null ? Math.round(schMin(nodes[nx].eta) - nodes[nx].usual) : null;
+  return { dir, nodes, cur: t.cur, frac: +(t.frac || 0).toFixed(3), on: true, done: t.done || 0, stale, late: late != null && Math.abs(late) < 120 ? late : null, spd: last ? last.spd : 0, at: last ? last.t : 0 };
+}
 const schTrips = new Map(); // busId -> { sid, uid, dir, since, last:{t,lat,lng,spd}, stopIdx, stillSince, told:Set, alerts:[] }
-function schBusOut(s, b) { const t = schTrips.get(b.id); return { id: b.id, name: b.name, number: b.number || '', stops: b.stops || [], driver: (db.schStaff.find((m) => m.sid === s.id && m.role === 'driver' && m.busId === b.id && m.status !== 'removed') || {}).name || '', on: !!t, dir: t ? t.dir : '', last: t ? t.last : null, since: t ? t.since : null, next: t && b.stops[t.stopIdx] ? b.stops[t.stopIdx].name : '', alerts: t ? t.alerts.slice(-5) : [], kids: db.schStudents.filter((x) => x.busId === b.id && !x.left).length }; }
+function schBusOut(s, b) { const t = schTrips.get(b.id); return { id: b.id, name: b.name, number: b.number || '', stops: b.stops || [], driver: (db.schStaff.find((m) => m.sid === s.id && m.role === 'driver' && m.busId === b.id && m.status !== 'removed') || {}).name || '', on: !!t, dir: t ? t.dir : '', last: t ? t.last : null, since: t ? t.since : null, next: t && b.stops[t.stopIdx] ? b.stops[t.stopIdx].name : '', alerts: t ? t.alerts.slice(-5) : [], kids: db.schStudents.filter((x) => x.busId === b.id && !x.left).length, line: schLineOut(s, b, t) }; }
 function schBusCtx(req, res, bid) {
   const s = sch(req.params.sid); if (!s || s.status !== 'approved') { res.status(404).json({ on: false, error: 'School not found.' }); return null; }
   const b = (s.buses || []).find((x) => x.id === bid); const st = schStaffOf(req.user, s);
@@ -10663,6 +10712,7 @@ function schBusPoint(s, b, t, p) { // one location from the bus
     if (t.dir === 'am' && d < 1000 && d > 150 && !t.told.has(i)) { t.told.add(i); const kids = db.schStudents.filter((x) => x.busId === b.id && !x.left && schNameKey(x.stop) === schNameKey(st.name)); schBusTell(s, b, kids, 'మీ పిల్లల స్కూల్ బస్ ' + st.name + ' స్టాప్‌కి ఒక కిలోమీటర్ దూరంలో ఉంది. సిద్ధంగా ఉండండి.', { k: 'bus1km', st: st.name }); }
     if (t.dir === 'pm' && d < 150 && !t.arrived.has(i)) { t.arrived.add(i); const kids = db.schStudents.filter((x) => x.busId === b.id && !x.left && schNameKey(x.stop) === schNameKey(st.name)); schBusTell(s, b, kids, 'స్కూల్ బస్ ' + st.name + ' స్టాప్‌కి చేరింది.', { k: 'busStop', st: st.name }); }
   });
+  try { schLineStep(s, b, t, p); } catch (e) { console.error('[busline]', e.message); }
   if (t.dir === 'am' && s.lat != null && !t.atSchool && geoDist([s.lng, s.lat], [p.lng, p.lat]) < (s.radius || 150)) { t.atSchool = p.t; const kids = db.schStudents.filter((x) => x.busId === b.id && !x.left); schBusTell(s, b, kids, 'స్కూల్ బస్ స్కూల్‌కి సురక్షితంగా చేరింది.', { k: 'busSchool' }); }
 }
 function schBusTell(s, b, kids, line, v) {
@@ -10675,8 +10725,9 @@ function schBusLoc(req, res) { // called from /api/teams/:id/loc when the id is 
   if (now() - t.since > 4 * 3600000) { schTrips.delete(c.b.id); schLive(c.s); return res.json({ on: false }); } // a trip is never longer than 4 hours
   const pts = (Array.isArray(req.body?.pts) ? req.body.pts.slice(-60) : []).map((p) => ({ t: Math.min(now(), Math.round(Number(p.t) || now())), lat: Number(p.lat), lng: Number(p.lng), acc: Number(p.acc) || 0, spd: p.spd })).filter((p) => Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180 && (p.lat || p.lng) && p.acc < 300).sort((a, b) => a.t - b.t);
   for (const p of pts) if (!t.last || p.t > t.last.t) schBusPoint(c.s, c.b, t, p);
+  if (t.dirty) { t.dirty = 0; save(); }
   if (pts.length) { const o = schBusOut(c.s, c.b); for (const id of [c.s.ownerId, ...db.schStaff.filter((m) => m.sid === c.s.id && m.role === 'office' && m.userId).map((m) => m.userId)]) io.to('user:' + id).emit('sch:bus', { sid: c.s.id, bus: o });
-    for (const k of db.schStudents.filter((x) => x.busId === c.b.id && !x.left)) for (const u of schParentsOf(k)) io.to('user:' + u.id).emit('sch:bus', { sid: c.s.id, bus: { id: o.id, name: o.name, last: o.last, next: o.next, on: true } }); }
+    for (const k of db.schStudents.filter((x) => x.busId === c.b.id && !x.left)) for (const u of schParentsOf(k)) io.to('user:' + u.id).emit('sch:bus', { sid: c.s.id, bus: { id: o.id, name: o.name, last: o.last, next: o.next, on: true, line: o.line } }); }
   res.json({ on: true, interval: 30 });
 }
 app.post('/api/sch/:sid/bus/:bid/loc', auth, (req, res) => { if (!schOn(res)) return; req.params.id = 'sb-' + req.params.sid + '~' + req.params.bid; schBusLoc(req, res); });
