@@ -179,7 +179,7 @@ class TeamTrackService : Service(), LocationListener {
     private val tick = object : Runnable { override fun run() { freshFix(); flush(); h.postDelayed(this, intervalMs()) } }
 
     override fun onBind(intent: Intent?): IBinder? = null
-    private fun intervalMs() = (cfg.optInt("interval", 60).coerceIn(30, 300)) * 1000L
+    private fun intervalMs() = (cfg.optInt("interval", 60).coerceIn(10, 300)) * 1000L // v521: school bus sends every 15 s (teams: 30 s or more, set by the server)
 
     @SuppressLint("MissingPermission")
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
