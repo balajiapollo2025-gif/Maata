@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 523;
+const MAATA_VERSION = 524;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -3288,6 +3288,27 @@ app.post('/api/status/from-message', auth, async (req, res) => {
 });
 function emitUpdate(m) { if (m.group) return io.to('grp:' + m.group).emit('msg:update', m); for (const id of [m.from, m.to]) io.to('user:' + id).emit('msg:update', m); }
 
+// ---------- 📄 v524 PDF page count for the WhatsApp-style document bubble ("2 pages • 1.5 MB • PDF") ----------
+// One PDF at a time and at most 25 MB, so Render's 512 MB memory is safe. Result is kept on the message: pages > 0, or -1 = could not count.
+const isPdfFile = (f) => !!f && (/pdf/i.test(f.mime || '') || /\.pdf$/i.test(f.name || ''));
+const PDF_MAX = 25 * 1024 * 1024;
+async function pdfCount(buf) { try { const { PDFDocument } = require('pdf-lib'); const d = await PDFDocument.load(buf, { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false }); return d.getPageCount() || -1; } catch { return -1; } }
+async function chatFileBuf(f) {
+  if (typeof memFiles !== 'undefined' && memFiles.has(f.id)) return memFiles.get(f.id);
+  if (isR2(f.id)) { const r = await fetch(r2Url('GET', f.id, 600), { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error('r2 ' + r.status); return Buffer.from(await r.arrayBuffer()); }
+  return await new Promise((ok, no) => { const parts = []; const s = chatFileStream(f.id, 0, f.size - 1); s.on('data', (c) => parts.push(c)).on('end', () => ok(Buffer.concat(parts))).on('error', no); });
+}
+let pdfQ = Promise.resolve(); const pdfBusy = new Set();
+function pdfPagesLater(m) { // count in the background, then redraw this message on both phones
+  const f = m && m.file; if (!isPdfFile(f) || f.pages || f.purged || !(f.size > 0) || f.size > PDF_MAX || pdfBusy.has(f.id)) return;
+  pdfBusy.add(f.id);
+  pdfQ = pdfQ.then(async () => { try { const n = await pdfCount(await chatFileBuf(f)); if (!m.file || m.file.id !== f.id) return; m.file.pages = n; save(); emitUpdate(m); } catch (e) { console.error('[pdf pages]', e.message); } finally { pdfBusy.delete(f.id); } }).catch(() => {});
+}
+app.post('/api/chat/file/:id/pages', auth, (req, res) => { // a PDF sent before v524: count it the first time someone sees it
+  const u = req.user, m = db.messages.find((x) => x.file && x.file.id === req.params.id && (x.from === u.id || x.to === u.id || (x.group && gMember(groupById(x.group), u.id))));
+  if (!m) return res.status(404).json({ error: 'Not found.' }); if (m.file.pages) return res.json({ pages: m.file.pages });
+  pdfPagesLater(m); res.json({ pages: 0, later: true });
+});
 app.post('/api/chat/upload', auth, express.raw({ type: () => true, limit: '16mb' }), async (req, res) => {
   const ok = canMessage(req.user, String(req.query.to || ''));
   if (ok.error) return res.status(400).json({ error: ok.error });
@@ -3300,7 +3321,8 @@ app.post('/api/chat/upload', auth, express.raw({ type: () => true, limit: '16mb'
   const id = newId();
   try { await saveChatFile(id, req.body, mime); } catch (e) { console.error('[chat file]', e.message); return res.status(500).json({ error: 'Could not save the file. Try again.' }); }
   const viewOnce = req.query.once === '1' && (type === 'image' || type === 'video');
-  const file = { id, name, mime, size: req.body.length, ...(req.query.voice === '1' ? { voice: true } : {}), ...(req.query.sticker === '1' && type === 'image' ? { sticker: true } : {}), ...(Number(req.query.dur) > 0 ? { duration: Math.round(Number(req.query.dur)) } : {}) };
+  const pages = type === 'file' && isPdfFile({ mime, name }) && req.body.length <= PDF_MAX ? await (pdfQ = pdfQ.then(() => pdfCount(req.body)).catch(() => -1)) : 0; // v524
+  const file = { id, name, mime, size: req.body.length, ...(pages ? { pages } : {}), ...(req.query.voice === '1' ? { voice: true } : {}), ...(req.query.sticker === '1' && type === 'image' ? { sticker: true } : {}), ...(Number(req.query.dur) > 0 ? { duration: Math.round(Number(req.query.dur)) } : {}) };
   let m; try { m = deliverMessage(req.user, ok.target, { type, text: viewOnce ? '' : String(req.query.caption || '').trim().slice(0, 1000), file, ...(viewOnce ? { viewOnce: true, openedBy: {} } : {}) }, String(req.query.sid || '') || null); }
   catch (e) { console.error('[upload]', e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e); return res.status(500).json({ error: 'Could not send the file: ' + String(e && e.message || e).slice(0, 80) }); }
   res.json({ message: m });
@@ -3365,6 +3387,7 @@ app.post('/api/chat/upload-done', auth, async (req, res) => {
   let m; try { m = deliverMessage(req.user, ok.target, { type: u.kind, text: u.caption, file, ...(u.once ? { viewOnce: true, openedBy: {} } : {}) }, String(req.body.sid || '') || null); }
   catch (e) { console.error('[upload-done]', e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : e); return res.status(500).json({ error: 'Could not send the file: ' + String(e && e.message || e).slice(0, 80) }); }
   res.json({ message: m });
+  if (u.kind === 'file') pdfPagesLater(m); // v524: big PDF → count its pages from R2, then the bubble updates
 });
 setInterval(() => { for (const [k, u] of pendingUploads) if (u.exp < now()) { pendingUploads.delete(k); r2Delete(u.fileId); } }, 3600_000);
 
