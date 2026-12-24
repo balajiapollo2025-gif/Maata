@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 524;
+const MAATA_VERSION = 525;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -2702,6 +2702,101 @@ app.post('/admin/api/app-upd', adminAuth, (req, res) => {
   if (b.playLive) { c.playLive = Math.max(c.playLive || 0, latestApk()); audit(req.admin, 'appupd:play-live', '1.0.' + c.playLive); }
   const n = b.send ? appUpdRun(true) : 0; save(); res.json({ ok: true, sent: n, ...appUpdStats() });
 });
+// ==================== 🎉 v525 festival calendar: dates found automatically every year ====================
+// Fixed days (Jan 1, Jan 26, Aug 15, Dec 25) · Sankranti from the Sun · Telugu panchang festivals from the Sun & Moon (tithi + amanta month)
+// · Ramzan / Bakrid from the Islamic calendar (+1 day for India). A checked table (2027–2031) and the admin's own dates win over the calculation.
+const FEST = (() => {
+  const rad = Math.PI / 180, nrm = (x) => ((x % 360) + 360) % 360, sn = (x) => Math.sin(x * rad);
+  const jd = (ms) => ms / 864e5 + 2440587.5;
+  function sunLon(ms) { const T = (jd(ms) - 2451545) / 36525, L0 = 280.46646 + 36000.76983 * T + 0.0003032 * T * T, M = 357.52911 + 35999.05029 * T - 0.0001537 * T * T;
+    const C = (1.914602 - 0.004817 * T - 0.000014 * T * T) * sn(M) + (0.019993 - 0.000101 * T) * sn(2 * M) + 0.000289 * sn(3 * M); return nrm(L0 + C - 0.00569 - 0.00478 * sn(125.04 - 1934.136 * T)); }
+  const MT = [[0,0,1,0,6288774],[2,0,-1,0,1274027],[2,0,0,0,658314],[0,0,2,0,213618],[0,1,0,0,-185116],[0,0,0,2,-114332],[2,0,-2,0,58793],[2,-1,-1,0,57066],[2,0,1,0,53322],[2,-1,0,0,45758],[0,1,-1,0,-40923],[1,0,0,0,-34720],[0,1,1,0,-30383],[2,0,0,-2,15327],[0,0,1,2,-12528],[0,0,1,-2,10980],[4,0,-1,0,10675],[0,0,3,0,10034],[4,0,-2,0,8548],[2,1,-1,0,-7888],[2,1,0,0,-6766],[1,0,-1,0,-5163],[1,1,0,0,4987],[2,-1,1,0,4036],[2,0,2,0,3994],[4,0,0,0,3861],[2,0,-3,0,3665],[0,1,-2,0,-2689],[2,0,-1,2,-2602],[2,-1,-2,0,2390],[1,0,1,0,-2348],[2,-2,0,0,2236],[0,1,2,0,-2120],[0,2,0,0,-2069]];
+  function moonLon(ms) { const T = (jd(ms) - 2451545) / 36525, Lp = 218.3164477 + 481267.88123421 * T - 0.0015786 * T * T, D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T * T, M = 357.5291092 + 35999.0502909 * T, Mp = 134.9633964 + 477198.8675055 * T + 0.0087414 * T * T, F = 93.272095 + 483202.0175233 * T - 0.0036539 * T * T, E = 1 - 0.002516 * T;
+    let s = 0; for (const [d, m, mp, f, c] of MT) s += c * (Math.abs(m) === 1 ? E : Math.abs(m) === 2 ? E * E : 1) * sn(d * D + m * M + mp * Mp + f * F);
+    s += 3958 * sn(119.75 + 131.849 * T) + 1962 * sn(Lp - F) + 318 * sn(53.09 + 479264.29 * T); return nrm(Lp + s / 1e6 - 0.00478 * sn(125.04 - 1934.136 * T)); }
+  const ayan = (ms) => 23.853 + 0.0139691 * ((jd(ms) - 2451545) / 365.25); // Lahiri
+  const sidSun = (ms) => nrm(sunLon(ms) - ayan(ms));
+  const elong = (ms) => nrm(moonLon(ms) - sunLon(ms));
+  const tithi = (ms) => Math.floor(elong(ms) / 12); // 0 = Shukla Padyami … 14 = Pournami · 15 = Bahula Padyami … 29 = Amavasya
+  const IST = 5.5 * 36e5, istMs = (y, m, d, h = 0) => Date.UTC(y, m - 1, d, 0, 0) + h * 36e5 - IST;
+  const ymd = (ms) => new Date(ms + IST).toISOString().slice(0, 10);
+  function newMoons(a, b) { const out = []; let p = elong(a); for (let t = a + 6 * 36e5; t <= b; t += 6 * 36e5) { const e = elong(t); if (p > 300 && e < 60) { let lo = t - 6 * 36e5, hi = t; for (let k = 0; k < 30; k++) { const mid = (lo + hi) / 2; if (elong(mid) > 180) lo = mid; else hi = mid; } out.push(hi); } p = e; } return out; }
+  const MONTHS = ['Chaitra', 'Vaishakha', 'Jyeshtha', 'Ashadha', 'Shravana', 'Bhadrapada', 'Ashwayuja', 'Kartika', 'Margashira', 'Pushya', 'Magha', 'Phalguna'];
+  function lunations(y) { const nm = newMoons(istMs(y - 1, 11, 15), istMs(y + 1, 2, 15)), L = [];
+    for (let i = 0; i + 1 < nm.length; i++) { const a = Math.floor(sidSun(nm[i]) / 30), b = Math.floor(sidSun(nm[i + 1]) / 30); L.push({ start: nm[i], end: nm[i + 1], month: b % 12, adhika: a === b }); } return L; }
+  // one panchang festival: lunar month + tithi, counted at the time of day that festival goes by
+  function tithiStart(l, t) { if (t === 0) return l.start; let lo = l.start, hi = l.end; for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (elong(mid) < 12 * t) lo = mid; else hi = mid; } return hi; }
+  function panchang(y, month, t, hour) { for (const l of lunations(y)) { if (l.month !== month || l.adhika) continue;
+      const d0 = new Date(l.start + IST);
+      for (let k = -1; k < 32; k++) { const dd = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate() + k)), ms = istMs(dd.getUTCFullYear(), dd.getUTCMonth() + 1, dd.getUTCDate(), hour);
+        if (ms <= l.start) continue; if (ms >= l.end) break; if (tithi(ms) === t) { const d = ymd(ms); if (d.startsWith(String(y))) return d; } }
+      const d = ymd(tithiStart(l, t)); if (d.startsWith(String(y))) return d; } // the tithi never touches that time of day (kshaya): the day it begins
+    return null; }
+  function sankranti(y) { let lo = istMs(y, 1, 8), hi = istMs(y, 1, 20); for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (nrm(sidSun(mid) - 270) > 180) lo = mid; else hi = mid; } const h = new Date(hi + IST).getUTCHours(); return ymd(hi + (h >= 18 ? 864e5 : 0)); } // after sunset → next day
+  function hijri(y, hm, hd) { const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
+    for (let d = Date.UTC(y, 0, 1); d < Date.UTC(y + 1, 0, 1); d += 864e5) { const p = Object.fromEntries(f.formatToParts(new Date(d)).map((x) => [x.type, x.value])); if (+p.month === hm && +p.day === hd) return new Date(d + 864e5).toISOString().slice(0, 10); } return null; } // India: usually one day after the Umm al-Qura date
+  // dates checked against Drik Panchang / central government holiday lists (Dec 2026)
+  const VER = { 2027: { ugadi: '2027-04-07', vinayaka: '2027-09-04', dasara: '2027-10-09', deepavali: '2027-10-29', eid: '2027-03-10', bakrid: '2027-05-17' },
+    2028: { ugadi: '2028-03-27', vinayaka: '2028-08-23', dasara: '2028-09-27', deepavali: '2028-10-17', eid: '2028-02-27' },
+    2029: { ugadi: '2029-04-14', vinayaka: '2029-09-11', dasara: '2029-10-16', deepavali: '2029-11-05' },
+    2030: { ugadi: '2030-04-03', vinayaka: '2030-09-01', dasara: '2030-10-06', deepavali: '2030-10-26' },
+    2031: { vinayaka: '2031-09-20', dasara: '2031-10-24', deepavali: '2031-11-14' } };
+  const AUTO = { ugadi: (y) => panchang(y, 0, 0, 6.2), vinayaka: (y) => panchang(y, 5, 3, 12.3), dasara: (y) => panchang(y, 6, 9, 14.5), deepavali: (y) => panchang(y, 6, 29, 18.6), sankranti, eid: (y) => hijri(y, 10, 1), bakrid: (y) => hijri(y, 12, 10) };
+  const cache = new Map();
+  function date(key, y, own) { if (own && own[y] && own[y][key]) return { d: own[y][key], src: 'admin' }; if (VER[y] && VER[y][key]) return { d: VER[y][key], src: 'checked' };
+    const ck = key + y; if (!cache.has(ck)) { let d = null; try { d = AUTO[key] ? AUTO[key](y) : null; } catch (e) { console.error('[fest]', key, y, e.message); } cache.set(ck, d); } return { d: cache.get(ck), src: 'auto' }; }
+  return { date, panchang, sankranti, hijri, tithi, MONTHS, ymd, istMs, VER, AUTO, lunations, sidSun };
+})();
+
+// the festivals: which theme, how to find the day, and how many days before / after it the theme stays on
+const FEST_LIST = [
+  { k: 'newyear', theme: 'newyear', te: 'నూతన సంవత్సరం', en: 'New Year', day: (y) => y + '-01-01', from: -1, to: 0, fromHour: 18 },
+  { k: 'sankranti', theme: 'sankranti', te: 'సంక్రాంతి', en: 'Sankranti', day: (y, o) => FEST.date('sankranti', y, o), from: -2, to: 1 },
+  { k: 'republic', theme: 'independence', text: 'republic', te: 'గణతంత్ర దినోత్సవం', en: 'Republic Day', day: (y) => y + '-01-26', from: 0, to: 0 },
+  { k: 'ugadi', theme: 'ugadi', te: 'ఉగాది', en: 'Ugadi', day: (y, o) => FEST.date('ugadi', y, o), from: -1, to: 0 },
+  { k: 'eid', theme: 'eid', te: 'రంజాన్', en: 'Eid al-Fitr', day: (y, o) => FEST.date('eid', y, o), from: -1, to: 1 },
+  { k: 'bakrid', theme: 'eid', text: 'bakrid', te: 'బక్రీద్', en: 'Bakrid', day: (y, o) => FEST.date('bakrid', y, o), from: -1, to: 1 },
+  { k: 'independence', theme: 'independence', te: 'స్వాతంత్ర్య దినోత్సవం', en: 'Independence Day', day: (y) => y + '-08-15', from: -1, to: 0 },
+  { k: 'vinayaka', theme: 'vinayaka', te: 'వినాయక చవితి', en: 'Vinayaka Chavithi', day: (y, o) => FEST.date('vinayaka', y, o), from: -1, to: 2 },
+  { k: 'bathukamma', theme: 'bathukamma', te: 'బతుకమ్మ', en: 'Bathukamma', day: (y, o) => FEST.date('dasara', y, o), dk: 'dasara', from: -10, to: -1 },
+  { k: 'dasara', theme: 'bathukamma', text: 'dasara', te: 'విజయదశమి', en: 'Dasara', day: (y, o) => FEST.date('dasara', y, o), from: 0, to: 1 },
+  { k: 'deepavali', theme: 'deepavali', te: 'దీపావళి', en: 'Deepavali', day: (y, o) => FEST.date('deepavali', y, o), from: -2, to: 1 },
+  { k: 'christmas', theme: 'christmas', te: 'క్రిస్మస్', en: 'Christmas', day: (y) => y + '-12-25', from: -1, to: 1 },
+];
+function festCfg() { return db.meta.find((m) => m.id === 'fest') || (() => { const m = { id: 'fest', on: true, off: {}, dates: {}, told: {} }; db.meta.push(m); return m; })(); }
+const festAdd = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+function festItems(y) { const c = festCfg(); return FEST_LIST.map((f) => { const r = f.day(y, c.dates), d = typeof r === 'string' ? r : r && r.d, src = typeof r === 'string' ? 'fixed' : (r && r.src) || 'auto';
+  if (!d) return null; return { k: f.k, theme: f.theme, text: f.text || '', te: f.te, en: f.en, day: d, src, from: festAdd(d, f.from), to: festAdd(d, f.to), fromHour: f.fromHour || 0, off: !!c.off[f.k], year: y }; }).filter(Boolean); }
+function festActive(atMs) { // the theme for this moment (India time)
+  const c = festCfg(); if (!c.on) return null; const now = atMs || Date.now(), today = FEST.ymd(now), Y = +today.slice(0, 4), hr = new Date(now + 5.5 * 36e5).getUTCHours();
+  for (const y of [Y, Y + 1, Y - 1]) for (const it of festItems(y)) { if (it.off || today < it.from || today > it.to) continue; if (today === it.from && hr < it.fromHour) continue;
+    return { ...it, variant: y % 2, until: FEST.istMs(+it.to.slice(0, 4), +it.to.slice(5, 7), +it.to.slice(8, 10), 24) }; }
+  return null;
+}
+app.get('/api/fest', (req, res) => { // public: the home screen asks once and keeps it
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.at || '')) ? FEST.istMs(+req.query.at.slice(0, 4), +req.query.at.slice(5, 7), +req.query.at.slice(8, 10), 12) : 0;
+  const a = festActive(at); res.set('Cache-Control', 'public, max-age=600');
+  res.json(a ? { on: true, key: a.k, theme: a.theme, text: a.text, variant: a.variant, year: a.year, day: a.day, until: a.until } : { on: false, until: Date.now() + 3 * 36e5 });
+});
+app.get('/admin/api/fest', adminAuth, (req, res) => {
+  const c = festCfg(), today = FEST.ymd(Date.now()), Y = +today.slice(0, 4);
+  const items = [...festItems(Y), ...festItems(Y + 1)].filter((i) => i.to >= today).sort((a, b) => (a.from < b.from ? -1 : 1)).slice(0, 16);
+  res.json({ on: c.on !== false, items, active: festActive(), today });
+});
+app.post('/admin/api/fest', adminAuth, (req, res) => {
+  const c = festCfg(), b = req.body || {};
+  if (b.on != null) c.on = !!b.on;
+  if (b.off && FEST_LIST.some((f) => f.k === b.off.k)) { if (b.off.v) c.off[b.off.k] = true; else delete c.off[b.off.k]; }
+  if (b.date) { const f = FEST_LIST.find((x) => x.k === b.date.k), y = Math.round(Number(b.date.y)); if (!f || !(y >= 2024 && y <= 2100)) return res.status(400).json({ error: 'Unknown festival.' });
+    const key = f.dk || f.k; if (!f.day.length || f.day.length < 2) return res.status(400).json({ error: 'This festival is on a fixed date.' });
+    c.dates[y] = c.dates[y] || {}; if (b.date.d) { if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date.d)) return res.status(400).json({ error: 'Date like 2027-10-29.' }); c.dates[y][key] = b.date.d; } else delete c.dates[y][key]; }
+  audit(req.admin, 'fest', JSON.stringify(b).slice(0, 120)); save(); io.emit('fest:changed', {}); res.json({ ok: true });
+});
+setInterval(() => { try { // a week before: remind the admin to check the date
+  const c = festCfg(); if (!c.on) return; const today = FEST.ymd(Date.now()), soon = festAdd(today, 7), Y = +today.slice(0, 4);
+  for (const it of [...festItems(Y), ...festItems(Y + 1)]) { const id = it.k + it.year; if (it.off || c.told[id] || it.from > soon || it.from < today) continue;
+    c.told[id] = 1; save(); feed('fest', '🎉 ' + it.en + ' theme starts ' + it.from + ' (festival ' + it.day + ', ' + (it.src === 'checked' ? 'checked date' : it.src === 'admin' ? 'your date' : it.src === 'fixed' ? 'fixed date' : 'calculated date') + ') — check it in Admin › Dashboard › Festival themes'); }
+} catch (e) { console.error('[fest]', e.message); } }, 3600000).unref?.();
 const cErrHits = new Map(); // v497: phone / browser errors → Render log (look for "[client-error]")
 app.post('/api/client-error', express.json({ limit: '8kb' }), (req, res) => {
   const ip = String(req.ip || ''), n = (cErrHits.get(ip) || 0) + 1; cErrHits.set(ip, n); if (cErrHits.size > 2000) cErrHits.clear(); if (n > 30) return res.json({ ok: true });
