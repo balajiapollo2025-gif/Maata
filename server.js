@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 526;
+const MAATA_VERSION = 527;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -5607,14 +5607,15 @@ setInterval(() => { // 30 days: the voice file goes, the record stays only as a 
 // ==================== 🏛️ v526 GRAMA SEVA PHASE 1: directory + SOS · village calendar + voice reminders · development works · village polls · "me too" + issue map ====================
 // Every feature is switched on per panchayat from the Maata admin (default off). Nothing here changes the announcements / complaints / circulars above:
 // the calendar reminder only re-uses the same phone voice path (kind 'gsbc') that the announcements use.
-const GSX_FEATS = ['dir', 'cal', 'work', 'poll', 'plus'];
-function gsxCfg() { return db.meta.find((m) => m.id === 'gsFeat') || (() => { const m = { id: 'gsFeat', def: { dir: false, cal: false, work: false, poll: false, plus: false }, createdAt: now() }; db.meta.push(m); return m; })(); }
+const GSX_FEATS = ['dir', 'cal', 'work', 'poll', 'plus', 'farm']; // v527 🌾 farm
+function gsxCfg() { return db.meta.find((m) => m.id === 'gsFeat') || (() => { const m = { id: 'gsFeat', def: { dir: false, cal: false, work: false, poll: false, plus: false, farm: false }, createdAt: now() }; db.meta.push(m); return m; })(); }
 const gsxOn = (p, k) => !!p && (p.feats && typeof p.feats[k] === 'boolean' ? p.feats[k] : !!gsxCfg().def[k]);
 const gsxFeats = (p) => Object.fromEntries(GSX_FEATS.map((k) => [k, gsxOn(p, k)]));
 const gsxIt = () => db.gsItems;
 function gsxHome(u) { // the village this person sees: the one they joined, else the one they serve
   const p = u.gs && gsP(u.gs.pid); if (p && p.status === 'approved') return p;
-  const o = gsOfficial(u); return o ? o.p : null;
+  const o = gsOfficial(u); if (o) return o.p;
+  return db.gsPanch.find((x) => x.status === 'approved' && x.farm && (x.farm.staff || []).includes(u.id)) || null; // v527 RSK staff / agriculture officer who lives elsewhere
 }
 const gsxCanEdit = (u, p) => { const o = gsBcSender(u); return !!(o && p && o.p.id === p.id); };
 const gsxSees = (u, p) => !!(u && p) && ((u.gs && u.gs.pid === p.id) || !!gsMember(u, p));
@@ -5972,8 +5973,9 @@ app.get('/api/gs/xfile/:id', (req, res) => {
   try { const h = req.headers.authorization || ''; viewer = findUserByToken(h.startsWith('Bearer ') ? h.slice(7) : String(req.query.t || '')); } catch { /* bad token */ }
   if (!viewer) return res.status(401).end();
   const id = String(req.params.id || ''); let f = null, it = null;
-  for (const x of gsxIt()) { if (x.removed || x.t === 'sos') continue; const fs = [x.voice, ...(x.photos || []), ...(x.updates || []).map((u) => u.voice)].filter(Boolean); const hit = fs.find((y) => y.id === id); if (hit) { f = hit; it = x; break; } }
-  if (!f || !gsxSees(viewer, gsP(it.pid))) return res.status(404).end();
+  for (const x of gsxIt()) { if (x.removed || x.t === 'sos') continue; const fs = [x.voice, x.photo, ...(x.photos || []), ...(x.updates || []).map((u) => u.voice), ...(x.answers || []).map((a) => a.voice)].filter(Boolean); const hit = fs.find((y) => y.id === id); if (hit) { f = hit; it = x; break; } }
+  if (!f || !(gsxSees(viewer, gsP(it.pid)) || farmEditor(viewer, gsP(it.pid)))) return res.status(404).end();
+  if (it.t === 'agq' && it.userId !== viewer.id && !farmEditor(viewer, gsP(it.pid))) return res.status(404).end(); // v527 a farmer's question: only them + the RSK staff
   let start = 0, end = f.size - 1, code = 200; const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
   if (r) { start = r[1] ? Number(r[1]) : 0; end = r[2] ? Math.min(Number(r[2]), f.size - 1) : f.size - 1; if (start > end) return res.status(416).end(); code = 206; res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + f.size); }
   res.status(code); res.setHeader('Content-Type', f.mime); res.setHeader('Accept-Ranges', 'bytes'); res.setHeader('Content-Length', end - start + 1); res.setHeader('Cache-Control', 'private, max-age=86400');
@@ -5982,7 +5984,7 @@ app.get('/api/gs/xfile/:id', (req, res) => {
 // ---------- Maata admin: per-panchayat ticks, defaults, overview ----------
 app.get('/admin/api/gsx', adminAuth, (req, res) => {
   const t = now(), d30 = t - 30 * 864e5, items = gsxIt();
-  const used = { dir: new Set(db.gsPanch.filter((p) => (p.dir || []).length).map((p) => p.id)), cal: new Set(items.filter((x) => x.t === 'ev' && x.createdAt > d30).map((x) => x.pid)), work: new Set(items.filter((x) => x.t === 'work' && (x.updatedAt || x.createdAt) > d30).map((x) => x.pid)), poll: new Set(items.filter((x) => x.t === 'poll' && x.createdAt > d30).map((x) => x.pid)), plus: new Set(db.gsComplaints.filter((c) => (c.plus || []).length && c.createdAt > d30).map((c) => c.pid)) };
+  const used = { dir: new Set(db.gsPanch.filter((p) => (p.dir || []).length).map((p) => p.id)), cal: new Set(items.filter((x) => x.t === 'ev' && x.createdAt > d30).map((x) => x.pid)), work: new Set(items.filter((x) => x.t === 'work' && (x.updatedAt || x.createdAt) > d30).map((x) => x.pid)), poll: new Set(items.filter((x) => x.t === 'poll' && x.createdAt > d30).map((x) => x.pid)), plus: new Set(db.gsComplaints.filter((c) => (c.plus || []).length && c.createdAt > d30).map((c) => c.pid)), farm: new Set(items.filter((x) => (x.t === 'agadv' || x.t === 'agq') && x.createdAt > d30).map((x) => x.pid)) };
   const live = db.gsPanch.filter((p) => p.status === 'approved'), solvedAll = db.gsComplaints.filter((c) => c.status === 'solved').length;
   res.json({ def: gsxCfg().def, feats: GSX_FEATS,
     stats: { panch: live.length, pending: db.gsPanch.filter((p) => p.status === 'pending').length, people: db.users.filter((u) => u.gs && u.gs.pid && !u.deleted).length, complaints: db.gsComplaints.length, solvedPct: db.gsComplaints.length ? Math.round((solvedAll / db.gsComplaints.length) * 100) : 0,
@@ -5998,6 +6000,290 @@ app.post('/admin/api/gsx/panch/:id', adminAuth, (req, res) => {
   const b = req.body || {}; p.feats = p.feats || {};
   for (const k of GSX_FEATS) { if (b[k] === null) delete p.feats[k]; else if (typeof b[k] === 'boolean') p.feats[k] = b[k]; }
   save(); try { audit('admin', 'gsx-panch', p.name, JSON.stringify(p.feats)); } catch { /* optional */ } res.json({ feats: gsxFeats(p), own: p.feats });
+});
+// ==================== 🌾 v527 RAITU CORNER: weather + alerts (MET Norway, free) · mandi prices (data.gov.in AGMARKNET, free key) · RSK stock · crop advice · ask the officer ====================
+// Switched on per panchayat with the 'farm' tick. Weather needs the village place (the sarpanch's phone sets it); prices need DATA_GOV_KEY in Render (never in code).
+const FARM_WX_URL = process.env.FARM_WX_URL || 'https://api.met.no/weatherapi/locationforecast/2.0/compact';
+const FARM_MANDI_URL = process.env.FARM_MANDI_URL || 'https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070';
+const FARM_UA = 'MaataApp/' + MAATA_VERSION + ' (https://maataapp.com; support@maataapp.com)';
+const farmP = (p) => (p.farm = p.farm || { items: [], staff: [], markets: [], rsk: {} });
+const farmLoc = (p) => (p.farm && p.farm.loc) || p.loc || null;
+const farmEditor = (u, p) => gsxCanEdit(u, p) || !!(p.farm && (p.farm.staff || []).includes(u.id));
+// ---------- weather ----------
+const FARM_WX = new Map(); // pid -> { at, data, err }
+const FARM_SYM = [['thunder', '⛈️', 'ఉరుములు, వర్షం', 'Thunderstorm'], ['heavyrain', '🌧️', 'భారీ వర్షం', 'Heavy rain'], ['sleet', '🌧️', 'వర్షం', 'Rain'], ['snow', '🌨️', 'మంచు', 'Snow'], ['rainshowers', '🌦️', 'జల్లులు', 'Showers'], ['lightrain', '🌦️', 'చిరు జల్లులు', 'Light rain'], ['rain', '🌧️', 'వర్షం', 'Rain'], ['fog', '🌫️', 'పొగమంచు', 'Fog'], ['partlycloudy', '⛅', 'కొంత మేఘాలు', 'Partly cloudy'], ['cloudy', '☁️', 'మేఘాలు', 'Cloudy'], ['fair', '🌤️', 'ఎక్కువగా ఎండ', 'Mostly sunny'], ['clearsky', '☀️', 'ఎండ', 'Sunny']];
+const farmSym = (code) => { const c = String(code || '').replace(/_(day|night|polartwilight)$/, ''); const f = FARM_SYM.find((x) => c.includes(x[0])) || ['', '🌤️', '', '']; return { e: f[1], te: f[2], en: f[3] }; };
+function farmParseWx(j) { // MET Norway locationforecast compact → now + 6 days (India time)
+  const ts = (j && j.properties && j.properties.timeseries) || []; if (!ts.length) throw new Error('no forecast');
+  const d0 = ts[0].data.instant.details || {}, now1 = ts[0].data.next_1_hours || ts[0].data.next_6_hours || {};
+  const days = new Map();
+  for (const t of ts) {
+    const ms = Date.parse(t.time), ist = new Date(ms + 5.5 * 3600e3), day = ist.toISOString().slice(0, 10), h = ist.getUTCHours(), det = t.data.instant.details || {};
+    const D = days.get(day) || { day, max: -99, min: 99, rain: 0, wind: 0, sym: '', symH: 99, hasHourly: false }; days.set(day, D);
+    if (det.air_temperature !== undefined) { D.max = Math.max(D.max, det.air_temperature); D.min = Math.min(D.min, det.air_temperature); }
+    if (det.wind_speed !== undefined) D.wind = Math.max(D.wind, det.wind_speed * 3.6);
+    if (t.data.next_1_hours) { D.hasHourly = true; D.rain += Number(t.data.next_1_hours.details?.precipitation_amount || 0); }
+    else if (t.data.next_6_hours && !D.hasHourly) D.rain += Number(t.data.next_6_hours.details?.precipitation_amount || 0);
+    const sc = (t.data.next_6_hours || t.data.next_1_hours || {}).summary?.symbol_code; if (sc && Math.abs(h - 12) < D.symH) { D.symH = Math.abs(h - 12); D.sym = sc; }
+  }
+  const list = [...days.values()].filter((d) => d.max > -99).slice(0, 7).map((d) => ({ day: d.day, max: Math.round(d.max), min: Math.round(d.min), rain: Math.round(d.rain * 10) / 10, wind: Math.round(d.wind), ...farmSym(d.sym) }));
+  return { now: { temp: Math.round(d0.air_temperature), hum: Math.round(d0.relative_humidity || 0), wind: Math.round((d0.wind_speed || 0) * 3.6), ...farmSym(now1.summary && now1.summary.symbol_code) }, days: list };
+}
+function farmAlerts(wx) { // simple, safe rules → advice in Telugu
+  const out = []; if (!wx) return out;
+  for (const d of wx.days.slice(0, 4)) {
+    if (d.rain >= 15) out.push({ k: 'rain', day: d.day, lvl: d.rain >= 40 ? 'red' : 'orange', te: 'భారీ వర్షం సూచన (' + d.rain + ' మి.మీ)', en: 'Heavy rain expected (' + d.rain + ' mm)', adv: 'కోసిన పంటను కప్పి పెట్టండి. మందులు, ఎరువులు చల్లడం వాయిదా వేయండి. పొలంలో నీరు నిలవకుండా కాలువలు తీయండి.', advEn: 'Cover harvested crop. Postpone spraying and fertiliser. Clear drains so water does not stand.' });
+    else if (d.max >= 40) out.push({ k: 'heat', day: d.day, lvl: d.max >= 43 ? 'red' : 'orange', te: 'ఎక్కువ ఎండ (' + d.max + '°)', en: 'Very hot (' + d.max + '°)', adv: 'పొలం పని ఉదయం, సాయంత్రం మాత్రమే. పశువులకు నీడ, నీళ్లు ఇవ్వండి. తడులు సాయంత్రం పెట్టండి.', advEn: 'Field work only in the morning and evening. Shade and water for animals. Irrigate in the evening.' });
+    if (d.wind >= 40) out.push({ k: 'wind', day: d.day, lvl: d.wind >= 60 ? 'red' : 'orange', te: 'బలమైన గాలి (' + d.wind + ' కి.మీ)', en: 'Strong wind (' + d.wind + ' km/h)', adv: 'అరటి, మొక్కజొన్న, చెరకుకు ఊతం ఇవ్వండి. మందులు చల్లకండి.', advEn: 'Support banana, maize and sugarcane. Do not spray.' });
+  }
+  return out;
+}
+async function farmWx(p, force) {
+  const loc = farmLoc(p); if (!loc) return { err: 'noloc' };
+  const c = FARM_WX.get(p.id); if (c && !force && now() - c.at < (c.err ? 10 * 60e3 : 60 * 60e3) && c.lat === loc.lat && c.lng === loc.lng) return c;
+  const n = { at: now(), lat: loc.lat, lng: loc.lng };
+  try {
+    const r = await fetch(FARM_WX_URL + '?lat=' + (Math.round(loc.lat * 100) / 100) + '&lon=' + (Math.round(loc.lng * 100) / 100), { headers: { 'User-Agent': FARM_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(9000) });
+    if (!r.ok) throw new Error('weather http ' + r.status);
+    n.data = farmParseWx(await r.json());
+  } catch (e) { n.err = String(e.message || e).slice(0, 80); if (c && c.data) n.data = c.data, n.stale = c.at; }
+  FARM_WX.set(p.id, n); return n;
+}
+// ---------- mandi prices ----------
+const FARM_TE = { groundnut: 'వేరుశనగ', paddy: 'వరి (ధాన్యం)', rice: 'బియ్యం', tomato: 'టమోటా', mango: 'మామిడి', maize: 'మొక్కజొన్న', onion: 'ఉల్లి', potato: 'బంగాళదుంప', 'dry chillies': 'ఎండు మిరప', chillies: 'మిరప', 'green chilli': 'పచ్చిమిర్చి', banana: 'అరటి', brinjal: 'వంకాయ', cotton: 'పత్తి', coconut: 'కొబ్బరి', tamarind: 'చింతపండు', jaggery: 'బెల్లం', ragi: 'రాగి', jowar: 'జొన్న', 'bengal gram': 'శనగలు', 'green gram': 'పెసలు', 'black gram': 'మినుములు', 'arhar': 'కందులు', 'red gram': 'కందులు', sunflower: 'పొద్దుతిరుగుడు', cabbage: 'క్యాబేజీ', cauliflower: 'కాలీఫ్లవర్', bhindi: 'బెండకాయ', "ladies finger": 'బెండకాయ', carrot: 'క్యారెట్', beans: 'బీన్స్', lemon: 'నిమ్మ', lime: 'నిమ్మ', garlic: 'వెల్లుల్లి', ginger: 'అల్లం', turmeric: 'పసుపు', sugarcane: 'చెరకు', papaya: 'బొప్పాయి', cucumbar: 'దోసకాయ', cucumber: 'దోసకాయ', 'bottle gourd': 'సొరకాయ', 'bitter gourd': 'కాకరకాయ', 'ridge gourd': 'బీరకాయ', 'ridgeguard': 'బీరకాయ', drumstick: 'మునగకాయ', coriander: 'కొత్తిమీర', pomegranate: 'దానిమ్మ', guava: 'జామ', sapota: 'సపోటా', 'water melon': 'పుచ్చకాయ', watermelon: 'పుచ్చకాయ', wheat: 'గోధుమ', 'bajra': 'సజ్జ', 'castor seed': 'ఆముదం', 'sesamum': 'నువ్వులు', 'gingelly': 'నువ్వులు', 'tapioca': 'కర్రపెండలం', 'sweet potato': 'చిలగడదుంప', 'pumpkin': 'గుమ్మడికాయ', 'colacasia': 'చేమదుంప', 'capsicum': 'క్యాప్సికం', 'beetroot': 'బీట్‌రూట్', 'radish': 'ముల్లంగి', 'grapes': 'ద్రాక్ష', 'orange': 'నారింజ', 'mousambi': 'బత్తాయి', 'cashewnuts': 'జీడిపప్పు', 'arecanut': 'వక్క', 'betal leaves': 'తమలపాకు', 'flower': 'పూలు', 'marigold': 'బంతిపూలు', 'jasmine': 'మల్లెపూలు', 'rose': 'గులాబీ', 'chrysanthemum': 'చామంతి', 'leafy vegetable': 'ఆకుకూరలు', 'amaranthus': 'తోటకూర', 'spinach': 'పాలకూర', 'methi': 'మెంతికూర', 'mint': 'పుదీనా', 'cluster beans': 'గోరుచిక్కుడు', 'field pea': 'బఠానీ', 'green peas': 'బఠానీ', 'tinda': 'దొండకాయ', 'little gourd': 'దొండకాయ', 'snakeguard': 'పొట్లకాయ', 'snake gourd': 'పొట్లకాయ', 'ashgourd': 'బూడిద గుమ్మడి', 'cowpea': 'అలసందలు', 'horse gram': 'ఉలవలు', 'chikoos': 'సపోటా', 'pineapple': 'అనాస', 'apple': 'యాపిల్', 'cocoa': 'కోకో', 'egg': 'గుడ్లు', 'fish': 'చేపలు' };
+const FARM_E = { groundnut: '🥜', paddy: '🌾', rice: '🍚', tomato: '🍅', mango: '🥭', maize: '🌽', onion: '🧅', potato: '🥔', chilli: '🌶️', banana: '🍌', brinjal: '🍆', cotton: '☁️', coconut: '🥥', lemon: '🍋', lime: '🍋', garlic: '🧄', ginger: '🫚', carrot: '🥕', cabbage: '🥬', cauliflower: '🥦', cucum: '🥒', grape: '🍇', melon: '🍉', apple: '🍎', orange: '🍊', pineapple: '🍍', papaya: '🥭', wheat: '🌾', gram: '🫘', beans: '🫛', pea: '🫛', flower: '🌼', marigold: '🌼', jasmine: '🌸', rose: '🌹', egg: '🥚', fish: '🐟' };
+const farmCKey = (c) => String(c || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+function farmTe(c) { const k = farmCKey(c); if (FARM_TE[k]) return FARM_TE[k]; for (const [a, b] of Object.entries(FARM_TE)) if (k.startsWith(a) || k.includes(a)) return b; return ''; }
+function farmE(c) { const k = farmCKey(c); for (const [a, b] of Object.entries(FARM_E)) if (k.includes(a)) return b; return '🌱'; }
+const farmNorm = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+function farmDate(s) { // dd/mm/yyyy · yyyy-mm-dd · 01-May-2025 · 01-05-2025 → YYYY-MM-DD
+  s = String(s || '').trim(); let m;
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) return m[1] + '-' + m[2] + '-' + m[3];
+  if ((m = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s))) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  if ((m = /^(\d{1,2})[- ]([A-Za-z]{3})[a-z]*[- ](\d{4})$/.exec(s))) { const i = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(m[2].toLowerCase()); if (i >= 0) return m[3] + '-' + String(i + 1).padStart(2, '0') + '-' + m[1].padStart(2, '0'); }
+  return '';
+}
+function farmRow(r) { // any spelling of the columns (state / State, modal_price / Modal Price (Rs./Quintal)) → one short row
+  const g = {}; for (const [k, v] of Object.entries(r || {})) g[farmNorm(k)] = v;
+  const pick = (...ks) => { for (const k of ks) { const hit = Object.keys(g).find((x) => x === k || x.startsWith(k)); if (hit !== undefined && g[hit] !== '' && g[hit] != null) return g[hit]; } return ''; };
+  const md = Number(String(pick('modalprice', 'modal')).replace(/[^\d.]/g, '')), mn = Number(String(pick('minprice', 'min')).replace(/[^\d.]/g, '')), mx = Number(String(pick('maxprice', 'max')).replace(/[^\d.]/g, ''));
+  const row = { st: String(pick('state')).trim(), di: String(pick('district')).trim(), mk: String(pick('market')).trim(), c: String(pick('commodity')).trim(), v: String(pick('variety')).trim(), d: farmDate(pick('arrivaldate', 'date', 'reportdate')), md: md || 0, mn: mn || 0, mx: mx || 0 };
+  return row.mk && row.c && row.md > 0 ? row : null;
+}
+function farmMandi() { return db.meta.find((m) => m.id === 'mandi') || (() => { const m = { id: 'mandi', states: {}, createdAt: now() }; db.meta.push(m); return m; })(); }
+const FARM_BUSY = new Map();
+async function farmMandiFetch(state, force) {
+  const M = farmMandi(), S = (M.states[state] = M.states[state] || { rows: [], prev: {} });
+  if (!process.env.DATA_GOV_KEY) { S.err = 'nokey'; return S; }
+  if (!force && S.at && now() - S.at < 3 * 3600e3) return S;
+  if (FARM_BUSY.get(state)) return FARM_BUSY.get(state);
+  const job = (async () => {
+    const tries = ['filters[state.keyword]', 'filters[State]', 'filters[state]'];
+    let got = null, lastErr = '';
+    for (const f of tries) {
+      try {
+        const all = [];
+        for (let off = 0; off < 3000; off += 1000) {
+          const url = FARM_MANDI_URL + '?api-key=' + encodeURIComponent(process.env.DATA_GOV_KEY) + '&format=json&limit=1000&offset=' + off + '&' + encodeURIComponent(f) + '=' + encodeURIComponent(state);
+          const r = await fetch(url, { headers: { 'User-Agent': FARM_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+          if (!r.ok) throw new Error('prices http ' + r.status);
+          const j = await r.json(); const recs = j.records || [];
+          all.push(...recs); if (recs.length < 1000) break;
+        }
+        const rows = all.map(farmRow).filter((x) => x && (!x.st || farmNorm(x.st) === farmNorm(state)));
+        if (rows.length) { got = rows; break; }
+      } catch (e) { lastErr = String(e.message || e).slice(0, 80); }
+    }
+    S.tried = now();
+    if (!got) { S.err = lastErr || 'empty'; return S; }
+    // keep yesterday's price per market+crop+variety for the ▲▼
+    const key = (x) => farmNorm(x.mk) + '|' + farmNorm(x.c) + '|' + farmNorm(x.v);
+    const old = new Map((S.rows || []).map((x) => [key(x), x]));
+    const prev = Object.assign({}, S.prev || {});
+    for (const x of got) { const o = old.get(key(x)); if (o && o.d && x.d && o.d < x.d) prev[key(x)] = { d: o.d, md: o.md }; }
+    for (const k of Object.keys(prev)) if (!got.some((x) => key(x) === k)) delete prev[k];
+    S.rows = got.slice(0, 4000); S.prev = prev; S.at = now(); S.err = ''; S.latest = got.reduce((a, x) => (x.d > a ? x.d : a), '');
+    save(); farmPriceAlerts(state); return S;
+  })();
+  FARM_BUSY.set(state, job); try { return await job; } finally { FARM_BUSY.delete(state); }
+}
+function farmChange(S, x) { const p = (S.prev || {})[farmNorm(x.mk) + '|' + farmNorm(x.c) + '|' + farmNorm(x.v)]; return p ? { by: x.md - p.md, d: p.d } : null; }
+function farmMarketsFor(p, S) { // the panchayat's chosen markets, else the markets of its district
+  const all = [...new Set((S.rows || []).map((x) => x.mk))];
+  const chosen = (farmP(p).markets || []).filter((m) => all.includes(m)); if (chosen.length) return chosen;
+  const dn = farmNorm(p.district).slice(0, 5); return dn ? [...new Set((S.rows || []).filter((x) => farmNorm(x.di).slice(0, 5) === dn).map((x) => x.mk))] : [];
+}
+function farmPriceAlerts(state) { // my crops moved 10%+ at my markets → one notification a day
+  try {
+    const S = farmMandi().states[state]; if (!S) return; const today = gsxYmd(now());
+    for (const p of db.gsPanch) {
+      if (p.status !== 'approved' || !gsxOn(p, 'farm') || farmNorm(p.state || 'Andhra Pradesh') !== farmNorm(state)) continue;
+      const mk = farmMarketsFor(p, S);
+      for (const u of db.users.filter((x) => x.gs && x.gs.pid === p.id && x.gsFarm && (x.gsFarm.crops || []).length && x.gsFarm.price !== false && x.gsFarm.priceDay !== today)) {
+        const hits = [];
+        for (const c of u.gsFarm.crops) { const rows = S.rows.filter((x) => mk.includes(x.mk) && farmCKey(x.c) === c); for (const x of rows) { const ch = farmChange(S, x); if (ch && Math.abs(ch.by) >= x.md * 0.1) { hits.push((farmTe(x.c) || x.c) + ' ' + (ch.by > 0 ? '▲' : '▼') + ' ₹' + Math.abs(ch.by) + ' (' + x.mk + ')'); break; } } }
+        if (!hits.length) continue; u.gsFarm.priceDay = today;
+        pushTo(u, { type: 'msg', title: '📈 ' + 'మార్కెట్ ధర మారింది', body: hits.slice(0, 3).join(' · '), tag: 'farmprice', url: '/?gsfarm=prices' }).catch(() => {});
+      }
+    }
+    save();
+  } catch (e) { console.error('[farm price alert]', e.message); }
+}
+setInterval(() => { // prices come in during the day: refresh every 3 h between 10 am and 9 pm, for states that have a village with the corner on
+  const h = gsIstHour(now()); if (h < 10 || h > 21 || !process.env.DATA_GOV_KEY) return;
+  const states = [...new Set(db.gsPanch.filter((p) => p.status === 'approved' && gsxOn(p, 'farm')).map((p) => p.state || 'Andhra Pradesh'))];
+  (async () => { for (const s of states) await farmMandiFetch(s).catch(() => {}); })();
+}, 30 * 60e3).unref?.();
+async function farmWxAlertTick() { try { // ⚠️ 7–8 am: weather warning for today / tomorrow → farmers who saved their crops (normal notification)
+  const t = now(), h = gsIstHour(t); if (h !== 7) return; const today = gsxYmd(t), tom = gsxAddD(today, 1);
+  for (const p of db.gsPanch) {
+    if (p.status !== 'approved' || !gsxOn(p, 'farm') || !farmLoc(p)) continue; const F = farmP(p); if (F.alertDay === today) continue;
+    const w = await farmWx(p).catch(() => null); if (!w || !w.data) continue; F.alertDay = today;
+    const a = farmAlerts(w.data).filter((x) => x.day === today || x.day === tom); if (!a.length) { save(); continue; }
+    const title = '⚠️ ' + a[0].te + ' · ' + (a[0].day === today ? 'ఈ రోజు' : 'రేపు'), body = a[0].adv;
+    for (const u of db.users.filter((x) => x.gs && x.gs.pid === p.id && x.gsFarm && x.gsFarm.alerts !== false)) pushTo(u, { type: 'msg', title, body, tag: 'farmwx', url: '/?gsfarm=1' }).catch(() => {});
+    save();
+  }
+} catch (e) { console.error('[farm wx alert]', e.message); } }
+setInterval(farmWxAlertTick, 20 * 60e3).unref?.();
+// ---------- API ----------
+const farmItemView = (it, u) => ({ id: it.id, name: it.name, kind: it.kind, st: it.st, note: it.note || '', at: it.at || 0, watching: !!(u && (it.watch || []).includes(u.id)), watchers: (it.watch || []).length });
+app.get('/api/gsx/farm', auth, async (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; const F = farmP(p), u = req.user;
+  const w = await farmWx(p).catch((e) => ({ err: e.message }));
+  const adv = gsxIt().filter((x) => x.t === 'agadv' && x.pid === p.id && !x.removed).sort((a, b) => b.createdAt - a.createdAt).slice(0, 3).map((x) => farmAdvView(x));
+  res.json({ village: p.name, district: p.district || '', loc: !!farmLoc(p), wx: w && w.data ? { ...w.data, at: w.stale || w.at, stale: !!w.stale } : null, wxErr: w && !w.data ? w.err || 'noloc' : '', alerts: w && w.data ? farmAlerts(w.data) : [],
+    adv, rsk: { name: F.rsk.name || '', phone: F.rsk.phone || '', hours: F.rsk.hours || '', place: F.rsk.place || '', items: (F.items || []).map((x) => farmItemView(x, u)) }, editor: farmEditor(u, p), head: gsxCanEdit(u, p),
+    me: { crops: (u.gsFarm && u.gsFarm.crops) || [], alerts: !(u.gsFarm && u.gsFarm.alerts === false), price: !(u.gsFarm && u.gsFarm.price === false) }, myQ: gsxIt().filter((x) => x.t === 'agq' && x.pid === p.id && x.userId === u.id && !x.removed).length,
+    openQ: farmEditor(u, p) ? gsxIt().filter((x) => x.t === 'agq' && x.pid === p.id && !x.removed && x.status === 'open').length : 0 });
+});
+app.get('/api/gsx/farm/prices', auth, async (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; const state = p.state || 'Andhra Pradesh';
+  const S = await farmMandiFetch(state).catch(() => farmMandi().states[state] || {});
+  if (!S || !(S.rows || []).length) return res.json({ ok: false, err: (S && S.err) || 'empty', markets: [], list: [] });
+  const mine = farmMarketsFor(p, S), want = String(req.query.market || ''), mk = want && S.rows.some((x) => x.mk === want) ? [want] : mine;
+  const rows = S.rows.filter((x) => mk.includes(x.mk)), crops = new Set(((req.user.gsFarm || {}).crops) || []);
+  const list = rows.map((x) => ({ c: x.c, key: farmCKey(x.c), te: farmTe(x.c), e: farmE(x.c), v: x.v, mk: x.mk, md: x.md, mn: x.mn, mx: x.mx, d: x.d, ch: farmChange(S, x), mine: crops.has(farmCKey(x.c)) }))
+    .sort((a, b) => (b.mine - a.mine) || a.c.localeCompare(b.c) || b.d.localeCompare(a.d));
+  res.json({ ok: true, at: S.at, latest: S.latest || '', err: S.err || '', markets: mine, market: mk.length === 1 ? mk[0] : '', allMarkets: farmEditor(req.user, p) ? [...new Set(S.rows.map((x) => x.mk + ' · ' + x.di))].sort().slice(0, 400) : [], list: list.slice(0, 300),
+    crops: [...new Map(S.rows.map((x) => [farmCKey(x.c), { key: farmCKey(x.c), c: x.c, te: farmTe(x.c), e: farmE(x.c) }])).values()].sort((a, b) => a.c.localeCompare(b.c)) });
+});
+app.post('/api/gsx/farm/me', auth, (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; const b = req.body || {}, f = (req.user.gsFarm = req.user.gsFarm || {});
+  if (Array.isArray(b.crops)) f.crops = [...new Set(b.crops.map(farmCKey).filter(Boolean))].slice(0, 10);
+  if (typeof b.alerts === 'boolean') f.alerts = b.alerts; if (typeof b.price === 'boolean') f.price = b.price;
+  save(); res.json({ crops: f.crops || [], alerts: f.alerts !== false, price: f.price !== false });
+});
+app.post('/api/gsx/farm/loc', auth, (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; if (!farmEditor(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch / RSK staff.' });
+  const loc = gsLocOf(req.body); if (!loc) return res.status(400).json({ error: 'Location not found. Turn on GPS.' });
+  farmP(p).loc = loc; FARM_WX.delete(p.id); save(); res.json({ ok: true });
+});
+app.post('/api/gsx/farm/markets', auth, (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; if (!farmEditor(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch / RSK staff.' });
+  farmP(p).markets = (Array.isArray(req.body?.markets) ? req.body.markets : []).map((x) => gsxStr(String(x).split(' · ')[0], 60)).filter(Boolean).slice(0, 6); save(); res.json({ markets: farmP(p).markets });
+});
+app.post('/api/gsx/farm/rsk', auth, (req, res) => { // the RSK's name, phone, hours, place
+  const p = gsxGate(req, res, 'farm'); if (!p) return; if (!farmEditor(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch / RSK staff.' });
+  const b = req.body || {}; farmP(p).rsk = { name: gsxStr(b.name, 60), phone: String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 15), hours: gsxStr(b.hours, 40), place: gsxStr(b.place, 60) }; save(); res.json({ ok: true });
+});
+const FARM_KINDS = ['fert', 'seed', 'pest', 'other'];
+app.post('/api/gsx/farm/item', auth, (req, res) => { // add / change one stock line; "available again" → the farmers who asked hear it
+  const p = gsxGate(req, res, 'farm'); if (!p) return; if (!farmEditor(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch / RSK staff.' });
+  const F = farmP(p), b = req.body || {}, st = ['yes', 'low', 'no'].includes(b.st) ? b.st : 'yes';
+  let it = b.id && (F.items || []).find((x) => x.id === String(b.id));
+  if (!it) { const name = gsxStr(b.name, 40); if (name.length < 2) return res.status(400).json({ error: 'Write the name (e.g. Urea).' }); if ((F.items || []).length >= 30) return res.status(400).json({ error: 'Up to 30 items.' }); it = { id: newId(), name, kind: FARM_KINDS.includes(b.kind) ? b.kind : 'fert', st: 'no', watch: [] }; F.items.push(it); }
+  else if (b.name) it.name = gsxStr(b.name, 40) || it.name;
+  if (b.note !== undefined) it.note = gsxStr(b.note, 60);
+  const was = it.st; it.st = st; it.at = now(); it.by = req.user.id; save();
+  let told = 0;
+  if (st === 'yes' && was !== 'yes' && (it.watch || []).length) {
+    const rsk = F.rsk.name || 'రైతు సేవా కేంద్రం', say = p.name + ' ' + rsk + ' లో ' + it.name + ' వచ్చింది. ' + (F.rsk.hours ? 'సమయం ' + F.rsk.hours + '.' : ''), sayEn = it.name + ' is now available at ' + (F.rsk.name || 'the RSK') + '.';
+    for (const id of it.watch) { const x = userById(id); if (!x) continue; told++; io.to('user:' + x.id).emit('gsx:stock', { id: it.id, name: it.name, say: x.voiceAlerts === false ? '' : say, sayEn });
+      if (hasPush(x)) pushTo(x, { type: 'order_alert', kind: 'gsbc', title: '🧪 ' + it.name + ' వచ్చింది · ' + p.name, body: (F.rsk.name || 'RSK') + (F.rsk.hours ? ' · ' + F.rsk.hours : ''), tag: 'farmstock-' + it.id, url: '/?gsfarm=rsk', say: x.voiceAlerts === false ? '' : say, sayEn: x.voiceAlerts === false ? '' : sayEn, lang: 'te', audio: '' }, { urgency: 'high', ttl: 6 * 3600 }).catch(() => {}); }
+    it.watch = []; save();
+  }
+  res.json({ ...farmItemView(it, req.user), told });
+});
+app.post('/api/gsx/farm/item/:id/remove', auth, (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; if (!farmEditor(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch / RSK staff.' });
+  const F = farmP(p); F.items = (F.items || []).filter((x) => x.id !== req.params.id); save(); res.json({ ok: true });
+});
+app.post('/api/gsx/farm/item/:id/watch', auth, (req, res) => { // 🔔 tell me when it comes
+  const p = gsxGate(req, res, 'farm'); if (!p) return; const it = (farmP(p).items || []).find((x) => x.id === req.params.id); if (!it) return res.status(404).json({ error: 'Not found.' });
+  it.watch = it.watch || []; const i = it.watch.indexOf(req.user.id); if (i >= 0) it.watch.splice(i, 1); else { if (it.st === 'yes') return res.status(400).json({ error: 'It is available now.' }); it.watch.push(req.user.id); } save();
+  res.json(farmItemView(it, req.user));
+});
+app.post('/api/gsx/farm/staff', auth, (req, res) => { // the sarpanch adds the RSK staff / agriculture officer (they update stock, send advice, answer questions)
+  const p = gsxGate(req, res, 'farm'); if (!p) return; if (!gsxCanEdit(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch or secretary.' });
+  const F = farmP(p), b = req.body || {};
+  if (b.act === 'remove') { F.staff = (F.staff || []).filter((x) => x !== String(b.userId)); save(); return res.json({ staff: farmStaffView(p) }); }
+  const x = gsxSosUser(b.phone); if (!x) return res.status(404).json({ error: 'This number is not on Maata yet. Ask them to install Maata first.' });
+  if (!(F.staff || []).includes(x.id)) { if ((F.staff || []).length >= 5) return res.status(400).json({ error: 'Up to 5 people.' }); F.staff.push(x.id); save(); pushTo(x, { type: 'msg', title: '🌾 ' + p.name + ' రైతు కార్నర్', body: 'మీరు RSK / వ్యవసాయ సిబ్బందిగా చేర్చబడ్డారు', tag: 'farmstaff', url: '/?gsfarm=1' }).catch(() => {}); }
+  res.json({ staff: farmStaffView(p) });
+});
+const farmStaffView = (p) => (farmP(p).staff || []).map((id) => { const x = userById(id); return { userId: id, name: x ? x.name || '' : '', phone: x ? x.phone || '' : '' }; });
+app.get('/api/gsx/farm/staff', auth, (req, res) => { const p = gsxGate(req, res, 'farm'); if (!p) return; if (!gsxCanEdit(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch or secretary.' }); res.json({ staff: farmStaffView(p) }); });
+// advice from the agriculture officer / RSK (voice or text) — everyone in the village sees it
+function farmAdvView(x) { return { id: x.id, text: x.text || '', voice: gsxFile(x.voice), dur: x.dur || 0, crop: x.crop || '', by: gsxName(x.by), at: x.createdAt }; }
+app.get('/api/gsx/farm/adv', auth, (req, res) => { const p = gsxGate(req, res, 'farm'); if (!p) return; res.json({ editor: farmEditor(req.user, p), list: gsxIt().filter((x) => x.t === 'agadv' && x.pid === p.id && !x.removed).sort((a, b) => b.createdAt - a.createdAt).slice(0, 40).map(farmAdvView) }); });
+app.post('/api/gsx/farm/adv', auth, (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; if (!farmEditor(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch / RSK staff.' });
+  const b = req.body || {}, text = gsxStr(b.text, 300), voice = b.voice ? gsFileOk(b.voice, req.user, ['audio/']) : null;
+  if (!voice && text.length < 5) return res.status(400).json({ error: 'Record your voice or write the advice.' });
+  if (gsxIt().filter((x) => x.t === 'agadv' && x.pid === p.id && now() - x.createdAt < 864e5).length >= 5) return res.status(429).json({ error: 'Up to 5 a day.' });
+  const x = { id: newId(), t: 'agadv', pid: p.id, by: req.user.id, text, crop: gsxStr(b.crop, 30), ...(voice ? { voice, dur: Math.max(0, Math.min(60, Math.round(Number(b.dur) || 0))) } : {}), createdAt: now() };
+  gsxIt().push(x); save(); let told = 0;
+  if (b.notify) { const h = gsIstHour(now()); if (h >= 7 && h < 21) for (const u of db.users.filter((y) => y.gs && y.gs.pid === p.id && y.id !== req.user.id && (!x.crop || ((y.gsFarm || {}).crops || []).includes(farmCKey(x.crop)) || !((y.gsFarm || {}).crops || []).length))) { if (!hasPush(u)) continue; told++; pushTo(u, { type: 'msg', title: '🧑‍🌾 వ్యవసాయ సలహా · ' + p.name, body: text || '🎤 వాయిస్ సలహా', tag: 'farmadv-' + x.id, url: '/?gsfarm=adv' }).catch(() => {}); } }
+  res.json({ ...farmAdvView(x), told });
+});
+app.post('/api/gsx/farm/adv/:id/remove', auth, (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; const x = gsxIt().find((y) => y.t === 'agadv' && y.id === req.params.id && y.pid === p.id); if (!x || !farmEditor(req.user, p)) return res.status(404).json({ error: 'Not found.' });
+  x.removed = now(); if (x.voice) { deleteChatFile(x.voice.id).catch?.(() => {}); delete x.voice; } save(); res.json({ ok: true });
+});
+// 📸 ask: leaf photo + voice → the RSK staff / officer answers (only the farmer and the staff see it)
+function farmQView(x, u) { return { id: x.id, text: x.text || '', crop: x.crop || '', photo: gsxFile(x.photo), voice: gsxFile(x.voice), dur: x.dur || 0, status: x.status, at: x.createdAt, mine: x.userId === u.id, name: gsxName(x.userId), house: (userById(x.userId) || {}).gs?.house || '',
+  answers: (x.answers || []).map((a) => ({ name: gsxName(a.by), text: a.text || '', voice: gsxFile(a.voice), dur: a.dur || 0, at: a.at })) }; }
+app.get('/api/gsx/farm/q', auth, (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; const ed = farmEditor(req.user, p);
+  const list = gsxIt().filter((x) => x.t === 'agq' && x.pid === p.id && !x.removed && (x.userId === req.user.id || ed)).sort((a, b) => ((a.status === 'open') ? 0 : 1) - ((b.status === 'open') ? 0 : 1) || b.createdAt - a.createdAt).slice(0, 80);
+  res.json({ editor: ed, list: list.map((x) => farmQView(x, req.user)) });
+});
+app.post('/api/gsx/farm/q', auth, (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; const u = req.user, b = req.body || {};
+  if (!gsxSees(u, p)) return res.status(403).json({ error: 'Only the people of this village.' });
+  const text = gsxStr(b.text, 400), photo = b.photo ? gsFileOk(b.photo, u, ['image/']) : null, voice = b.voice ? gsFileOk(b.voice, u, ['audio/']) : null;
+  if (!text && !photo && !voice) return res.status(400).json({ error: 'Add a photo, your voice or a few words.' });
+  if (gsxIt().filter((x) => x.t === 'agq' && x.userId === u.id && now() - x.createdAt < 864e5).length >= 5) return res.status(429).json({ error: 'Up to 5 questions a day.' });
+  const x = { id: newId(), t: 'agq', pid: p.id, userId: u.id, text, crop: gsxStr(b.crop, 30), ...(photo ? { photo } : {}), ...(voice ? { voice, dur: Math.max(0, Math.min(60, Math.round(Number(b.dur) || 0))) } : {}), status: 'open', answers: [], createdAt: now() };
+  gsxIt().push(x); save();
+  const staff = [...new Set([...(farmP(p).staff || []), ...(p.members || []).filter((m) => m.status === 'active' && (GS_HEAD.includes(m.role) || m.role === 'secretary')).map((m) => m.userId)])].filter((id) => id !== u.id).map(userById).filter(Boolean);
+  const to = (farmP(p).staff || []).length ? staff.filter((s) => farmP(p).staff.includes(s.id)) : staff;
+  for (const s of to) { io.to('user:' + s.id).emit('gsx:farmq', { id: x.id }); pushTo(s, { type: 'msg', title: '📸 పంట సమస్య · ' + (u.name || ''), body: text || (photo ? '📷 ఫోటో' : '🎤 వాయిస్'), tag: 'farmq-' + x.id, url: '/?gsfarm=q' }).catch(() => {}); }
+  res.json(farmQView(x, u));
+});
+app.post('/api/gsx/farm/q/:id/answer', auth, (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; if (!farmEditor(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch / RSK staff.' });
+  const x = gsxIt().find((y) => y.t === 'agq' && y.id === req.params.id && y.pid === p.id && !y.removed); if (!x) return res.status(404).json({ error: 'Not found.' });
+  const b = req.body || {}, text = gsxStr(b.text, 400), voice = b.voice ? gsFileOk(b.voice, req.user, ['audio/']) : null;
+  if (!text && !voice) return res.status(400).json({ error: 'Write or record the answer.' });
+  (x.answers = x.answers || []).push({ by: req.user.id, text, ...(voice ? { voice, dur: Math.max(0, Math.min(60, Math.round(Number(b.dur) || 0))) } : {}), at: now() }); x.status = 'answered'; save();
+  const f = userById(x.userId); if (f) { const say = 'మీ పంట సమస్యకు జవాబు వచ్చింది. ' + (text ? text.slice(0, 140) : 'వారి మాట వినండి.'); io.to('user:' + f.id).emit('gsx:farma', { id: x.id, say: f.voiceAlerts === false ? '' : say });
+    pushTo(f, { type: 'msg', title: '🧑‍🌾 జవాబు వచ్చింది', body: text || '🎤 వాయిస్ జవాబు', tag: 'farmq-' + x.id, url: '/?gsfarm=q' }).catch(() => {}); }
+  res.json(farmQView(x, req.user));
+});
+app.post('/api/gsx/farm/q/:id/remove', auth, (req, res) => {
+  const p = gsxGate(req, res, 'farm'); if (!p) return; const x = gsxIt().find((y) => y.t === 'agq' && y.id === req.params.id && y.pid === p.id); if (!x || !(x.userId === req.user.id || farmEditor(req.user, p))) return res.status(404).json({ error: 'Not found.' });
+  x.removed = now(); for (const f of [x.photo, x.voice, ...(x.answers || []).map((a) => a.voice)].filter(Boolean)) deleteChatFile(f.id).catch?.(() => {}); save(); res.json({ ok: true });
+});
+// Maata admin: is the price feed working?
+app.get('/admin/api/gsx/farm', adminAuth, (req, res) => {
+  const M = farmMandi(); res.json({ key: !!process.env.DATA_GOV_KEY, states: Object.entries(M.states).map(([s, S]) => ({ state: s, at: S.at || 0, tried: S.tried || 0, rows: (S.rows || []).length, latest: S.latest || '', err: S.err || '', markets: new Set((S.rows || []).map((x) => x.mk)).size })),
+    wx: [...FARM_WX.entries()].map(([pid, w]) => ({ village: (gsP(pid) || {}).name || '', at: w.at, ok: !!w.data && !w.err, err: w.err || '' })) });
+});
+app.post('/admin/api/gsx/farm/refresh', adminAuth, async (req, res) => {
+  const state = gsxStr(req.body?.state, 40) || 'Andhra Pradesh'; const S = await farmMandiFetch(state, true).catch((e) => ({ err: e.message }));
+  res.json({ state, rows: (S.rows || []).length, err: S.err || '', latest: S.latest || '' });
 });
 // Maata admin: every announcement, reported ones first; remove
 app.get('/admin/api/gs/bc', adminAuth, (req, res) => {
