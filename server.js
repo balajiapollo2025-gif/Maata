@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 527;
+const MAATA_VERSION = 528;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -5607,8 +5607,8 @@ setInterval(() => { // 30 days: the voice file goes, the record stays only as a 
 // ==================== 🏛️ v526 GRAMA SEVA PHASE 1: directory + SOS · village calendar + voice reminders · development works · village polls · "me too" + issue map ====================
 // Every feature is switched on per panchayat from the Maata admin (default off). Nothing here changes the announcements / complaints / circulars above:
 // the calendar reminder only re-uses the same phone voice path (kind 'gsbc') that the announcements use.
-const GSX_FEATS = ['dir', 'cal', 'work', 'poll', 'plus', 'farm']; // v527 🌾 farm
-function gsxCfg() { return db.meta.find((m) => m.id === 'gsFeat') || (() => { const m = { id: 'gsFeat', def: { dir: false, cal: false, work: false, poll: false, plus: false, farm: false }, createdAt: now() }; db.meta.push(m); return m; })(); }
+const GSX_FEATS = ['dir', 'cal', 'work', 'poll', 'plus', 'farm', 'tax']; // v527 🌾 farm · v528 🧾 tax
+function gsxCfg() { return db.meta.find((m) => m.id === 'gsFeat') || (() => { const m = { id: 'gsFeat', def: { dir: false, cal: false, work: false, poll: false, plus: false, farm: false, tax: false }, createdAt: now() }; db.meta.push(m); return m; })(); }
 const gsxOn = (p, k) => !!p && (p.feats && typeof p.feats[k] === 'boolean' ? p.feats[k] : !!gsxCfg().def[k]);
 const gsxFeats = (p) => Object.fromEntries(GSX_FEATS.map((k) => [k, gsxOn(p, k)]));
 const gsxIt = () => db.gsItems;
@@ -5984,11 +5984,11 @@ app.get('/api/gs/xfile/:id', (req, res) => {
 // ---------- Maata admin: per-panchayat ticks, defaults, overview ----------
 app.get('/admin/api/gsx', adminAuth, (req, res) => {
   const t = now(), d30 = t - 30 * 864e5, items = gsxIt();
-  const used = { dir: new Set(db.gsPanch.filter((p) => (p.dir || []).length).map((p) => p.id)), cal: new Set(items.filter((x) => x.t === 'ev' && x.createdAt > d30).map((x) => x.pid)), work: new Set(items.filter((x) => x.t === 'work' && (x.updatedAt || x.createdAt) > d30).map((x) => x.pid)), poll: new Set(items.filter((x) => x.t === 'poll' && x.createdAt > d30).map((x) => x.pid)), plus: new Set(db.gsComplaints.filter((c) => (c.plus || []).length && c.createdAt > d30).map((c) => c.pid)), farm: new Set(items.filter((x) => (x.t === 'agadv' || x.t === 'agq') && x.createdAt > d30).map((x) => x.pid)) };
+  const used = { dir: new Set(db.gsPanch.filter((p) => (p.dir || []).length).map((p) => p.id)), cal: new Set(items.filter((x) => x.t === 'ev' && x.createdAt > d30).map((x) => x.pid)), work: new Set(items.filter((x) => x.t === 'work' && (x.updatedAt || x.createdAt) > d30).map((x) => x.pid)), poll: new Set(items.filter((x) => x.t === 'poll' && x.createdAt > d30).map((x) => x.pid)), plus: new Set(db.gsComplaints.filter((c) => (c.plus || []).length && c.createdAt > d30).map((c) => c.pid)), farm: new Set(items.filter((x) => (x.t === 'agadv' || x.t === 'agq') && x.createdAt > d30).map((x) => x.pid)), tax: new Set(items.filter((x) => x.t === 'taxpay' && x.createdAt > d30).map((x) => x.pid)) };
   const live = db.gsPanch.filter((p) => p.status === 'approved'), solvedAll = db.gsComplaints.filter((c) => c.status === 'solved').length;
   res.json({ def: gsxCfg().def, feats: GSX_FEATS,
     stats: { panch: live.length, pending: db.gsPanch.filter((p) => p.status === 'pending').length, people: db.users.filter((u) => u.gs && u.gs.pid && !u.deleted).length, complaints: db.gsComplaints.length, solvedPct: db.gsComplaints.length ? Math.round((solvedAll / db.gsComplaints.length) * 100) : 0,
-      sos30: items.filter((x) => x.t === 'sos' && x.createdAt > d30).length, usage: Object.fromEntries(GSX_FEATS.map((k) => [k, { on: live.filter((p) => gsxOn(p, k)).length, used: used[k].size }])) },
+      sos30: items.filter((x) => x.t === 'sos' && x.createdAt > d30).length, tax30: items.filter((x) => x.t === 'taxpay' && x.status === 'approved' && (x.decidedAt || 0) > d30).reduce((a, x) => a + x.amount, 0), taxPending: items.filter((x) => x.t === 'taxpay' && x.status === 'pending').length, usage: Object.fromEntries(GSX_FEATS.map((k) => [k, { on: live.filter((p) => gsxOn(p, k)).length, used: used[k].size }])) },
     panch: live.map((p) => ({ id: p.id, name: p.name, mandal: p.mandal || '', district: p.district || '', kind: p.kind || 'village', ward: p.ward || '', people: db.users.filter((u) => u.gs && u.gs.pid === p.id).length, feats: gsxFeats(p), own: p.feats || {} })).sort((a, b) => b.people - a.people) });
 });
 app.post('/admin/api/gsx/def', adminAuth, (req, res) => {
@@ -6285,6 +6285,159 @@ app.post('/admin/api/gsx/farm/refresh', adminAuth, async (req, res) => {
   const state = gsxStr(req.body?.state, 40) || 'Andhra Pradesh'; const S = await farmMandiFetch(state, true).catch((e) => ({ err: e.message }));
   res.json({ state, rows: (S.rows || []).length, err: S.err || '', latest: S.latest || '' });
 });
+// ==================== 🧾 v528 HOUSE TAX / WATER TAX: see dues · pay by UPI straight to the panchayat · secretary checks the UTR · Maata receipt ====================
+// Tick 'tax' per panchayat. Money never comes to Maata: the UPI app pays the panchayat's own UPI ID. This is a Maata receipt, not the official one;
+// the secretary still enters it in the panchayat's official books.
+const taxCfg = (p) => (p.tax = p.tax || { upi: '', payee: '', fy: '', remind: true, ctr: {} });
+const taxFyNow = () => { const d = gsxYmd(now()), y = +d.slice(0, 4) - (+d.slice(5, 7) < 4 ? 1 : 0); return y + '-' + String((y + 1) % 100).padStart(2, '0'); };
+const taxFy = (p) => taxCfg(p).fy || taxFyNow();
+const taxFyOk = (s) => (/^\d{4}-\d{2}$/.test(String(s || '')) && (+String(s).slice(0, 4) + 1) % 100 === +String(s).slice(5) ? String(s) : '');
+const taxNo = (s) => String(s || '').toUpperCase().replace(/\s+/g, '').replace(/[^0-9A-Z/-]/g, '').slice(0, 20);
+const taxHouses = (p) => gsxIt().filter((x) => x.t === 'house' && x.pid === p.id && !x.removed);
+const taxPays = (p) => gsxIt().filter((x) => x.t === 'taxpay' && x.pid === p.id);
+const taxAmt = (v) => Math.max(0, Math.min(10000000, Math.round(Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || 0)));
+function taxLines(h, pays) { // per year: what was due, what is approved, what is left
+  const paid = {}; for (const x of pays) if (x.hid === h.id && x.status === 'approved') for (const [fy, a] of Object.entries(x.alloc || {})) paid[fy] = (paid[fy] || 0) + a;
+  return Object.keys(h.dues || {}).sort().map((fy) => { const d = h.dues[fy] || {}, total = (d.house || 0) + (d.water || 0) + (d.other || 0), pd = paid[fy] || 0; return { fy, house: d.house || 0, water: d.water || 0, other: d.other || 0, total, paid: pd, due: Math.max(0, total - pd) }; });
+}
+const taxDue = (h, pays) => taxLines(h, pays).reduce((a, l) => a + l.due, 0);
+function taxMine(u, p) { // the houses this person can see: their number is on the house, or (no number on it) the house no. they gave when joining
+  const w = last10(u.phone), hn = taxNo(u.gs && u.gs.pid === p.id ? u.gs.house : '');
+  return taxHouses(p).filter((h) => (h.phones || []).includes(w) || (!(h.phones || []).length && hn && taxNo(h.no) === hn));
+}
+function taxHouseUsers(p, h) { const ps = new Set(h.phones || []), hn = taxNo(h.no); return db.users.filter((u) => u.gs && u.gs.pid === p.id && !u.deleted && (ps.has(last10(u.phone)) || (!ps.size && taxNo(u.gs.house) === hn))); }
+function taxPayView(x) { const h = gsxIt().find((y) => y.id === x.hid); return { id: x.id, hid: x.hid, no: h ? h.no : '', owner: h ? h.owner || '' : '', ward: h ? h.ward || '' : '', amount: x.amount, alloc: x.alloc || {}, utr: x.utr || '', mode: x.mode, status: x.status, reason: x.reason || '', rno: x.no || '', by: gsxName(x.by), at: x.createdAt, decidedAt: x.decidedAt || 0 }; }
+function taxHouseView(h, pays, full) {
+  const lines = taxLines(h, pays), due = lines.reduce((a, l) => a + l.due, 0);
+  const v = { id: h.id, no: h.no, ward: h.ward || '', owner: h.owner || '', lines, due, total: lines.reduce((a, l) => a + l.total, 0), paid: lines.reduce((a, l) => a + l.paid, 0), pending: pays.filter((x) => x.hid === h.id && x.status === 'pending').reduce((a, x) => a + x.amount, 0) };
+  if (full) { v.phones = h.phones || []; v.receipts = pays.filter((x) => x.hid === h.id && x.status === 'approved').sort((a, b) => b.decidedAt - a.decidedAt).slice(0, 20).map(taxPayView); v.payments = pays.filter((x) => x.hid === h.id && x.status !== 'approved').sort((a, b) => b.createdAt - a.createdAt).slice(0, 10).map(taxPayView); }
+  return v;
+}
+function taxAlloc(h, pays, amount) { // oldest year first
+  const a = {}; let left = amount; for (const l of taxLines(h, pays.filter((x) => x.status === 'approved'))) { if (left <= 0) break; const pend = pays.filter((x) => x.hid === h.id && x.status === 'pending' && x.alloc).reduce((s, x) => s + (x.alloc[l.fy] || 0), 0); const room = Math.max(0, l.due - pend); const take = Math.min(room, left); if (take > 0) { a[l.fy] = take; left -= take; } }
+  if (left > 0) { const fy = Object.keys(h.dues || {}).sort().pop() || taxFyNow(); a[fy] = (a[fy] || 0) + left; } // paid a little extra: it counts for the latest year
+  return a;
+}
+function taxRno(p, x) { const C = taxCfg(p), y = String(Object.keys(x.alloc || {}).sort().pop() || taxFy(p)).slice(0, 4); C.ctr = C.ctr || {}; C.ctr[y] = (C.ctr[y] || 0) + 1; return 'MAATA-GP-' + y + '-' + String(C.ctr[y]).padStart(5, '0'); }
+app.get('/api/gsx/tax', auth, (req, res) => {
+  const p = gsxGate(req, res, 'tax'); if (!p) return; const C = taxCfg(p), pays = taxPays(p), mine = taxMine(req.user, p);
+  res.json({ village: p.name, mandal: p.mandal || '', district: p.district || '', fy: taxFy(p), upi: C.upi ? { pa: C.upi, pn: C.payee || p.name + ' Gram Panchayat' } : null, editor: gsxCanEdit(req.user, p),
+    houses: mine.map((h) => taxHouseView(h, pays, true)), myHouse: (req.user.gs && req.user.gs.pid === p.id && req.user.gs.house) || '' });
+});
+app.post('/api/gsx/tax/pay', auth, (req, res) => { // "I paid by UPI, here is the UTR"
+  const p = gsxGate(req, res, 'tax'); if (!p) return; const C = taxCfg(p), b = req.body || {};
+  if (!C.upi) return res.status(400).json({ error: 'The panchayat has not set its UPI ID yet.' });
+  const h = taxMine(req.user, p).find((x) => x.id === String(b.hid || '')); if (!h) return res.status(404).json({ error: 'House not found.' });
+  const amount = taxAmt(b.amount), utr = String(b.utr || '').replace(/\D/g, '');
+  if (amount < 1) return res.status(400).json({ error: 'Enter the amount you paid.' });
+  if (utr.length !== 12) return res.status(400).json({ error: 'The UTR / UPI reference number has 12 digits. You can see it in your UPI app under this payment.' });
+  const pays = taxPays(p);
+  if (pays.some((x) => x.utr === utr && x.status !== 'rejected')) return res.status(409).json({ error: 'This UTR is already sent.' });
+  if (pays.filter((x) => x.by === req.user.id && now() - x.createdAt < 864e5).length >= 6) return res.status(429).json({ error: 'Too many today.' });
+  const due = taxDue(h, pays), pend = pays.filter((x) => x.hid === h.id && x.status === 'pending').reduce((a, x) => a + x.amount, 0);
+  if (amount > Math.max(due - pend, 0) + 5000) return res.status(400).json({ error: 'The amount is much more than the due.' });
+  const x = { id: newId(), t: 'taxpay', pid: p.id, hid: h.id, amount, alloc: taxAlloc(h, pays, amount), utr, mode: 'upi', status: 'pending', by: req.user.id, createdAt: now() };
+  gsxIt().push(x); save();
+  for (const m of (p.members || []).filter((m) => m.status === 'active' && (GS_HEAD.includes(m.role) || m.role === 'secretary'))) { const u = userById(m.userId); if (!u) continue; io.to('user:' + u.id).emit('gsx:tax', { id: x.id }); pushTo(u, { type: 'msg', title: '🧾 ' + 'పన్ను చెల్లింపు · ₹' + amount.toLocaleString('en-IN'), body: h.no + (h.owner ? ' · ' + h.owner : '') + ' · UTR ' + utr + ' — చెక్ చేసి ఆమోదించండి', tag: 'tax-' + x.id, url: '/?gstax=desk' }).catch(() => {}); }
+  res.json(taxPayView(x));
+});
+app.get('/api/gsx/tax/receipt/:id', auth, (req, res) => {
+  const p = gsxGate(req, res, 'tax'); if (!p) return;
+  const x = taxPays(p).find((y) => y.id === req.params.id && y.status === 'approved'); if (!x) return res.status(404).json({ error: 'Not found.' });
+  const h = gsxIt().find((y) => y.id === x.hid); if (!h) return res.status(404).json({ error: 'Not found.' });
+  if (!(gsxCanEdit(req.user, p) || x.by === req.user.id || taxMine(req.user, p).some((y) => y.id === h.id))) return res.status(404).json({ error: 'Not found.' });
+  const by = userById(x.decidedBy), role = by && (gsMember(by, p) || {}).role;
+  res.json({ no: x.no, village: p.name, mandal: p.mandal || '', district: p.district || '', house: h.no, ward: h.ward || '', owner: h.owner || '', payer: gsxName(x.by), amount: x.amount, alloc: x.alloc, lines: taxLines(h, taxPays(p)).filter((l) => (x.alloc || {})[l.fy] !== undefined),
+    utr: x.utr ? x.utr.slice(0, 4) + '•••••' + x.utr.slice(-3) : '', mode: x.mode, at: x.decidedAt, approvedBy: role === 'secretary' ? 'పంచాయతీ కార్యదర్శి' : GS_HEAD.includes(role) ? 'సర్పంచ్' : by ? by.name || '' : '', balance: taxDue(h, taxPays(p)) });
+});
+// ---------- the secretary / sarpanch desk ----------
+function taxGateEd(req, res) { const p = gsxGate(req, res, 'tax'); if (!p) return null; if (!gsxCanEdit(req.user, p)) { res.status(403).json({ error: 'Only the sarpanch or secretary.' }); return null; } return p; }
+app.get('/api/gsx/tax/desk', auth, (req, res) => {
+  const p = taxGateEd(req, res); if (!p) return; const C = taxCfg(p), pays = taxPays(p), hs = taxHouses(p), fy = taxFy(p);
+  const views = hs.map((h) => taxHouseView(h, pays));
+  const fyPaid = pays.filter((x) => x.status === 'approved').reduce((a, x) => a + ((x.alloc || {})[fy] || 0), 0), fyTotal = hs.reduce((a, h) => { const d = (h.dues || {})[fy] || {}; return a + (d.house || 0) + (d.water || 0) + (d.other || 0); }, 0);
+  const q = String(req.query.q || '').trim().toLowerCase(), f = String(req.query.f || ''), ward = String(req.query.ward || '');
+  let list = views.filter((v) => (!ward || v.ward === ward) && (!q || v.no.toLowerCase().includes(q) || v.owner.toLowerCase().includes(q)) && (f !== 'due' || v.due > 0) && (f !== 'paid' || (v.total > 0 && v.due === 0)));
+  list = list.sort((a, b) => a.no.localeCompare(b.no, 'en', { numeric: true }));
+  res.json({ fy, cfg: { upi: C.upi || '', payee: C.payee || '', fy: C.fy || '', remind: C.remind !== false, remAt: C.remAt || 0 },
+    sum: { houses: hs.length, collected: fyPaid, due: views.reduce((a, v) => a + v.due, 0), fyTotal, paidPct: hs.length ? Math.round((views.filter((v) => v.total > 0 && v.due === 0).length / hs.length) * 100) : 0, pendingN: pays.filter((x) => x.status === 'pending').length, linked: hs.filter((h) => taxHouseUsers(p, h).length).length },
+    wards: [...new Set(hs.map((h) => h.ward).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })),
+    pending: pays.filter((x) => x.status === 'pending').sort((a, b) => a.createdAt - b.createdAt).map(taxPayView), recent: pays.filter((x) => x.status === 'approved').sort((a, b) => b.decidedAt - a.decidedAt).slice(0, 15).map(taxPayView),
+    list: list.slice(0, req.query.all ? 6000 : 300), more: req.query.all ? 0 : Math.max(0, list.length - 300) });
+});
+app.get('/api/gsx/tax/house/:id', auth, (req, res) => { const p = taxGateEd(req, res); if (!p) return; const h = taxHouses(p).find((x) => x.id === req.params.id); if (!h) return res.status(404).json({ error: 'Not found.' }); res.json({ ...taxHouseView(h, taxPays(p), true), people: taxHouseUsers(p, h).map((u) => u.name || '') }); });
+app.post('/api/gsx/tax/cfg', auth, (req, res) => {
+  const p = taxGateEd(req, res); if (!p) return; const C = taxCfg(p), b = req.body || {};
+  if (b.upi !== undefined) { const v = String(b.upi || '').trim().toLowerCase(); if (v && !/^[a-z0-9._-]{2,256}@[a-z][a-z0-9.-]{1,63}$/.test(v)) return res.status(400).json({ error: 'UPI ID looks wrong (example: gpmangunta@sbi).' }); C.upi = v; }
+  if (b.payee !== undefined) C.payee = gsxStr(b.payee, 60);
+  if (b.fy !== undefined) { const fy = taxFyOk(b.fy); if (b.fy && !fy) return res.status(400).json({ error: 'Year like 2026-27.' }); C.fy = fy; }
+  if (typeof b.remind === 'boolean') C.remind = b.remind;
+  save(); try { feed('gs', '🧾 tax settings · ' + p.name + (C.upi ? ' · UPI set' : '')); } catch { /* optional */ } res.json({ ok: true });
+});
+function taxPutHouse(p, b, fy, by) { // add or update one house (by id, else by house no.)
+  const no = taxNo(b.no); if (!no) return { err: 'House number is needed.' };
+  let h = (b.id && taxHouses(p).find((x) => x.id === String(b.id))) || taxHouses(p).find((x) => taxNo(x.no) === no);
+  const phones = [...new Set((Array.isArray(b.phones) ? b.phones : String(b.phones || b.phone || '').split(/[,/ ]+/)).map(last10).filter((x) => x.length === 10))].slice(0, 3);
+  if (!h) { if (taxHouses(p).length >= 6000) return { err: 'Too many houses.' }; h = { id: newId(), t: 'house', pid: p.id, no, dues: {}, phones: [], createdAt: now() }; gsxIt().push(h); }
+  else if (b.id && no !== taxNo(h.no) && taxHouses(p).some((x) => x.id !== h.id && taxNo(x.no) === no)) return { err: 'Another house already has number ' + no + '.' };
+  h.no = no; if (b.ward !== undefined) h.ward = gsxStr(b.ward, 10); if (b.owner !== undefined) h.owner = gsxStr(b.owner, 60); if (b.phones !== undefined || b.phone !== undefined) h.phones = phones;
+  if (b.house !== undefined || b.water !== undefined || b.other !== undefined) { h.dues = h.dues || {}; const d = h.dues[fy] || {}; if (b.house !== undefined) d.house = taxAmt(b.house); if (b.water !== undefined) d.water = taxAmt(b.water); if (b.other !== undefined) d.other = taxAmt(b.other); h.dues[fy] = d; }
+  h.at = now(); h.by = by; return { h };
+}
+app.post('/api/gsx/tax/house', auth, (req, res) => {
+  const p = taxGateEd(req, res); if (!p) return; const b = req.body || {}, fy = taxFyOk(b.fy) || taxFy(p);
+  const r = taxPutHouse(p, b, fy, req.user.id); if (r.err) return res.status(400).json({ error: r.err }); save(); res.json(taxHouseView(r.h, taxPays(p), true));
+});
+app.post('/api/gsx/tax/house/:id/remove', auth, (req, res) => {
+  const p = taxGateEd(req, res); if (!p) return; const h = taxHouses(p).find((x) => x.id === req.params.id); if (!h) return res.status(404).json({ error: 'Not found.' });
+  if (taxPays(p).some((x) => x.hid === h.id && x.status !== 'rejected')) return res.status(400).json({ error: 'This house has payments. It cannot be removed.' });
+  h.removed = now(); save(); res.json({ ok: true });
+});
+app.post('/api/gsx/tax/import', auth, (req, res) => { // Excel / CSV rows: house no, ward, owner, phone, house tax, water tax, other
+  const p = taxGateEd(req, res); if (!p) return; const b = req.body || {}, fy = taxFyOk(b.fy) || taxFy(p), rows = Array.isArray(b.rows) ? b.rows.slice(0, 6000) : [];
+  let added = 0, updated = 0; const bad = [];
+  rows.forEach((r, i) => { const before = taxHouses(p).length; const x = taxPutHouse(p, { no: r.no, ward: r.ward, owner: r.owner, phone: r.phone || '', house: r.house, water: r.water, other: r.other || 0 }, fy, req.user.id); if (x.err) { if (bad.length < 20) bad.push((i + 2) + ': ' + x.err); return; } if (taxHouses(p).length > before) added++; else updated++; });
+  save(); try { feed('gs', '🧾 tax import · ' + p.name + ' · +' + added + ' / ' + updated); } catch { /* optional */ } res.json({ added, updated, bad, fy });
+});
+function taxDecide(p, x, ok, u, reason) {
+  x.status = ok ? 'approved' : 'rejected'; x.decidedAt = now(); x.decidedBy = u.id; if (!ok) x.reason = gsxStr(reason, 120); else x.no = taxRno(p, x);
+  save(); const h = gsxIt().find((y) => y.id === x.hid), payer = userById(x.by);
+  if (payer && payer.id !== u.id) { io.to('user:' + payer.id).emit('gsx:tax', { id: x.id, status: x.status });
+    pushTo(payer, ok ? { type: 'msg', title: '✅ పన్ను చెల్లింపు ఆమోదించబడింది · ₹' + x.amount.toLocaleString('en-IN'), body: 'రసీదు ' + x.no + ' · ' + (h ? h.no : '') + ' · ' + p.name, tag: 'tax-' + x.id, url: '/?gstax=r' + x.id } : { type: 'msg', title: '⚠️ పన్ను చెల్లింపు ఆమోదం కాలేదు', body: (x.reason || 'UTR సరిపోలేదు') + ' · ' + p.name, tag: 'tax-' + x.id, url: '/?gstax=1' }).catch(() => {}); }
+}
+app.post('/api/gsx/tax/pay/:id/approve', auth, (req, res) => {
+  const p = taxGateEd(req, res); if (!p) return; const x = taxPays(p).find((y) => y.id === req.params.id && y.status === 'pending'); if (!x) return res.status(404).json({ error: 'Not found or already decided.' });
+  taxDecide(p, x, true, req.user); res.json(taxPayView(x));
+});
+app.post('/api/gsx/tax/pay/:id/reject', auth, (req, res) => {
+  const p = taxGateEd(req, res); if (!p) return; const x = taxPays(p).find((y) => y.id === req.params.id && y.status === 'pending'); if (!x) return res.status(404).json({ error: 'Not found or already decided.' });
+  taxDecide(p, x, false, req.user, req.body?.reason || ''); res.json(taxPayView(x));
+});
+app.post('/api/gsx/tax/cash', auth, (req, res) => { // paid at the office in cash / cheque → receipt now
+  const p = taxGateEd(req, res); if (!p) return; const b = req.body || {}, h = taxHouses(p).find((x) => x.id === String(b.hid || '')); if (!h) return res.status(404).json({ error: 'House not found.' });
+  const amount = taxAmt(b.amount); if (amount < 1) return res.status(400).json({ error: 'Enter the amount.' });
+  const pays = taxPays(p), x = { id: newId(), t: 'taxpay', pid: p.id, hid: h.id, amount, alloc: taxAlloc(h, pays, amount), mode: 'cash', note: gsxStr(b.note, 60), status: 'pending', by: req.user.id, createdAt: now() };
+  gsxIt().push(x); taxDecide(p, x, true, req.user);
+  for (const u of taxHouseUsers(p, h)) if (u.id !== req.user.id) pushTo(u, { type: 'msg', title: '🧾 పన్ను రసీదు · ₹' + amount.toLocaleString('en-IN'), body: x.no + ' · ' + h.no + ' · ' + p.name, tag: 'tax-' + x.id, url: '/?gstax=r' + x.id }).catch(() => {});
+  res.json(taxPayView(x));
+});
+function taxRemindSend(p) { // the families whose house still owes something get one notification
+  const pays = taxPays(p), fy = taxFy(p); let n = 0; const done = new Set();
+  for (const h of taxHouses(p)) { const due = taxDue(h, pays); if (due <= 0) continue; for (const u of taxHouseUsers(p, h)) { if (done.has(u.id)) continue; done.add(u.id); if (!hasPush(u)) continue; n++; pushTo(u, { type: 'msg', title: '🧾 ఇంటి పన్ను బాకీ · ₹' + due.toLocaleString('en-IN'), body: h.no + ' · ' + p.name + ' · ' + 'Maata లో UPI తో కట్టండి (' + fy + ')', tag: 'taxrem-' + h.id, url: '/?gstax=1' }).catch(() => {}); } }
+  taxCfg(p).remAt = now(); save(); return n;
+}
+app.post('/api/gsx/tax/remind', auth, (req, res) => {
+  const p = taxGateEd(req, res); if (!p) return; const C = taxCfg(p);
+  if (!C.upi) return res.status(400).json({ error: 'Set the UPI ID first.' });
+  if (now() - (C.remAt || 0) < 20 * 3600e3) return res.status(429).json({ error: 'A reminder already went today.' });
+  res.json({ sent: taxRemindSend(p) });
+});
+setInterval(() => { // 10 am on the 1st of every month, and every Monday in March (year end)
+  try { const t = now(), d = gsxYmd(t), h = gsIstHour(t), wd = new Date(d + 'T00:00:00Z').getUTCDay(); if (h !== 10) return;
+    if (!(d.slice(8) === '01' || (d.slice(5, 7) === '03' && wd === 1))) return;
+    for (const p of db.gsPanch) { if (p.status !== 'approved' || !gsxOn(p, 'tax')) continue; const C = taxCfg(p); if (!C.upi || C.remind === false || gsxYmd(C.remAt || 0) === d) continue; taxRemindSend(p); }
+  } catch (e) { console.error('[tax remind]', e.message); }
+}, 20 * 60e3).unref?.();
 // Maata admin: every announcement, reported ones first; remove
 app.get('/admin/api/gs/bc', adminAuth, (req, res) => {
   res.json(db.gsBc.slice().sort((a, b) => ((b.reports || []).length - (a.reports || []).length) || b.createdAt - a.createdAt).slice(0, 300).map((x) => {
