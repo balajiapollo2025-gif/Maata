@@ -27,8 +27,8 @@ if (!ADMIN_HASH) console.warn('[warn] ADMIN_PASSWORD is not set. Admin panel is 
 // Without it, data goes to data/db.json (fine for testing only).
 const { MongoClient, GridFSBucket } = require('mongodb');
 const MONGODB_URI = process.env.MONGODB_URI || '';
-const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot', 'smsAudit', 'gsOffMsg', 'schools', 'schStudents', 'schStaff', 'schMsgs', 'schPay', 'schAtt', 'schLeave', 'schComp', 'schSal', 'schAdv', 'schBook', 'schTAtt', 'prShops', 'prOrders'];
-const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt', kot: 'createdAt', smsAudit: 'createdAt' , prShops: 'at', prOrders: 'at'};
+const COLLS = ['users', 'messages', 'logins', 'calls', 'reports', 'announcements', 'audit', 'statuses', 'groups', 'aichats', 'i18n', 'products', 'ads', 'communities', 'channels', 'channelPosts', 'meta', 'reels', 'reelComments', 'activity', 'tickets', 'mapPlaces', 'mapReports', 'mapRoads', 'invoices', 'stockMoves', 'bizLog', 'orders', 'teams', 'teamTracks', 'teamEvents', 'bmKeys', 'bmTemplates', 'bmMsgs', 'bmPrefs', 'bmJobs', 'adminFiles', 'ratings', 'providers', 'lsBookings', 'lsFiles', 'jobs', 'workers', 'jobApps', 'employers', 'jobAlerts', 'aiAsks', 'reminders', 'mrDrivers', 'mrRides', 'supportMail', 'subs', 'gsPanch', 'gsComplaints', 'gsBc', 'mcat', 'mcatDis', 'gsOff', 'kot', 'smsAudit', 'gsOffMsg', 'schools', 'schStudents', 'schStaff', 'schMsgs', 'schPay', 'schAtt', 'schLeave', 'schComp', 'schSal', 'schAdv', 'schBook', 'schTAtt', 'prShops', 'prOrders', 'gsItems'];
+const SORT_BY = { users: 'createdAt', messages: 'ts', logins: 'ts', calls: 'startedAt', reports: 'ts', announcements: 'ts', audit: 'ts', statuses: 'createdAt', groups: 'createdAt', aichats: 'ts', products: 'createdAt', ads: 'createdAt', communities: 'createdAt', channels: 'createdAt', channelPosts: 'ts', meta: 'createdAt', reels: 'createdAt', reelComments: 'ts', activity: 'ts', tickets: 'createdAt', mapPlaces: 'createdAt', mapReports: 'createdAt', mapRoads: 'createdAt' , invoices: 'createdAt', stockMoves: 'at', bizLog: 'at', orders: 'createdAt', teams: 'createdAt', teamTracks: 'createdAt', teamEvents: 'at', bmKeys: 'createdAt', bmTemplates: 'createdAt', bmMsgs: 'createdAt', bmPrefs: 'createdAt', bmJobs: 'createdAt', adminFiles: 'createdAt', ratings: 'at', providers: 'createdAt', lsBookings: 'createdAt', lsFiles: 'createdAt', jobs: 'createdAt', workers: 'createdAt', jobApps: 'createdAt', employers: 'createdAt', jobAlerts: 'at' , aiAsks: 'at', reminders: 'createdAt' , mrDrivers: 'createdAt', mrRides: 'createdAt', supportMail: 'at', subs: 'createdAt', gsPanch: 'createdAt', gsComplaints: 'createdAt', gsBc: 'createdAt', mcat: 'at', mcatDis: 'at', gsOff: 'createdAt', kot: 'createdAt', smsAudit: 'createdAt' , prShops: 'at', prOrders: 'at', gsItems: 'createdAt'};
 const DATA_DIR = path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
 let db = {};
@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 525;
+const MAATA_VERSION = 526;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -4870,7 +4870,7 @@ function gsView(c, who) {
   const p = gsP(c.pid), a = c.assignedTo ? userById(c.assignedTo) : null, cu = userById(c.userId);
   return { id: c.id, ref: c.ref, pid: c.pid, pname: p ? p.name : '', cat: c.cat, text: c.text || '', ward: c.ward || '', house: c.house || '', loc: c.loc || null,
     photo: gsFileOut(c.photo), voice: gsFileOut(c.voice), solvedPhoto: gsFileOut(c.solvedPhoto), solvedVoice: gsFileOut(c.solvedVoice), solvedNote: c.solvedNote || '',
-    status: c.status, overdue: gsOver(c), rating: c.rating || null, createdAt: c.createdAt, updatedAt: c.updatedAt || c.createdAt,
+    status: c.status, overdue: gsOver(c), rating: c.rating || null, plus: (c.plus || []).length, pub: !!c.pub, createdAt: c.createdAt, updatedAt: c.updatedAt || c.createdAt,
     timeline: (c.timeline || []).map((t) => ({ s: t.s, at: t.at, by: t.by && userById(t.by) ? String(userById(t.by).name || '').split(' ')[0] : '' })),
     assigned: a ? { id: a.id, name: a.name } : null,
     ...(who === 'team' ? { citizen: cu ? { id: cu.id, name: cu.name, phone: cu.phone || '' } : null, nudges: (c.nudges || []).slice(-5).map((n) => ({ at: n.at, name: n.name, desig: n.desig, note: n.note || '' })) } : {}), who };
@@ -5133,7 +5133,7 @@ app.post('/api/gs/complaints', auth, (req, res) => {
   const ward = p.kind === 'town' ? String(p.ward || '') : '';
   const loc = b.loc && isFinite(b.loc.lat) && isFinite(b.loc.lng) ? { lat: Math.round(Number(b.loc.lat) * 1e5) / 1e5, lng: Math.round(Number(b.loc.lng) * 1e5) / 1e5 } : null;
   const c = { id: newId(), ref: (p.kind === 'town' ? 'MW-' + p.code + 'W' + p.ward : 'GP-' + p.code) + '-' + new Date().getFullYear() + '-' + String(p.counter).padStart(5, '0'), pid: p.id, userId: u.id, cat, text, ward, house: u.gs.house || '', loc,
-    ...(photo ? { photo } : {}), ...(voice ? { voice } : {}), status: 'new', createdAt: now(), updatedAt: now(), timeline: [{ s: 'new', at: now(), by: u.id }] };
+    ...(photo ? { photo } : {}), ...(voice ? { voice } : {}), ...(b.pub ? { pub: true } : {}) /* v526 shown to the village (no name / photo / voice) */, status: 'new', createdAt: now(), updatedAt: now(), timeline: [{ s: 'new', at: now(), by: u.id }] };
   db.gsComplaints.push(c); save();
   const { say, sayEn } = gsNewSay(p, c);
   gsTell(gsTeamFor(p, c), 'gs:new', { id: c.id, ref: c.ref, cat, ward, say, sayEn, audio: gsCvUrl(c) }, { title: (GS_URGENT.has(cat) ? '🚨 ' : '🔊 ') + gsCatTe(cat) + ' · ' + c.ref, body: (c.house ? '🏠 ' + c.house + ' · ' : '') + (text ? text.slice(0, 80) : c.voice ? '🎤 వాయిస్ ఫిర్యాదు' : '') }, { voice: true, c, audio: gsCvUrl(c) });
@@ -5436,6 +5436,7 @@ app.post('/admin/api/gs/:id/:act', adminAuth, (req, res) => {
   if (act === 'delete') { // v360: remove the panchayat, its complaints and files; people of that village choose again
     const files = [p.photo, ...db.gsComplaints.filter((c) => c.pid === p.id).flatMap((c) => [c.photo, c.voice, c.solvedPhoto, c.solvedVoice]), ...db.gsBc.filter((x) => x.pid === p.id).map((x) => x.voice)].filter(Boolean);
     db.gsBc = db.gsBc.filter((x) => x.pid !== p.id);
+    for (const x of db.gsItems.filter((y) => y.pid === p.id)) for (const f of [x.voice, ...(x.photos || []), ...(x.updates || []).map((u) => u.voice)].filter(Boolean)) deleteChatFile(f.id).catch?.(() => {}); db.gsItems = db.gsItems.filter((x) => x.pid !== p.id); // v526
     const n = db.gsComplaints.filter((c) => c.pid === p.id).length;
     db.gsComplaints = db.gsComplaints.filter((c) => c.pid !== p.id);
     for (const u of db.users) if (u.gs && u.gs.pid === p.id) delete u.gs;
@@ -5603,6 +5604,401 @@ setInterval(() => { // 30 days: the voice file goes, the record stays only as a 
   let n = 0; for (const bc of db.gsBc) if (bc.voice && now() - bc.createdAt > GS_BC_KEEP) { deleteChatFile(bc.voice.id).catch?.(() => {}); delete bc.voice; n++; }
   if (n) save();
 }, 6 * 3600000).unref?.();
+// ==================== 🏛️ v526 GRAMA SEVA PHASE 1: directory + SOS · village calendar + voice reminders · development works · village polls · "me too" + issue map ====================
+// Every feature is switched on per panchayat from the Maata admin (default off). Nothing here changes the announcements / complaints / circulars above:
+// the calendar reminder only re-uses the same phone voice path (kind 'gsbc') that the announcements use.
+const GSX_FEATS = ['dir', 'cal', 'work', 'poll', 'plus'];
+function gsxCfg() { return db.meta.find((m) => m.id === 'gsFeat') || (() => { const m = { id: 'gsFeat', def: { dir: false, cal: false, work: false, poll: false, plus: false }, createdAt: now() }; db.meta.push(m); return m; })(); }
+const gsxOn = (p, k) => !!p && (p.feats && typeof p.feats[k] === 'boolean' ? p.feats[k] : !!gsxCfg().def[k]);
+const gsxFeats = (p) => Object.fromEntries(GSX_FEATS.map((k) => [k, gsxOn(p, k)]));
+const gsxIt = () => db.gsItems;
+function gsxHome(u) { // the village this person sees: the one they joined, else the one they serve
+  const p = u.gs && gsP(u.gs.pid); if (p && p.status === 'approved') return p;
+  const o = gsOfficial(u); return o ? o.p : null;
+}
+const gsxCanEdit = (u, p) => { const o = gsBcSender(u); return !!(o && p && o.p.id === p.id); };
+const gsxSees = (u, p) => !!(u && p) && ((u.gs && u.gs.pid === p.id) || !!gsMember(u, p));
+function gsxGate(req, res, k) { // → p or null (answered)
+  if (!gsOn(res)) return null;
+  const p = gsxHome(req.user); if (!p) { res.status(400).json({ error: 'First choose your village.' }); return null; }
+  if (k && !gsxOn(p, k)) { res.status(403).json({ error: 'This is not switched on for your panchayat yet.' }); return null; }
+  return p;
+}
+const gsxYmd = (t) => new Date(t + 5.5 * 3600e3).toISOString().slice(0, 10);
+const gsxHM = (t) => new Date(t + 5.5 * 3600e3).toISOString().slice(11, 16);
+const gsxStr = (v, n) => String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, n);
+const gsxDay = (s) => (/^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(Date.parse(s + 'T00:00:00Z')) ? String(s) : '');
+const gsxTime = (s) => (/^([01]\d|2[0-3]):[0-5]\d$/.test(String(s || '')) ? String(s) : '');
+const gsxAddD = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const gsxName = (id) => { const u = userById(id); return u ? String(u.name || '') : ''; };
+const gsxFile = (f) => (f ? { id: f.id, mime: f.mime } : null);
+// ---------- 📞 directory ----------
+const GSX_DIR_CATS = ['health', 'office', 'utility', 'emergency', 'other'];
+app.get('/api/gsx/home', auth, (req, res) => {
+  if (!gsOn(res)) return; const u = req.user, p = gsxHome(u);
+  if (!p) return res.json({ pid: null, feats: {} });
+  const feats = gsxFeats(p), out = { pid: p.id, feats, canEdit: gsxCanEdit(u, p) };
+  if (feats.cal) { const t0 = gsxYmd(now()); out.next = gsxOccur(p, t0, gsxAddD(t0, 6)).slice(0, 3); }
+  if (feats.poll) { const a = gsxIt().filter((x) => x.t === 'poll' && x.pid === p.id && !x.removed && !gsxPollShut(x)).sort((a, b) => b.createdAt - a.createdAt); const pick = a.find((x) => !(x.votes || {})[u.id]) || a[0]; if (pick) out.poll = gsxPollView(pick, u, out.canEdit); }
+  if (feats.dir) out.sos = { contacts: (u.gsSos || []).length };
+  res.json(out);
+});
+app.get('/api/gsx/dir', auth, (req, res) => {
+  const p = gsxGate(req, res, 'dir'); if (!p) return;
+  res.json({ list: (p.dir || []).map((d) => ({ id: d.id, cat: d.cat, name: d.name, role: d.role, phone: d.phone, note: d.note || '', at: d.at })), canEdit: gsxCanEdit(req.user, p), updatedAt: p.dirAt || 0 });
+});
+app.post('/api/gsx/dir', auth, (req, res) => {
+  const p = gsxGate(req, res, 'dir'); if (!p) return;
+  if (!gsxCanEdit(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch or secretary can change the numbers.' });
+  const b = req.body || {}, phone = String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 15), name = gsxStr(b.name, 50), role = gsxStr(b.role, 40);
+  if (!role && !name) return res.status(400).json({ error: 'Write who it is (for example ANM, lineman).' });
+  if (phone.replace(/\D/g, '').length < 3) return res.status(400).json({ error: 'Enter the phone number.' });
+  const row = { cat: GSX_DIR_CATS.includes(b.cat) ? b.cat : 'other', name, role, phone, note: gsxStr(b.note, 60), at: now(), by: req.user.id };
+  p.dir = p.dir || [];
+  const old = b.id && p.dir.find((d) => d.id === String(b.id));
+  if (old) Object.assign(old, row); else { if (p.dir.length >= 40) return res.status(400).json({ error: 'Up to 40 numbers.' }); p.dir.push({ id: newId(), ...row }); }
+  p.dirAt = now(); save(); res.json({ ok: true });
+});
+app.post('/api/gsx/dir/:id/remove', auth, (req, res) => {
+  const p = gsxGate(req, res, 'dir'); if (!p) return;
+  if (!gsxCanEdit(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch or secretary can change the numbers.' });
+  p.dir = (p.dir || []).filter((d) => d.id !== req.params.id); p.dirAt = now(); save(); res.json({ ok: true });
+});
+// ---------- 🆘 SOS: my family (Maata numbers I choose) + the panchayat team get my location, with a ring and a spoken line ----------
+const gsxSosUser = (ph) => { const w = last10(ph); return w.length === 10 ? db.users.find((x) => last10(x.phone) === w && x.status !== 'blocked' && !x.deleted) : null; };
+app.get('/api/gsx/sos/setup', auth, (req, res) => {
+  const p = gsxGate(req, res, 'dir'); if (!p) return;
+  res.json({ contacts: (req.user.gsSos || []).map((ph) => { const x = gsxSosUser(ph); return { phone: ph, name: x ? x.name || '' : '', onMaata: !!x }; }) });
+});
+app.post('/api/gsx/sos/setup', auth, (req, res) => {
+  const p = gsxGate(req, res, 'dir'); if (!p) return;
+  const list = [...new Set((Array.isArray(req.body?.phones) ? req.body.phones : []).map((x) => last10(x)).filter((x) => x.length === 10 && x !== last10(req.user.phone)))].slice(0, 3);
+  req.user.gsSos = list; save(); res.json({ ok: true, contacts: list.map((ph) => { const x = gsxSosUser(ph); return { phone: ph, name: x ? x.name || '' : '', onMaata: !!x }; }) });
+});
+function gsxSosView(s, u) {
+  const by = userById(s.userId);
+  return { id: s.id, name: by ? by.name || '' : '', phone: by ? by.phone || '' : '', loc: s.loc || null, at: s.createdAt, safe: s.safe || 0, mine: s.userId === u.id, village: (gsP(s.pid) || {}).name || '',
+    acks: (s.acks || []).map((a) => ({ name: gsxName(a.by), at: a.at })), acked: (s.acks || []).some((a) => a.by === u.id), sent: (s.to || []).length };
+}
+app.post('/api/gsx/sos', auth, (req, res) => {
+  const p = gsxGate(req, res, 'dir'); if (!p) return; const u = req.user;
+  const mine = gsxIt().filter((x) => x.t === 'sos' && x.userId === u.id);
+  if (mine.some((x) => now() - x.createdAt < 2 * 60000)) return res.status(429).json({ error: 'SOS was sent less than 2 minutes ago. Call 112 / 108 now if you need help.' });
+  if (mine.filter((x) => now() - x.createdAt < 86400000).length >= 5) return res.status(429).json({ error: 'Too many SOS today. Call 112 / 108.' });
+  const b = req.body || {}, lat = Number(b.loc?.lat), lng = Number(b.loc?.lng), loc = isFinite(lat) && isFinite(lng) && (lat || lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5 } : null;
+  const fam = (u.gsSos || []).map(gsxSosUser).filter(Boolean), smsTo = (u.gsSos || []).filter((ph) => !gsxSosUser(ph));
+  const team = (p.members || []).filter((m) => m.status === 'active' && (GS_HEAD.includes(m.role) || m.role === 'secretary' || (m.role === 'ward' && u.gs && u.gs.ward && String(m.ward) === String(u.gs.ward)))).map((m) => userById(m.userId)).filter(Boolean);
+  const to = [...new Map([...fam, ...team].filter((x) => x.id !== u.id).map((x) => [x.id, x])).values()];
+  const s = { id: newId(), t: 'sos', pid: p.id, userId: u.id, loc, to: to.map((x) => x.id), acks: [], createdAt: now() };
+  gsxIt().push(s); save();
+  const nm = String(u.name || '').slice(0, 40), say = 'అత్యవసరం. ' + nm + ' సహాయం కోరుతున్నారు. ' + p.name + '. వెంటనే Maata తెరిచి ప్రదేశం చూడండి.', sayEn = 'Emergency. ' + nm + ' needs help. Open Maata to see the location.';
+  for (const x of to) {
+    io.to('user:' + x.id).emit('gsx:sos', { id: s.id, name: nm, say: x.voiceAlerts === false ? '' : say, sayEn });
+    if (hasPush(x)) pushTo(x, { type: 'order_alert', kind: 'gsbc', title: '🆘 ' + nm + ' · SOS', body: (loc ? '📍 ' : '') + 'సహాయం కావాలి · ' + p.name, tag: 'gsxsos-' + s.id, url: '/?gssos=' + s.id, say: x.voiceAlerts === false ? '' : say, sayEn: x.voiceAlerts === false ? '' : sayEn, lang: 'te', audio: '' }, { urgency: 'high', ttl: 3600 }).catch(() => {});
+  }
+  try { feed('gs', '🆘 SOS · ' + p.name + ' · ' + nm + ' → ' + to.length); } catch { /* optional */ }
+  res.json({ id: s.id, sent: to.length, family: fam.length, team: team.filter((x) => x.id !== u.id).length, smsTo, loc });
+});
+app.get('/api/gsx/sos/:id', auth, (req, res) => {
+  const s = gsxIt().find((x) => x.t === 'sos' && x.id === req.params.id); if (!s || !(s.userId === req.user.id || (s.to || []).includes(req.user.id))) return res.status(404).json({ error: 'Not found.' });
+  res.json(gsxSosView(s, req.user));
+});
+app.post('/api/gsx/sos/:id/ack', auth, (req, res) => { // "I am coming"
+  const s = gsxIt().find((x) => x.t === 'sos' && x.id === req.params.id); if (!s || !(s.to || []).includes(req.user.id)) return res.status(404).json({ error: 'Not found.' });
+  if (!(s.acks || []).some((a) => a.by === req.user.id)) { (s.acks = s.acks || []).push({ by: req.user.id, at: now() }); save();
+    const who = userById(s.userId); if (who) { io.to('user:' + who.id).emit('gsx:sosack', { id: s.id, name: req.user.name || '' }); pushTo(who, { type: 'msg', title: '🆘 ' + (req.user.name || '') + ' వస్తున్నారు', body: 'Coming to help', tag: 'gsxsos-' + s.id, url: '/?gssos=' + s.id }).catch(() => {}); } }
+  res.json(gsxSosView(s, req.user));
+});
+app.post('/api/gsx/sos/:id/safe', auth, (req, res) => { // "I am safe now"
+  const s = gsxIt().find((x) => x.t === 'sos' && x.id === req.params.id && x.userId === req.user.id); if (!s) return res.status(404).json({ error: 'Not found.' });
+  if (!s.safe) { s.safe = now(); save(); for (const id of s.to || []) { const x = userById(id); if (!x) continue; io.to('user:' + id).emit('gsx:sossafe', { id: s.id }); pushTo(x, { type: 'msg', title: '✅ ' + (req.user.name || '') + ' క్షేమంగా ఉన్నారు', body: 'Safe now', tag: 'gsxsos-' + s.id, url: '/?gssos=' + s.id }).catch(() => {}); } }
+  res.json(gsxSosView(s, req.user));
+});
+// ---------- 📅 village calendar + the evening-before voice reminder ----------
+const GSX_EV_CATS = { ration: ['🍚', 'రేషన్ పంపిణీ', 'Ration distribution'], pension: ['👵', 'పెన్షన్ పంపిణీ', 'Pension distribution'], vaccine: ['💉', 'టీకాల రోజు', 'Vaccination day'], power: ['⚡', 'కరెంట్ కట్', 'Power cut'], water: ['💧', 'నీటి సరఫరా', 'Water supply'], meeting: ['🧑‍🤝‍🧑', 'గ్రామసభ', 'Gram Sabha'], health: ['🩺', 'హెల్త్ క్యాంప్', 'Health camp'], scheme: ['📋', 'పథకాల క్యాంప్', 'Scheme camp'], other: ['📌', 'కార్యక్రమం', 'Event'] };
+function gsxEvDates(ev, from, to) { // occurrence days of one event between from..to (YYYY-MM-DD, both included)
+  const out = [], d0 = ev.date; if (!d0 || to < d0) return out;
+  if (!ev.repeat) { if (d0 >= from && d0 <= to) out.push(d0); return out; }
+  if (ev.repeat === 'weekly') { let d = d0; if (d < from) { const k = Math.ceil((Date.parse(from) - Date.parse(d0)) / (7 * 864e5)); d = gsxAddD(d0, k * 7); } for (; d <= to && out.length < 60; d = gsxAddD(d, 7)) if (d >= from) out.push(d); return out; }
+  if (ev.repeat === 'monthly') { const dom = +d0.slice(8, 10); let y = +from.slice(0, 4), m = +from.slice(5, 7); if (from < d0) { y = +d0.slice(0, 4); m = +d0.slice(5, 7); }
+    for (let i = 0; i < 24; i++) { const last = new Date(Date.UTC(y, m, 0)).getUTCDate(), d = y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(dom, last)).padStart(2, '0'); if (d > to) break; if (d >= from && d >= d0) out.push(d); m++; if (m > 12) { m = 1; y++; } }
+    return out; }
+  return out;
+}
+function gsxEvView(ev, day) { const c = GSX_EV_CATS[ev.cat] || GSX_EV_CATS.other; return { id: ev.id, day: day || ev.date, date: ev.date, cat: ev.cat, e: c[0], te: c[1], en: c[2], title: ev.title || '', from: ev.from || '', to: ev.to || '', place: ev.place || '', repeat: ev.repeat || '', remind: ev.remind !== false, voice: gsxFile(ev.voice), dur: ev.dur || 0 }; }
+function gsxOccur(p, from, to) { const out = []; for (const ev of gsxIt()) { if (ev.t !== 'ev' || ev.pid !== p.id || ev.removed) continue; for (const d of gsxEvDates(ev, from, to)) out.push(gsxEvView(ev, d)); } return out.sort((a, b) => (a.day + (a.from || '99')).localeCompare(b.day + (b.from || '99'))); }
+app.get('/api/gsx/cal', auth, (req, res) => {
+  const p = gsxGate(req, res, 'cal'); if (!p) return;
+  const t0 = gsxYmd(now()), mon = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? String(req.query.month) : t0.slice(0, 7);
+  const mFrom = mon + '-01', mTo = gsxAddD(gsxAddD(mFrom, 32).slice(0, 7) + '-01', -1);
+  const ce = gsxCanEdit(req.user, p);
+  res.json({ today: t0, month: mon, days: gsxOccur(p, mFrom, mTo), upcoming: gsxOccur(p, t0, gsxAddD(t0, 45)).slice(0, 30), canEdit: ce, cats: GSX_EV_CATS, voiceOff: req.user.gsCalVoice === false,
+    ...(ce ? { mine: gsxIt().filter((x) => x.t === 'ev' && x.pid === p.id && !x.removed && (x.repeat || x.date >= gsxAddD(t0, -1))).sort((a, b) => a.date.localeCompare(b.date)).map((x) => gsxEvView(x)) } : {}) });
+});
+app.post('/api/gsx/cal/voice', auth, (req, res) => { req.user.gsCalVoice = !!req.body?.on; save(); res.json({ voiceOff: req.user.gsCalVoice === false }); });
+app.post('/api/gsx/cal', auth, (req, res) => {
+  const p = gsxGate(req, res, 'cal'); if (!p) return;
+  if (!gsxCanEdit(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch or secretary can add to the calendar.' });
+  const b = req.body || {}, t0 = gsxYmd(now()), date = gsxDay(b.date);
+  if (!date) return res.status(400).json({ error: 'Choose the date.' });
+  if (date < gsxAddD(t0, -1) || date > gsxAddD(t0, 366)) return res.status(400).json({ error: 'Choose a date within the next year.' });
+  const cat = GSX_EV_CATS[b.cat] ? b.cat : 'other', title = gsxStr(b.title, 80) || GSX_EV_CATS[cat][1];
+  const old = b.id && gsxIt().find((x) => x.t === 'ev' && x.id === String(b.id) && x.pid === p.id && !x.removed);
+  if (!old && gsxIt().filter((x) => x.t === 'ev' && x.pid === p.id && !x.removed && (x.repeat || x.date >= t0)).length >= 80) return res.status(400).json({ error: 'Too many events. Remove old ones first.' });
+  const voice = b.voice ? gsFileOk(b.voice, req.user, ['audio/']) : null;
+  if (voice && voice.size > 2.5 * 1024 * 1024) return res.status(400).json({ error: 'The voice is too long. Up to 60 seconds.' });
+  const row = { cat, title, date, from: gsxTime(b.from), to: gsxTime(b.to), place: gsxStr(b.place, 60), repeat: ['weekly', 'monthly'].includes(b.repeat) ? b.repeat : '', remind: b.remind !== false, by: req.user.id, at: now() };
+  if (voice) { row.voice = voice; row.dur = Math.max(0, Math.min(60, Math.round(Number(b.dur) || 0))); }
+  let ev; if (old) { if (voice && old.voice) deleteChatFile(old.voice.id).catch?.(() => {}); if (old.date !== row.date || old.repeat !== row.repeat || old.from !== row.from) old.told = {}; Object.assign(old, row); ev = old; }
+  else { ev = { id: newId(), t: 'ev', pid: p.id, ...row, told: {}, createdAt: now() }; gsxIt().push(ev); }
+  save(); gsxRemindTick(); res.json(gsxEvView(ev));
+});
+app.post('/api/gsx/cal/:id/remove', auth, (req, res) => {
+  const p = gsxGate(req, res, 'cal'); if (!p) return;
+  const ev = gsxIt().find((x) => x.t === 'ev' && x.id === req.params.id && x.pid === p.id); if (!ev || !gsxCanEdit(req.user, p)) return res.status(404).json({ error: 'Not found.' });
+  ev.removed = now(); if (ev.voice) { deleteChatFile(ev.voice.id).catch?.(() => {}); delete ev.voice; } save(); res.json({ ok: true });
+});
+const gsxVSig = (vid) => crypto.createHmac('sha256', JWT_SECRET).update('gsxv:' + vid).digest('hex').slice(0, 32);
+app.get('/api/gs/xv/:vid', (req, res) => { // the recorded voice of a calendar event, for the phone's alert player (signed link)
+  const vid = String(req.params.vid || ''), sig = String(req.query.s || '');
+  if (!sig || sig.length !== 32 || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(gsxVSig(vid)))) return res.status(404).end();
+  const ev = gsxIt().find((x) => x.t === 'ev' && x.voice && x.voice.id === vid && !x.removed); if (!ev) return res.status(404).end();
+  const f = ev.voice; res.setHeader('Content-Type', f.mime); res.setHeader('Content-Length', f.size); res.setHeader('Cache-Control', 'private, max-age=86400');
+  const st = chatFileStream(f.id, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
+});
+const gsxTeDate = (d) => { const M = ['జనవరి', 'ఫిబ్రవరి', 'మార్చి', 'ఏప్రిల్', 'మే', 'జూన్', 'జూలై', 'ఆగస్టు', 'సెప్టెంబర్', 'అక్టోబర్', 'నవంబర్', 'డిసెంబర్']; return +d.slice(8, 10) + ' ' + M[+d.slice(5, 7) - 1]; };
+const gsxTeTime = (hm) => { if (!hm) return ''; const h = +hm.slice(0, 2), m = +hm.slice(3, 5), part = h < 12 ? 'ఉదయం' : h < 16 ? 'మధ్యాహ్నం' : h < 19 ? 'సాయంత్రం' : 'రాత్రి', h12 = h % 12 || 12; return part + ' ' + h12 + (m ? ' గంటల ' + m + ' నిమిషాలకు' : ' గంటలకు'); };
+function gsxRemSay(p, ev, day, when) {
+  const c = GSX_EV_CATS[ev.cat] || GSX_EV_CATS.other, title = ev.title && ev.title !== c[1] ? ev.title : c[1];
+  const say = p.name + ' గ్రామ పంచాయతీ నుండి గుర్తు చేస్తున్నాం. ' + (when === 'tomorrow' ? 'రేపు' : 'ఈ రోజు') + ', ' + gsxTeDate(day) + ', ' + title + '. ' + (ev.from ? gsxTeTime(ev.from) + '. ' : '') + (ev.place ? 'స్థలం: ' + ev.place + '. ' : '') + (ev.voice ? 'ఇప్పుడు వారి మాట వినండి.' : '');
+  const sayEn = 'Reminder from ' + p.name + ' panchayat. ' + (when === 'tomorrow' ? 'Tomorrow' : 'Today') + ': ' + c[2] + (ev.from ? ' at ' + ev.from : '') + '.';
+  return { say, sayEn, title: '📅 ' + (when === 'tomorrow' ? 'రేపు' : 'ఈ రోజు') + ' · ' + c[0] + ' ' + title, body: [ev.from ? '⏰ ' + ev.from + (ev.to ? '–' + ev.to : '') : '', ev.place ? '📍 ' + ev.place : '', p.name].filter(Boolean).join(' · ') };
+}
+function gsxRemSend(p, ev, day, when) {
+  const r = gsxRemSay(p, ev, day, when), audio = ev.voice ? PUB() + '/api/gs/xv/' + ev.voice.id + '?s=' + gsxVSig(ev.voice.id) : '';
+  const list = gsBcAudience(p).map((id) => userById(id)).filter(Boolean); let i = 0; ev.sent = (ev.sent || 0);
+  const step = () => {
+    for (const u of list.slice(i, i + 40)) {
+      const quiet = u.voiceAlerts === false || u.gsCalVoice === false;
+      io.to('user:' + u.id).emit('gsx:remind', { id: ev.id, day, title: r.title, body: r.body, say: quiet ? '' : r.say, sayEn: quiet ? '' : r.sayEn });
+      if (!hasPush(u)) continue; ev.sent++;
+      if (quiet) pushTo(u, { type: 'msg', title: r.title, body: r.body, tag: 'gsxev-' + ev.id, url: '/?gscal=' + day }).catch(() => {});
+      else pushTo(u, { type: 'order_alert', kind: 'gsbc', title: r.title, body: r.body, tag: 'gsxev-' + ev.id, url: '/?gscal=' + day, say: r.say, sayEn: r.sayEn, lang: 'te', audio }, { urgency: 'high', ttl: 4 * 3600 }).catch(() => {});
+    }
+    i += 40; if (i < list.length) setTimeout(step, 250); else save();
+  };
+  step();
+}
+function gsxRemindTick() { // evening before (6–9 pm), or the same morning (6:30 am till 30 min before it starts) if it was added late
+  try {
+    const t = now(), today = gsxYmd(t), tom = gsxAddD(today, 1), hm = gsxHM(t); let ch = false;
+    for (const ev of gsxIt()) {
+      if (ev.t !== 'ev' || ev.removed || ev.remind === false) continue; const p = gsP(ev.pid); if (!p || p.status !== 'approved' || !gsxOn(p, 'cal')) continue;
+      ev.told = ev.told || {};
+      for (const day of gsxEvDates(ev, today, tom)) {
+        if (ev.told[day]) continue;
+        const start = ev.from || '10:00', lateOk = gsxAddD(today, 0) === day && hm >= '06:30' && hm <= (() => { const m = +start.slice(0, 2) * 60 + +start.slice(3, 5) - 30; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); })();
+        const eveOk = day === tom && hm >= '18:00' && hm < '21:00';
+        if (!eveOk && !lateOk) continue;
+        ev.told[day] = t; ch = true; gsxRemSend(p, ev, day, eveOk ? 'tomorrow' : 'today');
+      }
+      const ks = Object.keys(ev.told); if (ks.length > 30) for (const k of ks.sort().slice(0, ks.length - 30)) delete ev.told[k];
+    }
+    if (ch) save();
+  } catch (e) { console.error('[gsx remind]', e.message); }
+}
+setInterval(gsxRemindTick, 5 * 60000).unref?.();
+// ---------- 🏗️ development works ----------
+const GSX_WORK_KINDS = { road: '🛣️', drain: '🚰', water: '💧', light: '💡', building: '🏫', toilet: '🚻', tree: '🌳', other: '🏗️' };
+function gsxWorkView(w, u, full) {
+  const v = { id: w.id, title: w.title, kind: w.kind, e: GSX_WORK_KINDS[w.kind] || '🏗️', budget: w.budget || 0, spent: w.spent || 0, fund: w.fund || '', due: w.due || '', pct: w.pct || 0, status: w.status || 'plan', ward: w.ward || '',
+    photos: (w.photos || []).slice(-12).map((f) => ({ id: f.id, mime: f.mime, at: f.at })), first: gsxFile((w.photos || [])[0]), last: gsxFile((w.photos || []).slice(-1)[0]), likes: (w.likes || []).length, liked: !!(u && (w.likes || []).includes(u.id)),
+    comments: (w.comments || []).filter((c) => !c.removed).length, updatedAt: w.updatedAt || w.createdAt, createdAt: w.createdAt };
+  if (full) { v.updates = (w.updates || []).slice(-30).reverse().map((x) => ({ at: x.at, pct: x.pct, spent: x.spent, note: x.note || '', voice: gsxFile(x.voice), dur: x.dur || 0, photos: x.photos || 0 }));
+    v.commentList = (w.comments || []).filter((c) => !c.removed).slice(-60).reverse().map((c) => ({ id: c.id, name: gsxName(c.by), text: c.text, at: c.at, mine: !!(u && c.by === u.id) })); }
+  return v;
+}
+app.get('/api/gsx/works', auth, (req, res) => {
+  const p = gsxGate(req, res, 'work'); if (!p) return;
+  const all = gsxIt().filter((x) => x.t === 'work' && x.pid === p.id && !x.removed), fy = (() => { const d = gsxYmd(now()); const y = +d.slice(0, 4) - (+d.slice(5, 7) < 4 ? 1 : 0); return Date.parse(y + '-04-01T00:00:00+05:30'); })();
+  const ord = { work: 0, plan: 1, done: 2 };
+  res.json({ canEdit: gsxCanEdit(req.user, p), sum: { budget: all.filter((w) => w.createdAt >= fy || w.status !== 'done').reduce((a, w) => a + (w.budget || 0), 0), done: all.filter((w) => w.status === 'done').length, working: all.filter((w) => w.status === 'work').length, plan: all.filter((w) => w.status === 'plan').length },
+    list: all.sort((a, b) => (ord[a.status] - ord[b.status]) || (b.updatedAt || b.createdAt) - (a.updatedAt || a.createdAt)).slice(0, 100).map((w) => gsxWorkView(w, req.user)) });
+});
+app.get('/api/gsx/works/:id', auth, (req, res) => {
+  const p = gsxGate(req, res, 'work'); if (!p) return;
+  const w = gsxIt().find((x) => x.t === 'work' && x.id === req.params.id && x.pid === p.id && !x.removed); if (!w) return res.status(404).json({ error: 'Not found.' });
+  res.json({ ...gsxWorkView(w, req.user, true), canEdit: gsxCanEdit(req.user, p) });
+});
+const gsxMoney = (v) => Math.max(0, Math.min(1e10, Math.round(Number(String(v == null ? '' : v).replace(/[^\d.]/g, '')) || 0)));
+app.post('/api/gsx/works', auth, (req, res) => { // add / edit the work itself
+  const p = gsxGate(req, res, 'work'); if (!p) return;
+  if (!gsxCanEdit(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch or secretary can add works.' });
+  const b = req.body || {}, title = gsxStr(b.title, 80); if (title.length < 3) return res.status(400).json({ error: 'Write the name of the work.' });
+  const row = { title, kind: GSX_WORK_KINDS[b.kind] ? b.kind : 'other', budget: gsxMoney(b.budget), fund: gsxStr(b.fund, 60), due: gsxDay(b.due), status: ['plan', 'work', 'done'].includes(b.status) ? b.status : 'plan', ward: gsxStr(b.ward, 10), updatedAt: now() };
+  const old = b.id && gsxIt().find((x) => x.t === 'work' && x.id === String(b.id) && x.pid === p.id && !x.removed);
+  if (old) { Object.assign(old, row); if (row.status === 'done') old.pct = 100; save(); return res.json(gsxWorkView(old, req.user)); }
+  if (gsxIt().filter((x) => x.t === 'work' && x.pid === p.id && !x.removed).length >= 150) return res.status(400).json({ error: 'Too many works.' });
+  const w = { id: newId(), t: 'work', pid: p.id, ...row, pct: row.status === 'done' ? 100 : 0, spent: 0, photos: [], updates: [], likes: [], comments: [], by: req.user.id, createdAt: now() };
+  gsxIt().push(w); save(); res.json(gsxWorkView(w, req.user));
+});
+app.post('/api/gsx/works/:id/update', auth, (req, res) => { // progress + photos + money spent (+ tell the village)
+  const p = gsxGate(req, res, 'work'); if (!p) return;
+  if (!gsxCanEdit(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch or secretary can update works.' });
+  const w = gsxIt().find((x) => x.t === 'work' && x.id === req.params.id && x.pid === p.id && !x.removed); if (!w) return res.status(404).json({ error: 'Not found.' });
+  const b = req.body || {}, photos = (Array.isArray(b.photos) ? b.photos : []).slice(0, 6).map((id) => gsFileOk(id, req.user, ['image/'])).filter(Boolean);
+  const voice = b.voice ? gsFileOk(b.voice, req.user, ['audio/']) : null, pct = Math.max(0, Math.min(100, Math.round(Number(b.pct)))), note = gsxStr(b.note, 300);
+  if (isFinite(pct)) w.pct = pct; if (b.spent !== undefined && b.spent !== '') w.spent = gsxMoney(b.spent); if (b.due !== undefined) w.due = gsxDay(b.due) || w.due;
+  w.status = w.pct >= 100 ? 'done' : w.pct > 0 ? 'work' : w.status;
+  for (const f of photos) (w.photos = w.photos || []).push({ ...f, at: now() });
+  while ((w.photos || []).length > 24) { const old = w.photos.splice(1, 1)[0]; if (old) deleteChatFile(old.id).catch?.(() => {}); } // keep the first ("before") photo
+  (w.updates = w.updates || []).push({ at: now(), pct: w.pct, spent: w.spent || 0, note, photos: photos.length, ...(voice ? { voice, dur: Math.max(0, Math.min(60, Math.round(Number(b.dur) || 0))) } : {}), by: req.user.id });
+  if (w.updates.length > 60) w.updates.splice(0, w.updates.length - 60);
+  w.updatedAt = now(); save();
+  let told = 0;
+  if (b.notify) { const h = gsIstHour(now()); if (h >= 7 && h < 21 && now() - (w.toldAt || 0) > 3600e3) { w.toldAt = now(); const title = (w.status === 'done' ? '✅ ' : '🏗️ ') + w.title + ' · ' + w.pct + '%', body = (note || (w.status === 'done' ? 'పని పూర్తయింది' : 'పని అప్‌డేట్')) + ' · ' + p.name;
+    for (const id of gsBcAudience(p)) { const x = userById(id); if (!x || x.id === req.user.id) continue; io.to('user:' + x.id).emit('gsx:work', { id: w.id }); if (hasPush(x)) { told++; pushTo(x, { type: 'msg', title, body, tag: 'gsxw-' + w.id, url: '/?gswork=' + w.id }).catch(() => {}); } } save(); } }
+  res.json({ ...gsxWorkView(w, req.user, true), told });
+});
+app.post('/api/gsx/works/:id/like', auth, (req, res) => {
+  const p = gsxGate(req, res, 'work'); if (!p) return;
+  const w = gsxIt().find((x) => x.t === 'work' && x.id === req.params.id && x.pid === p.id && !x.removed); if (!w) return res.status(404).json({ error: 'Not found.' });
+  w.likes = w.likes || []; const i = w.likes.indexOf(req.user.id); if (i >= 0) w.likes.splice(i, 1); else w.likes.push(req.user.id); save();
+  res.json({ likes: w.likes.length, liked: i < 0 });
+});
+app.post('/api/gsx/works/:id/comment', auth, (req, res) => {
+  const p = gsxGate(req, res, 'work'); if (!p) return;
+  const w = gsxIt().find((x) => x.t === 'work' && x.id === req.params.id && x.pid === p.id && !x.removed); if (!w) return res.status(404).json({ error: 'Not found.' });
+  const text = gsxStr(req.body?.text, 300); if (text.length < 2) return res.status(400).json({ error: 'Write a few words.' });
+  const day = gsxIt().filter((x) => x.t === 'work' && x.pid === p.id).reduce((a, x) => a + (x.comments || []).filter((c) => c.by === req.user.id && now() - c.at < 864e5).length, 0);
+  if (day >= 10) return res.status(429).json({ error: 'Up to 10 comments a day.' });
+  (w.comments = w.comments || []).push({ id: newId(), by: req.user.id, text, at: now() }); if (w.comments.length > 300) w.comments.splice(0, w.comments.length - 300);
+  save(); res.json(gsxWorkView(w, req.user, true));
+});
+app.post('/api/gsx/works/:id/comment/:cid/remove', auth, (req, res) => {
+  const p = gsxGate(req, res, 'work'); if (!p) return;
+  const w = gsxIt().find((x) => x.t === 'work' && x.id === req.params.id && x.pid === p.id && !x.removed), c = w && (w.comments || []).find((x) => x.id === req.params.cid);
+  if (!c || !(c.by === req.user.id || gsxCanEdit(req.user, p))) return res.status(404).json({ error: 'Not found.' });
+  c.removed = now(); save(); res.json(gsxWorkView(w, req.user, true));
+});
+app.post('/api/gsx/works/:id/remove', auth, (req, res) => {
+  const p = gsxGate(req, res, 'work'); if (!p) return;
+  const w = gsxIt().find((x) => x.t === 'work' && x.id === req.params.id && x.pid === p.id && !x.removed); if (!w || !gsxCanEdit(req.user, p)) return res.status(404).json({ error: 'Not found.' });
+  w.removed = now(); for (const f of [...(w.photos || []), ...(w.updates || []).map((x) => x.voice)].filter(Boolean)) deleteChatFile(f.id).catch?.(() => {}); w.photos = []; save(); res.json({ ok: true });
+});
+// ---------- 🗳️ village polls: one person one vote, nobody (not even the sarpanch) sees who voted what ----------
+const gsxPollShut = (x) => !!x.closedAt || now() > x.ends;
+function gsxPollView(x, u, canEdit) {
+  const votes = x.votes || {}, n = Object.keys(votes).length, mine = u ? votes[u.id] : undefined, shut = gsxPollShut(x);
+  const counts = x.opts.map((_, i) => Object.values(votes).filter((v) => v === i).length), show = shut || canEdit || (x.showRes !== false && mine !== undefined);
+  return { id: x.id, q: x.q, opts: x.opts, ends: x.ends, shut, closedAt: x.closedAt || 0, by: x.byName || '', voice: gsxFile(x.voice), dur: x.dur || 0, total: n, mine: mine === undefined ? -1 : mine, counts: show ? counts : null, showRes: x.showRes !== false, decision: x.decision || '', createdAt: x.createdAt };
+}
+app.get('/api/gsx/polls', auth, (req, res) => {
+  const p = gsxGate(req, res, 'poll'); if (!p) return; const ce = gsxCanEdit(req.user, p);
+  const all = gsxIt().filter((x) => x.t === 'poll' && x.pid === p.id && !x.removed).sort((a, b) => b.createdAt - a.createdAt);
+  res.json({ canEdit: ce, people: gsBcAudience(p).length, active: all.filter((x) => !gsxPollShut(x)).map((x) => gsxPollView(x, req.user, ce)), closed: all.filter(gsxPollShut).slice(0, 15).map((x) => gsxPollView(x, req.user, ce)) });
+});
+app.post('/api/gsx/polls', auth, (req, res) => {
+  const p = gsxGate(req, res, 'poll'); if (!p) return;
+  if (!gsxCanEdit(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch or secretary can ask the village.' });
+  const b = req.body || {}, q = gsxStr(b.q, 140), opts = (Array.isArray(b.opts) ? b.opts : []).map((o) => gsxStr(o, 60)).filter(Boolean).slice(0, 6);
+  if (q.length < 5) return res.status(400).json({ error: 'Write the question.' });
+  if (opts.length < 2 || new Set(opts).size !== opts.length) return res.status(400).json({ error: 'Give 2 to 6 different answers.' });
+  const live = gsxIt().filter((x) => x.t === 'poll' && x.pid === p.id && !x.removed && !gsxPollShut(x)).length; if (live >= 3) return res.status(400).json({ error: 'Up to 3 questions at a time. Close one first.' });
+  if (gsxIt().filter((x) => x.t === 'poll' && x.pid === p.id && now() - x.createdAt < 7 * 864e5).length >= 6) return res.status(429).json({ error: 'Up to 6 questions a week.' });
+  const days = [1, 3, 7].includes(Number(b.days)) ? Number(b.days) : 3, voice = b.voice ? gsFileOk(b.voice, req.user, ['audio/']) : null;
+  const sp = p.spName && GS_HEAD.includes((gsMember(req.user, p) || {}).role) ? p.spName : req.user.name || '';
+  const x = { id: newId(), t: 'poll', pid: p.id, q, opts, votes: {}, ends: now() + days * 864e5, showRes: b.showRes !== false, by: req.user.id, byName: sp, ...(voice ? { voice, dur: Math.max(0, Math.min(60, Math.round(Number(b.dur) || 0))) } : {}), createdAt: now() };
+  gsxIt().push(x); save();
+  const h = gsIstHour(now());
+  if (h >= 7 && h < 21) for (const id of gsBcAudience(p)) { const u = userById(id); if (!u || u.id === req.user.id) continue; io.to('user:' + u.id).emit('gsx:poll', { id: x.id }); if (hasPush(u)) pushTo(u, { type: 'msg', title: '🗳️ ' + 'ఓటు వేయండి' + ' · ' + p.name, body: q, tag: 'gsxp-' + x.id, url: '/?gspoll=' + x.id }).catch(() => {}); }
+  res.json(gsxPollView(x, req.user, true));
+});
+app.post('/api/gsx/polls/:id/vote', auth, (req, res) => {
+  const p = gsxGate(req, res, 'poll'); if (!p) return;
+  const x = gsxIt().find((y) => y.t === 'poll' && y.id === req.params.id && y.pid === p.id && !y.removed); if (!x) return res.status(404).json({ error: 'Not found.' });
+  if (!gsxSees(req.user, p)) return res.status(403).json({ error: 'Only the people of this village can vote.' });
+  if (gsxPollShut(x)) return res.status(400).json({ error: 'Voting is closed.' });
+  const i = Number(req.body?.i); if (!Number.isInteger(i) || i < 0 || i >= x.opts.length) return res.status(400).json({ error: 'Choose an answer.' });
+  x.votes = x.votes || {}; if (x.votes[req.user.id] !== undefined) return res.status(409).json({ error: 'You already voted.' });
+  x.votes[req.user.id] = i; save(); res.json(gsxPollView(x, req.user, gsxCanEdit(req.user, p)));
+});
+app.post('/api/gsx/polls/:id/close', auth, (req, res) => {
+  const p = gsxGate(req, res, 'poll'); if (!p) return;
+  const x = gsxIt().find((y) => y.t === 'poll' && y.id === req.params.id && y.pid === p.id && !y.removed); if (!x || !gsxCanEdit(req.user, p)) return res.status(404).json({ error: 'Not found.' });
+  if (!x.closedAt && now() < x.ends) x.closedAt = now(); if (req.body && req.body.decision !== undefined) x.decision = gsxStr(req.body.decision, 160); save(); res.json(gsxPollView(x, req.user, true));
+});
+app.post('/api/gsx/polls/:id/remove', auth, (req, res) => {
+  const p = gsxGate(req, res, 'poll'); if (!p) return;
+  const x = gsxIt().find((y) => y.t === 'poll' && y.id === req.params.id && y.pid === p.id); if (!x || !gsxCanEdit(req.user, p)) return res.status(404).json({ error: 'Not found.' });
+  x.removed = now(); if (x.voice) { deleteChatFile(x.voice.id).catch?.(() => {}); delete x.voice; } save(); res.json({ ok: true });
+});
+// ---------- 👍 "me too" + village issue map: only complaints the person chose to show the village (never their name, photo or voice) ----------
+const gsxNear = (a, b) => (a && b ? gsKm(a, b) : 99);
+function gsxIssue(c, u) {
+  const k = GS_CATS[c.cat] || GS_CATS.other;
+  return { id: c.id, cat: c.cat, e: k[0], te: k[1], en: k[2], text: String(c.text || '').slice(0, 140), status: c.status, ward: c.ward || '', at: c.createdAt, plus: (c.plus || []).length, plusMe: !!(u && (c.plus || []).includes(u.id)), mine: !!(u && c.userId === u.id), rating: c.rating || null,
+    loc: c.loc ? { lat: Math.round(c.loc.lat * 1000) / 1000, lng: Math.round(c.loc.lng * 1000) / 1000 } : null }; // ~100 m, not the house
+}
+app.get('/api/gsx/issues', auth, (req, res) => {
+  const p = gsxGate(req, res, 'plus'); if (!p) return;
+  const t = now(), list = db.gsComplaints.filter((c) => c.pid === p.id && c.pub && (c.status !== 'solved' || t - (c.updatedAt || c.createdAt) < 14 * 864e5));
+  res.json({ list: list.sort((a, b) => ((a.status === 'solved') - (b.status === 'solved')) || (b.plus || []).length - (a.plus || []).length || b.createdAt - a.createdAt).slice(0, 150).map((c) => gsxIssue(c, req.user)) });
+});
+app.get('/api/gsx/similar', auth, (req, res) => { // while writing a new complaint: "is it this one?"
+  const p = gsxGate(req, res, 'plus'); if (!p) return;
+  const cat = String(req.query.cat || ''), lat = Number(req.query.lat), lng = Number(req.query.lng), here = isFinite(lat) && isFinite(lng) && (lat || lng) ? { lat, lng } : null;
+  const list = db.gsComplaints.filter((c) => c.pid === p.id && c.pub && c.cat === cat && c.status !== 'solved' && c.userId !== req.user.id && now() - c.createdAt < 60 * 864e5 && (!here || !c.loc || gsxNear(here, c.loc) <= 0.4));
+  res.json({ list: list.sort((a, b) => gsxNear(here, a.loc) - gsxNear(here, b.loc) || (b.plus || []).length - (a.plus || []).length).slice(0, 5).map((c) => gsxIssue(c, req.user)) });
+});
+app.post('/api/gsx/plus/:cid', auth, (req, res) => {
+  const p = gsxGate(req, res, 'plus'); if (!p) return;
+  const c = db.gsComplaints.find((x) => x.id === req.params.cid && x.pid === p.id && x.pub); if (!c) return res.status(404).json({ error: 'Not found.' });
+  if (!(req.user.gs && req.user.gs.pid === p.id) && !gsMember(req.user, p)) return res.status(403).json({ error: 'Only the people of this village.' });
+  if (c.userId === req.user.id) return res.status(400).json({ error: 'This is your own complaint.' });
+  if (c.status === 'solved') return res.status(400).json({ error: 'This one is already solved.' });
+  c.plus = c.plus || []; const i = c.plus.indexOf(req.user.id);
+  if (i >= 0) c.plus.splice(i, 1); else { c.plus.push(req.user.id); const n = c.plus.length; if ([5, 10, 25, 50, 100].includes(n)) { const team = gsTeamFor(p, c); for (const u of team) { io.to('user:' + u.id).emit('gsx:plus', { id: c.id, n }); pushTo(u, { type: 'msg', title: '👥 ' + n + ' మందికి ఇదే సమస్య · ' + c.ref, body: gsCatTe(c.cat) + (c.text ? ' · ' + c.text.slice(0, 60) : ''), tag: 'gs-' + c.id, url: '/?gs=' + c.id }).catch(() => {}); } } }
+  save(); res.json(gsxIssue(c, req.user));
+});
+app.get('/api/gsx/map', auth, (req, res) => { // the team: every open complaint with a place, exact, with "me too" counts
+  if (!gsOn(res)) return; const o = gsOfficial(req.user); if (!o) return res.status(403).json({ error: 'Only the panchayat team.' });
+  const list = db.gsComplaints.filter((c) => c.pid === o.p.id && c.status !== 'solved' && gsIsTeam(req.user, c));
+  res.json({ center: o.p.loc || null, list: list.map((c) => { const k = GS_CATS[c.cat] || GS_CATS.other; return { id: c.id, ref: c.ref, cat: c.cat, e: k[0], te: k[1], text: String(c.text || '').slice(0, 80), status: c.status, loc: c.loc || null, plus: (c.plus || []).length, over: gsOver(c), ward: c.ward || '' }; }) });
+});
+// ---------- files of works / events / polls (people of the village + the team) ----------
+app.get('/api/gs/xfile/:id', (req, res) => {
+  let viewer = null;
+  try { const h = req.headers.authorization || ''; viewer = findUserByToken(h.startsWith('Bearer ') ? h.slice(7) : String(req.query.t || '')); } catch { /* bad token */ }
+  if (!viewer) return res.status(401).end();
+  const id = String(req.params.id || ''); let f = null, it = null;
+  for (const x of gsxIt()) { if (x.removed || x.t === 'sos') continue; const fs = [x.voice, ...(x.photos || []), ...(x.updates || []).map((u) => u.voice)].filter(Boolean); const hit = fs.find((y) => y.id === id); if (hit) { f = hit; it = x; break; } }
+  if (!f || !gsxSees(viewer, gsP(it.pid))) return res.status(404).end();
+  let start = 0, end = f.size - 1, code = 200; const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+  if (r) { start = r[1] ? Number(r[1]) : 0; end = r[2] ? Math.min(Number(r[2]), f.size - 1) : f.size - 1; if (start > end) return res.status(416).end(); code = 206; res.setHeader('Content-Range', 'bytes ' + start + '-' + end + '/' + f.size); }
+  res.status(code); res.setHeader('Content-Type', f.mime); res.setHeader('Accept-Ranges', 'bytes'); res.setHeader('Content-Length', end - start + 1); res.setHeader('Cache-Control', 'private, max-age=86400');
+  const st = chatFileStream(id, start, end); st.on('error', () => res.destroy()); st.pipe(res);
+});
+// ---------- Maata admin: per-panchayat ticks, defaults, overview ----------
+app.get('/admin/api/gsx', adminAuth, (req, res) => {
+  const t = now(), d30 = t - 30 * 864e5, items = gsxIt();
+  const used = { dir: new Set(db.gsPanch.filter((p) => (p.dir || []).length).map((p) => p.id)), cal: new Set(items.filter((x) => x.t === 'ev' && x.createdAt > d30).map((x) => x.pid)), work: new Set(items.filter((x) => x.t === 'work' && (x.updatedAt || x.createdAt) > d30).map((x) => x.pid)), poll: new Set(items.filter((x) => x.t === 'poll' && x.createdAt > d30).map((x) => x.pid)), plus: new Set(db.gsComplaints.filter((c) => (c.plus || []).length && c.createdAt > d30).map((c) => c.pid)) };
+  const live = db.gsPanch.filter((p) => p.status === 'approved'), solvedAll = db.gsComplaints.filter((c) => c.status === 'solved').length;
+  res.json({ def: gsxCfg().def, feats: GSX_FEATS,
+    stats: { panch: live.length, pending: db.gsPanch.filter((p) => p.status === 'pending').length, people: db.users.filter((u) => u.gs && u.gs.pid && !u.deleted).length, complaints: db.gsComplaints.length, solvedPct: db.gsComplaints.length ? Math.round((solvedAll / db.gsComplaints.length) * 100) : 0,
+      sos30: items.filter((x) => x.t === 'sos' && x.createdAt > d30).length, usage: Object.fromEntries(GSX_FEATS.map((k) => [k, { on: live.filter((p) => gsxOn(p, k)).length, used: used[k].size }])) },
+    panch: live.map((p) => ({ id: p.id, name: p.name, mandal: p.mandal || '', district: p.district || '', kind: p.kind || 'village', ward: p.ward || '', people: db.users.filter((u) => u.gs && u.gs.pid === p.id).length, feats: gsxFeats(p), own: p.feats || {} })).sort((a, b) => b.people - a.people) });
+});
+app.post('/admin/api/gsx/def', adminAuth, (req, res) => {
+  const c = gsxCfg(), b = req.body || {}; for (const k of GSX_FEATS) if (typeof b[k] === 'boolean') c.def[k] = b[k];
+  save(); try { audit('admin', 'gsx-defaults', JSON.stringify(c.def)); } catch { /* optional */ } res.json({ def: c.def });
+});
+app.post('/admin/api/gsx/panch/:id', adminAuth, (req, res) => {
+  const p = gsP(req.params.id); if (!p) return res.status(404).json({ error: 'Not found.' });
+  const b = req.body || {}; p.feats = p.feats || {};
+  for (const k of GSX_FEATS) { if (b[k] === null) delete p.feats[k]; else if (typeof b[k] === 'boolean') p.feats[k] = b[k]; }
+  save(); try { audit('admin', 'gsx-panch', p.name, JSON.stringify(p.feats)); } catch { /* optional */ } res.json({ feats: gsxFeats(p), own: p.feats });
+});
 // Maata admin: every announcement, reported ones first; remove
 app.get('/admin/api/gs/bc', adminAuth, (req, res) => {
   res.json(db.gsBc.slice().sort((a, b) => ((b.reports || []).length - (a.reports || []).length) || b.createdAt - a.createdAt).slice(0, 300).map((x) => {
