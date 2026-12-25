@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 528;
+const MAATA_VERSION = 529;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -5726,7 +5726,7 @@ function gsxEvDates(ev, from, to) { // occurrence days of one event between from
     return out; }
   return out;
 }
-function gsxEvView(ev, day) { const c = GSX_EV_CATS[ev.cat] || GSX_EV_CATS.other; return { id: ev.id, day: day || ev.date, date: ev.date, cat: ev.cat, e: c[0], te: c[1], en: c[2], title: ev.title || '', from: ev.from || '', to: ev.to || '', place: ev.place || '', repeat: ev.repeat || '', remind: ev.remind !== false, voice: gsxFile(ev.voice), dur: ev.dur || 0 }; }
+function gsxEvView(ev, day) { const c = GSX_EV_CATS[ev.cat] || GSX_EV_CATS.other; return { id: ev.id, day: day || ev.date, date: ev.date, cat: ev.cat, e: c[0], te: c[1], en: c[2], title: ev.title || '', from: ev.from || '', to: ev.to || '', place: ev.place || '', repeat: ev.repeat || '', remind: ev.remind !== false, voice: gsxFile(ev.voice), dur: ev.dur || 0, last: ev.last ? { at: ev.last.at, n: ev.last.n, when: ev.last.when } : null }; }
 function gsxOccur(p, from, to) { const out = []; for (const ev of gsxIt()) { if (ev.t !== 'ev' || ev.pid !== p.id || ev.removed) continue; for (const d of gsxEvDates(ev, from, to)) out.push(gsxEvView(ev, d)); } return out.sort((a, b) => (a.day + (a.from || '99')).localeCompare(b.day + (b.from || '99'))); }
 app.get('/api/gsx/cal', auth, (req, res) => {
   const p = gsxGate(req, res, 'cal'); if (!p) return;
@@ -5769,20 +5769,21 @@ app.get('/api/gs/xv/:vid', (req, res) => { // the recorded voice of a calendar e
 });
 const gsxTeDate = (d) => { const M = ['జనవరి', 'ఫిబ్రవరి', 'మార్చి', 'ఏప్రిల్', 'మే', 'జూన్', 'జూలై', 'ఆగస్టు', 'సెప్టెంబర్', 'అక్టోబర్', 'నవంబర్', 'డిసెంబర్']; return +d.slice(8, 10) + ' ' + M[+d.slice(5, 7) - 1]; };
 const gsxTeTime = (hm) => { if (!hm) return ''; const h = +hm.slice(0, 2), m = +hm.slice(3, 5), part = h < 12 ? 'ఉదయం' : h < 16 ? 'మధ్యాహ్నం' : h < 19 ? 'సాయంత్రం' : 'రాత్రి', h12 = h % 12 || 12; return part + ' ' + h12 + (m ? ' గంటల ' + m + ' నిమిషాలకు' : ' గంటలకు'); };
-function gsxRemSay(p, ev, day, when) {
+function gsxRemSay(p, ev, day, when, mins) {
   const c = GSX_EV_CATS[ev.cat] || GSX_EV_CATS.other, title = ev.title && ev.title !== c[1] ? ev.title : c[1];
-  const say = p.name + ' గ్రామ పంచాయతీ నుండి గుర్తు చేస్తున్నాం. ' + (when === 'tomorrow' ? 'రేపు' : 'ఈ రోజు') + ', ' + gsxTeDate(day) + ', ' + title + '. ' + (ev.from ? gsxTeTime(ev.from) + '. ' : '') + (ev.place ? 'స్థలం: ' + ev.place + '. ' : '') + (ev.voice ? 'ఇప్పుడు వారి మాట వినండి.' : '');
-  const sayEn = 'Reminder from ' + p.name + ' panchayat. ' + (when === 'tomorrow' ? 'Tomorrow' : 'Today') + ': ' + c[2] + (ev.from ? ' at ' + ev.from : '') + '.';
-  return { say, sayEn, title: '📅 ' + (when === 'tomorrow' ? 'రేపు' : 'ఈ రోజు') + ' · ' + c[0] + ' ' + title, body: [ev.from ? '⏰ ' + ev.from + (ev.to ? '–' + ev.to : '') : '', ev.place ? '📍 ' + ev.place : '', p.name].filter(Boolean).join(' · ') };
+  const whenTe = when === 'tomorrow' ? 'రేపు' : when === 'soon' ? 'ఇంకో ' + mins + ' నిమిషాల్లో' : when === 'date' ? gsxTeDate(day) + ' న' : 'ఈ రోజు', whenEn = when === 'tomorrow' ? 'Tomorrow' : when === 'soon' ? 'In ' + mins + ' minutes' : when === 'date' ? day : 'Today';
+  const say = p.name + ' గ్రామ పంచాయతీ నుండి గుర్తు చేస్తున్నాం. ' + whenTe + ', ' + (when === 'date' ? '' : gsxTeDate(day) + ', ') + title + '. ' + (ev.from ? gsxTeTime(ev.from) + '. ' : '') + (ev.place ? 'స్థలం: ' + ev.place + '. ' : '') + (ev.voice ? 'ఇప్పుడు వారి మాట వినండి.' : '');
+  const sayEn = 'Reminder from ' + p.name + ' panchayat. ' + whenEn + ': ' + c[2] + (ev.from ? ' at ' + ev.from : '') + '.';
+  return { say, sayEn, title: (when === 'soon' ? '⏰ ' : '📅 ') + whenTe + ' · ' + c[0] + ' ' + title, body: [ev.from ? '⏰ ' + ev.from + (ev.to ? '–' + ev.to : '') : '', ev.place ? '📍 ' + ev.place : '', p.name].filter(Boolean).join(' · ') };
 }
-function gsxRemSend(p, ev, day, when) {
-  const r = gsxRemSay(p, ev, day, when), audio = ev.voice ? PUB() + '/api/gs/xv/' + ev.voice.id + '?s=' + gsxVSig(ev.voice.id) : '';
-  const list = gsBcAudience(p).map((id) => userById(id)).filter(Boolean); let i = 0; ev.sent = (ev.sent || 0);
+function gsxRemSend(p, ev, day, when, mins) {
+  const r = gsxRemSay(p, ev, day, when, mins), audio = ev.voice ? PUB() + '/api/gs/xv/' + ev.voice.id + '?s=' + gsxVSig(ev.voice.id) : '';
+  const list = gsBcAudience(p).map((id) => userById(id)).filter(Boolean); let i = 0; ev.sent = (ev.sent || 0); const last = (ev.last = { at: now(), n: 0, day, when });
   const step = () => {
     for (const u of list.slice(i, i + 40)) {
       const quiet = u.voiceAlerts === false || u.gsCalVoice === false;
       io.to('user:' + u.id).emit('gsx:remind', { id: ev.id, day, title: r.title, body: r.body, say: quiet ? '' : r.say, sayEn: quiet ? '' : r.sayEn });
-      if (!hasPush(u)) continue; ev.sent++;
+      if (!hasPush(u)) continue; ev.sent++; last.n++;
       if (quiet) pushTo(u, { type: 'msg', title: r.title, body: r.body, tag: 'gsxev-' + ev.id, url: '/?gscal=' + day }).catch(() => {});
       else pushTo(u, { type: 'order_alert', kind: 'gsbc', title: r.title, body: r.body, tag: 'gsxev-' + ev.id, url: '/?gscal=' + day, say: r.say, sayEn: r.sayEn, lang: 'te', audio }, { urgency: 'high', ttl: 4 * 3600 }).catch(() => {});
     }
@@ -5790,25 +5791,38 @@ function gsxRemSend(p, ev, day, when) {
   };
   step();
 }
-function gsxRemindTick() { // evening before (6–9 pm), or the same morning (6:30 am till 30 min before it starts) if it was added late
+const gsxMin = (hm) => +String(hm).slice(0, 2) * 60 + +String(hm).slice(3, 5);
+function gsxRemindTick() { // v529 ① evening before 6–9:30 pm ② on the day from 6:30 am, if not told yet, till it starts (so an event added late still goes out at once) ③ 30 minutes before it starts
   try {
-    const t = now(), today = gsxYmd(t), tom = gsxAddD(today, 1), hm = gsxHM(t); let ch = false;
+    const t = now(), today = gsxYmd(t), tom = gsxAddD(today, 1), nowM = gsxMin(gsxHM(t)); let ch = false;
     for (const ev of gsxIt()) {
       if (ev.t !== 'ev' || ev.removed || ev.remind === false) continue; const p = gsP(ev.pid); if (!p || p.status !== 'approved' || !gsxOn(p, 'cal')) continue;
       ev.told = ev.told || {};
       for (const day of gsxEvDates(ev, today, tom)) {
-        if (ev.told[day]) continue;
-        const start = ev.from || '10:00', lateOk = gsxAddD(today, 0) === day && hm >= '06:30' && hm <= (() => { const m = +start.slice(0, 2) * 60 + +start.slice(3, 5) - 30; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); })();
-        const eveOk = day === tom && hm >= '18:00' && hm < '21:00';
-        if (!eveOk && !lateOk) continue;
-        ev.told[day] = t; ch = true; gsxRemSend(p, ev, day, eveOk ? 'tomorrow' : 'today');
+        if (day === tom) { if (!ev.told[day] && nowM >= 18 * 60 && nowM < 21 * 60 + 30) { ev.told[day] = t; ch = true; gsxRemSend(p, ev, day, 'tomorrow'); } continue; }
+        const st = ev.from ? gsxMin(ev.from) : null;
+        if (!ev.told[day] && nowM >= 6 * 60 + 30 && nowM < 22 * 60 && (st === null || nowM < st)) { ev.told[day] = t; ch = true; gsxRemSend(p, ev, day, 'today'); }
+        if (st !== null && !ev.told[day + '@'] && nowM >= st - 30 && nowM < st && nowM >= 6 * 60 && nowM < 22 * 60 + 30) { ev.told[day + '@'] = t; ch = true; if (t - (ev.told[day] || 0) > 45 * 60e3) gsxRemSend(p, ev, day, 'soon', st - nowM); }
       }
-      const ks = Object.keys(ev.told); if (ks.length > 30) for (const k of ks.sort().slice(0, ks.length - 30)) delete ev.told[k];
+      const ks = Object.keys(ev.told); if (ks.length > 40) for (const k of ks.sort().slice(0, ks.length - 40)) delete ev.told[k];
     }
     if (ch) save();
   } catch (e) { console.error('[gsx remind]', e.message); }
 }
-setInterval(gsxRemindTick, 5 * 60000).unref?.();
+setInterval(gsxRemindTick, 60000).unref?.(); setTimeout(gsxRemindTick, 20000); // every minute, and right after the server wakes up
+function gsxNeedAwake() { // an event with a reminder in the next 2 days → keep the free server awake so the reminder is not missed
+  const today = gsxYmd(now()), end = gsxAddD(today, 2);
+  return gsxIt().some((ev) => ev.t === 'ev' && !ev.removed && ev.remind !== false && (() => { const p = gsP(ev.pid); return p && p.status === 'approved' && gsxOn(p, 'cal'); })() && gsxEvDates(ev, today, end).length);
+}
+app.post('/api/gsx/cal/:id/remind', auth, (req, res) => { // the sarpanch: "remind everyone now"
+  const p = gsxGate(req, res, 'cal'); if (!p) return; if (!gsxCanEdit(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch or secretary.' });
+  const ev = gsxIt().find((x) => x.t === 'ev' && x.id === req.params.id && x.pid === p.id && !x.removed); if (!ev) return res.status(404).json({ error: 'Not found.' });
+  const nowM = gsxMin(gsxHM(now())); if (nowM < 6 * 60 || nowM >= 22 * 60) return res.status(400).json({ error: 'Not at night (10 pm – 6 am).' });
+  if (ev.last && now() - ev.last.at < 30 * 60e3) return res.status(429).json({ error: 'A reminder went less than 30 minutes ago.' });
+  const today = gsxYmd(now()), day = gsxEvDates(ev, today, gsxAddD(today, 120))[0]; if (!day) return res.status(400).json({ error: 'This event is over.' });
+  gsxRemSend(p, ev, day, day === today ? 'today' : day === gsxAddD(today, 1) ? 'tomorrow' : 'date');
+  res.json({ ok: true, people: gsBcAudience(p).length, day });
+});
 // ---------- 🏗️ development works ----------
 const GSX_WORK_KINDS = { road: '🛣️', drain: '🚰', water: '💧', light: '💡', building: '🏫', toilet: '🚻', tree: '🌳', other: '🏗️' };
 function gsxWorkView(w, u, full) {
@@ -11070,7 +11084,7 @@ app.post('/api/jobs/me/announce-now', auth, (req, res) => { const w = jobWorker(
 // The server visits itself every 4 minutes so it stays awake (also for the 6 AM reminder) while workers want job alerts.
 const SELF_URL = (process.env.RENDER_EXTERNAL_URL || process.env.PUBLIC_URL || '').replace(/\/$/, '');
 app.get('/healthz', (req, res) => { res.setHeader('Cache-Control', 'no-store'); res.json({ ok: true, at: now() }); });
-setInterval(() => { if (!SELF_URL || !db.workers.some((w) => w.alerts !== false)) return; fetch(SELF_URL + '/healthz', { signal: AbortSignal.timeout(15000) }).catch(() => {}); }, 4 * 60000);
+setInterval(() => { if (!SELF_URL || !(db.workers.some((w) => w.alerts !== false) || gsxNeedAwake() /* v529 also while a village calendar reminder is due */)) return; fetch(SELF_URL + '/healthz', { signal: AbortSignal.timeout(15000) }).catch(() => {}); }, 4 * 60000);
 app.delete('/api/jobs/me/worker', auth, (req, res) => { const w = jobWorker(req.user.id), part = String(req.query.part || ''); if (w && (part === 'labour' || part === 'local')) { const P = jobParts(w); delete P[part]; if (P.labour || P.local) { jobSyncParts(w); save(); return res.json({ ok: true, left: true }); } } db.workers = db.workers.filter((x) => x.id !== req.user.id); save(); res.json({ ok: true }); });
 // 👷 workers near me (employers) — available today first
 app.get('/api/jobs/workers', auth, (req, res) => {
