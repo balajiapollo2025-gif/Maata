@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 529;
+const MAATA_VERSION = 530;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -5763,7 +5763,7 @@ const gsxVSig = (vid) => crypto.createHmac('sha256', JWT_SECRET).update('gsxv:' 
 app.get('/api/gs/xv/:vid', (req, res) => { // the recorded voice of a calendar event, for the phone's alert player (signed link)
   const vid = String(req.params.vid || ''), sig = String(req.query.s || '');
   if (!sig || sig.length !== 32 || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(gsxVSig(vid)))) return res.status(404).end();
-  const ev = gsxIt().find((x) => x.t === 'ev' && x.voice && x.voice.id === vid && !x.removed); if (!ev) return res.status(404).end();
+  const ev = gsxIt().find((x) => (x.t === 'ev' || x.t === 'poll') && x.voice && x.voice.id === vid && !x.removed); if (!ev) return res.status(404).end(); // v530 also a question's recorded voice
   const f = ev.voice; res.setHeader('Content-Type', f.mime); res.setHeader('Content-Length', f.size); res.setHeader('Cache-Control', 'private, max-age=86400');
   const st = chatFileStream(f.id, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
 });
@@ -5810,8 +5810,9 @@ function gsxRemindTick() { // v529 ① evening before 6–9:30 pm ② on the day
   } catch (e) { console.error('[gsx remind]', e.message); }
 }
 setInterval(gsxRemindTick, 60000).unref?.(); setTimeout(gsxRemindTick, 20000); // every minute, and right after the server wakes up
-function gsxNeedAwake() { // an event with a reminder in the next 2 days → keep the free server awake so the reminder is not missed
+function gsxNeedAwake() { // an event with a reminder in the next 2 days (or a question waiting for its 7 am voice) → keep the free server awake so it is not missed
   const today = gsxYmd(now()), end = gsxAddD(today, 2);
+  if (gsxIt().some((x) => x.t === 'poll' && !x.removed && !x.told && !gsxPollShut(x) && (x.tellAt || now() - x.createdAt < 3 * 864e5))) return true;
   return gsxIt().some((ev) => ev.t === 'ev' && !ev.removed && ev.remind !== false && (() => { const p = gsP(ev.pid); return p && p.status === 'approved' && gsxOn(p, 'cal'); })() && gsxEvDates(ev, today, end).length);
 }
 app.post('/api/gsx/cal/:id/remind', auth, (req, res) => { // the sarpanch: "remind everyone now"
@@ -5903,10 +5904,32 @@ app.post('/api/gsx/works/:id/remove', auth, (req, res) => {
 });
 // ---------- 🗳️ village polls: one person one vote, nobody (not even the sarpanch) sees who voted what ----------
 const gsxPollShut = (x) => !!x.closedAt || now() > x.ends;
+const gsxPollDay = () => { const h = gsIstHour(now()); return h >= 7 && h < 21; };
+function gsxPollTell(p, x, remind) { // 🔊 v530 the same phone voice path as announcements: ring + spoken question, even with Maata closed
+  const ans = x.opts.map((o, i) => (i + 1) + '. ' + o).join('. ');
+  const say = p.name + ' గ్రామ పంచాయతీ నుండి ' + (remind ? 'మళ్ళీ గుర్తు చేస్తున్నాం. మీరు ఇంకా ఓటు వేయలేదు. ' : 'మీ అభిప్రాయం అడుగుతున్నాం. ') + 'ప్రశ్న: ' + x.q + '. జవాబులు: ' + ans + '. Maata తెరిచి మీ ఓటు వేయండి.';
+  const sayEn = p.name + ' panchayat asks the village: ' + x.q + '. Open Maata and vote.';
+  const audio = x.voice ? PUB() + '/api/gs/xv/' + x.voice.id + '?s=' + gsxVSig(x.voice.id) : '';
+  const list = gsBcAudience(p).map(userById).filter((u) => u && u.id !== x.by && !(remind && (x.votes || {})[u.id] !== undefined));
+  const told = (x.told = { at: now(), n: 0, remind: !!remind }); delete x.tellAt; let i = 0;
+  const step = () => {
+    for (const u of list.slice(i, i + 40)) {
+      if (!hasPush(u)) continue; told.n++;
+      const title = '🗳️ ' + (remind ? 'ఇంకా ఓటు వేయలేదు' : 'ఓటు వేయండి') + ' · ' + p.name;
+      if (u.voiceAlerts === false) pushTo(u, { type: 'msg', title, body: x.q, tag: 'gsxp-' + x.id, url: '/?gspoll=' + x.id }).catch(() => {});
+      else pushTo(u, { type: 'order_alert', kind: 'gsbc', title, body: x.q, tag: 'gsxp-' + x.id, url: '/?gspoll=' + x.id, say, sayEn, lang: 'te', audio }, { urgency: 'high', ttl: 6 * 3600 }).catch(() => {});
+    }
+    i += 40; if (i < list.length) setTimeout(step, 250); else save();
+  };
+  step(); return list.length;
+}
+setInterval(() => { // a question asked at night (or before v530) → the voice goes at 7 am
+  try { if (!gsxPollDay()) return; for (const x of gsxIt()) { if (x.t !== 'poll' || x.removed || gsxPollShut(x) || x.told) continue; if (!x.tellAt && now() - x.createdAt > 3 * 864e5) continue; const p = gsP(x.pid); if (!p || p.status !== 'approved' || !gsxOn(p, 'poll')) continue; gsxPollTell(p, x, false); } } catch (e) { console.error('[poll tell]', e.message); }
+}, 60000).unref?.();
 function gsxPollView(x, u, canEdit) {
   const votes = x.votes || {}, n = Object.keys(votes).length, mine = u ? votes[u.id] : undefined, shut = gsxPollShut(x);
   const counts = x.opts.map((_, i) => Object.values(votes).filter((v) => v === i).length), show = shut || canEdit || (x.showRes !== false && mine !== undefined);
-  return { id: x.id, q: x.q, opts: x.opts, ends: x.ends, shut, closedAt: x.closedAt || 0, by: x.byName || '', voice: gsxFile(x.voice), dur: x.dur || 0, total: n, mine: mine === undefined ? -1 : mine, counts: show ? counts : null, showRes: x.showRes !== false, decision: x.decision || '', createdAt: x.createdAt };
+  return { id: x.id, q: x.q, opts: x.opts, ends: x.ends, shut, closedAt: x.closedAt || 0, by: x.byName || '', voice: gsxFile(x.voice), dur: x.dur || 0, total: n, mine: mine === undefined ? -1 : mine, counts: show ? counts : null, showRes: x.showRes !== false, decision: x.decision || '', createdAt: x.createdAt, ...(canEdit ? { told: x.told ? { at: x.told.at, n: x.told.n, remind: x.told.remind } : null, waiting: !x.told && !gsxPollShut(x) } : {}) };
 }
 app.get('/api/gsx/polls', auth, (req, res) => {
   const p = gsxGate(req, res, 'poll'); if (!p) return; const ce = gsxCanEdit(req.user, p);
@@ -5925,8 +5948,8 @@ app.post('/api/gsx/polls', auth, (req, res) => {
   const sp = p.spName && GS_HEAD.includes((gsMember(req.user, p) || {}).role) ? p.spName : req.user.name || '';
   const x = { id: newId(), t: 'poll', pid: p.id, q, opts, votes: {}, ends: now() + days * 864e5, showRes: b.showRes !== false, by: req.user.id, byName: sp, ...(voice ? { voice, dur: Math.max(0, Math.min(60, Math.round(Number(b.dur) || 0))) } : {}), createdAt: now() };
   gsxIt().push(x); save();
-  const h = gsIstHour(now());
-  if (h >= 7 && h < 21) for (const id of gsBcAudience(p)) { const u = userById(id); if (!u || u.id === req.user.id) continue; io.to('user:' + u.id).emit('gsx:poll', { id: x.id }); if (hasPush(u)) pushTo(u, { type: 'msg', title: '🗳️ ' + 'ఓటు వేయండి' + ' · ' + p.name, body: q, tag: 'gsxp-' + x.id, url: '/?gspoll=' + x.id }).catch(() => {}); }
+  for (const id of gsBcAudience(p)) io.to('user:' + id).emit('gsx:poll', { id: x.id });
+  if (gsxPollDay()) gsxPollTell(p, x, false); else { x.tellAt = 1; save(); } // v530 voice to everyone now — at night it waits till 7 am
   res.json(gsxPollView(x, req.user, true));
 });
 app.post('/api/gsx/polls/:id/vote', auth, (req, res) => {
@@ -5937,6 +5960,14 @@ app.post('/api/gsx/polls/:id/vote', auth, (req, res) => {
   const i = Number(req.body?.i); if (!Number.isInteger(i) || i < 0 || i >= x.opts.length) return res.status(400).json({ error: 'Choose an answer.' });
   x.votes = x.votes || {}; if (x.votes[req.user.id] !== undefined) return res.status(409).json({ error: 'You already voted.' });
   x.votes[req.user.id] = i; save(); res.json(gsxPollView(x, req.user, gsxCanEdit(req.user, p)));
+});
+app.post('/api/gsx/polls/:id/remind', auth, (req, res) => { // 🔔 the people who have not voted yet hear it again
+  const p = gsxGate(req, res, 'poll'); if (!p) return; if (!gsxCanEdit(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch or secretary.' });
+  const x = gsxIt().find((y) => y.t === 'poll' && y.id === req.params.id && y.pid === p.id && !y.removed); if (!x) return res.status(404).json({ error: 'Not found.' });
+  if (gsxPollShut(x)) return res.status(400).json({ error: 'Voting is closed.' });
+  if (!gsxPollDay()) return res.status(400).json({ error: 'Not at night (9 pm – 7 am). It goes at 7 am by itself.' });
+  if (x.told && now() - x.told.at < 3 * 3600e3) return res.status(429).json({ error: 'A voice went less than 3 hours ago.' });
+  const n = gsxPollTell(p, x, !!x.told); res.json({ ok: true, people: n });
 });
 app.post('/api/gsx/polls/:id/close', auth, (req, res) => {
   const p = gsxGate(req, res, 'poll'); if (!p) return;
