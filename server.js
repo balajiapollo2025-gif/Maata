@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 537;
+const MAATA_VERSION = 538;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -6221,6 +6221,15 @@ app.get('/api/gsx/farm', auth, async (req, res) => {
 app.get('/api/gsx/farm/prices', auth, async (req, res) => { // v535: markets can be in any state; a price not sent today stays 7 days with its date
   const p = gsxGate(req, res, 'farm'); if (!p) return; const home = farmHome(p);
   const H = await farmMandiFetch(home).catch(() => farmMandi().states[home] || {});
+  if (req.query.district) { // v538: simple flow — state → district → every price of that district
+    const st = farmState(gsxStr(req.query.state, 40) || home), di = gsxStr(req.query.district, 80);
+    if (!FARM_STATES.includes(st) && st !== home) return res.status(400).json({ error: 'Unknown state.' });
+    const S = st === home ? H : await farmMandiFetch(st).catch(() => farmMandi().states[st] || {});
+    const crops = new Set(((req.user.gsFarm || {}).crops) || []);
+    const list = farmLive(S).filter((x) => x.di === di).map((x) => ({ c: x.c, key: farmCKey(x.c), te: farmTe(x.c), e: farmE(x.c), v: x.v, mk: x.mk, md: x.md, mn: x.mn, mx: x.mx, d: x.d, old: !!(x.d && S.latest && x.d < S.latest), ch: farmChange(S, x), mine: crops.has(farmCKey(x.c)) }))
+      .sort((a, b) => (b.mine - a.mine) || (a.old - b.old) || a.mk.localeCompare(b.mk) || a.c.localeCompare(b.c));
+    return res.json({ ok: !!process.env.DATA_GOV_KEY, err: (S && S.err) || '', state: st, district: di, latest: (S && S.latest) || '', list: list.slice(0, 600) });
+  }
   const mine = farmMarketsFor(p), want = gsxStr(req.query.market, 120), mk = want ? [farmMkParse(want, home)] : mine;
   for (const st of [...new Set(mk.map((m) => m.st))]) if (st !== home) await farmMandiFetch(st).catch(() => {});
   const R = farmRowsAt(mk);
