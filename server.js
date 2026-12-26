@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 534;
+const MAATA_VERSION = 535;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -6119,26 +6119,36 @@ function farmRow(r) { // any spelling of the columns (state / State, modal_price
 }
 function farmMandi() { return db.meta.find((m) => m.id === 'mandi') || (() => { const m = { id: 'mandi', states: {}, createdAt: now() }; db.meta.push(m); return m; })(); }
 const FARM_BUSY = new Map();
+// v535: all India — a village can pick markets in any state (border villages sell across the line). Names as AGMARKNET spells them; the other spelling is tried too.
+const FARM_STATES = ['Andhra Pradesh', 'Telangana', 'Tamil Nadu', 'Karnataka', 'Kerala', 'Maharashtra', 'Odisha', 'Chhattisgarh', 'Madhya Pradesh', 'Gujarat', 'Rajasthan', 'Uttar Pradesh', 'Bihar', 'Jharkhand', 'West Bengal', 'Punjab', 'Haryana', 'Himachal Pradesh', 'Uttarakhand', 'Jammu and Kashmir', 'Delhi', 'Goa', 'Assam', 'Tripura', 'Meghalaya', 'Manipur', 'Nagaland', 'Mizoram', 'Arunachal Pradesh', 'Sikkim', 'Puducherry', 'Chandigarh'];
+const FARM_ALT = { Chhattisgarh: ['Chhattisgarh', 'Chattisgarh'], Uttarakhand: ['Uttarakhand', 'Uttrakhand'], Odisha: ['Odisha', 'Orissa'], Delhi: ['NCT of Delhi', 'Delhi'], Puducherry: ['Pondicherry', 'Puducherry'] };
+const farmState = (s) => { const n = farmNorm(s); if (!n) return 'Andhra Pradesh'; for (const st of FARM_STATES) if (farmNorm(st) === n || (FARM_ALT[st] || []).some((a) => farmNorm(a) === n)) return st; return String(s).trim().slice(0, 40); };
+const farmHome = (p) => farmState(p.state || 'Andhra Pradesh');
+const FARM_KEEP_D = 7; // the feed only holds today's prices: keep each market + crop's last price for 7 days, shown with its date
+const farmLive = (S) => { const cut = gsxAddD(gsxYmd(now()), -FARM_KEEP_D); return ((S && S.rows) || []).filter((x) => !x.d || x.d >= cut); };
+const farmMkKey = (st, mk) => st + '|' + mk;
+const farmMkParse = (k, home) => { const s = String(k || ''), i = s.indexOf('|'); return i > 0 ? { st: farmState(s.slice(0, i)), mk: s.slice(i + 1) } : { st: home, mk: s }; };
 async function farmMandiFetch(state, force) {
   const M = farmMandi(), S = (M.states[state] = M.states[state] || { rows: [], prev: {} });
   if (!process.env.DATA_GOV_KEY) { S.err = 'nokey'; return S; }
   if (!force && S.at && now() - S.at < 3 * 3600e3) return S;
   if (FARM_BUSY.get(state)) return FARM_BUSY.get(state);
   const job = (async () => {
-    const tries = ['filters[state.keyword]', 'filters[State]', 'filters[state]'];
+    const tries = ['filters[state.keyword]', 'filters[State]', 'filters[state]'], names = FARM_ALT[state] || [state], norms = new Set(names.map(farmNorm));
     let got = null, lastErr = '';
-    for (const f of tries) {
+    for (const nm of names) for (const f of tries) {
+      if (got) break;
       try {
         const all = [];
-        for (let off = 0; off < 3000; off += 1000) {
-          const url = FARM_MANDI_URL + '?api-key=' + encodeURIComponent(process.env.DATA_GOV_KEY) + '&format=json&limit=1000&offset=' + off + '&' + encodeURIComponent(f) + '=' + encodeURIComponent(state);
+        for (let off = 0; off < 5000; off += 1000) {
+          const url = FARM_MANDI_URL + '?api-key=' + encodeURIComponent(process.env.DATA_GOV_KEY) + '&format=json&limit=1000&offset=' + off + '&' + encodeURIComponent(f) + '=' + encodeURIComponent(nm);
           const r = await fetch(url, { headers: { 'User-Agent': FARM_UA, Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
           if (!r.ok) throw new Error('prices http ' + r.status);
           const j = await r.json(); const recs = j.records || [];
           all.push(...recs); if (recs.length < 1000) break;
         }
-        const rows = all.map(farmRow).filter((x) => x && (!x.st || farmNorm(x.st) === farmNorm(state)));
-        if (rows.length) { got = rows; break; }
+        const rows = all.map(farmRow).filter((x) => x && (!x.st || norms.has(farmNorm(x.st))));
+        if (rows.length) got = rows;
       } catch (e) { lastErr = String(e.message || e).slice(0, 80); }
     }
     S.tried = now();
@@ -6148,27 +6158,31 @@ async function farmMandiFetch(state, force) {
     const old = new Map((S.rows || []).map((x) => [key(x), x]));
     const prev = Object.assign({}, S.prev || {});
     for (const x of got) { const o = old.get(key(x)); if (o && o.d && x.d && o.d < x.d) prev[key(x)] = { d: o.d, md: o.md }; }
-    for (const k of Object.keys(prev)) if (!got.some((x) => key(x) === k)) delete prev[k];
-    S.rows = got.slice(0, 4000); S.prev = prev; S.at = now(); S.err = ''; S.latest = got.reduce((a, x) => (x.d > a ? x.d : a), '');
+    const fresh = new Set(got.map(key)), cut = gsxAddD(gsxYmd(now()), -FARM_KEEP_D);
+    const merged = got.concat((S.rows || []).filter((x) => !fresh.has(key(x)) && x.d && x.d >= cut)).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 9000);
+    const keep = new Set(merged.map(key)); for (const k of Object.keys(prev)) if (!keep.has(k)) delete prev[k];
+    S.rows = merged; S.prev = prev; S.at = now(); S.err = ''; S.latest = got.reduce((a, x) => (x.d > a ? x.d : a), '');
     save(); farmPriceAlerts(state); return S;
   })();
   FARM_BUSY.set(state, job); try { return await job; } finally { FARM_BUSY.delete(state); }
 }
 function farmChange(S, x) { const p = (S.prev || {})[farmNorm(x.mk) + '|' + farmNorm(x.c) + '|' + farmNorm(x.v)]; return p ? { by: x.md - p.md, d: p.d } : null; }
-function farmMarketsFor(p, S) { // the panchayat's chosen markets, else the markets of its district
-  const all = [...new Set((S.rows || []).map((x) => x.mk))];
-  const chosen = (farmP(p).markets || []).filter((m) => all.includes(m)); if (chosen.length) return chosen;
-  const dn = farmNorm(p.district).slice(0, 5); return dn ? [...new Set((S.rows || []).filter((x) => farmNorm(x.di).slice(0, 5) === dn).map((x) => x.mk))] : [];
+function farmMarketsFor(p) { // the panchayat's chosen markets (any state), else the markets of its district → [{ st, mk }]
+  const home = farmHome(p), chosen = (farmP(p).markets || []).map((k) => farmMkParse(k, home)).filter((x) => x.mk);
+  if (chosen.length) return chosen;
+  const dn = farmNorm(p.district).slice(0, 5); return dn ? [...new Set(farmLive(farmMandi().states[home]).filter((x) => farmNorm(x.di).slice(0, 5) === dn).map((x) => x.mk))].map((mk) => ({ st: home, mk })) : [];
 }
+function farmRowsAt(mks) { const M = farmMandi(), out = []; for (const m of mks) { const S = M.states[m.st]; for (const x of farmLive(S)) if (x.mk === m.mk) out.push({ x, S }); } return out; }
+const farmStatesInUse = () => { const s = new Set(); for (const p of db.gsPanch) if (p.status === 'approved' && gsxOn(p, 'farm')) { s.add(farmHome(p)); for (const m of farmMarketsFor(p)) s.add(m.st); } return [...s]; };
 function farmPriceAlerts(state) { // my crops moved 10%+ at my markets → one notification a day
   try {
     const S = farmMandi().states[state]; if (!S) return; const today = gsxYmd(now());
     for (const p of db.gsPanch) {
-      if (p.status !== 'approved' || !gsxOn(p, 'farm') || farmNorm(p.state || 'Andhra Pradesh') !== farmNorm(state)) continue;
-      const mk = farmMarketsFor(p, S);
+      if (p.status !== 'approved' || !gsxOn(p, 'farm')) continue;
+      const mk = farmMarketsFor(p).filter((m) => m.st === state); if (!mk.length) continue; const R = farmRowsAt(mk).filter((r) => r.x.d === S.latest);
       for (const u of db.users.filter((x) => x.gs && x.gs.pid === p.id && x.gsFarm && (x.gsFarm.crops || []).length && x.gsFarm.price !== false && x.gsFarm.priceDay !== today)) {
         const hits = [];
-        for (const c of u.gsFarm.crops) { const rows = S.rows.filter((x) => mk.includes(x.mk) && farmCKey(x.c) === c); for (const x of rows) { const ch = farmChange(S, x); if (ch && Math.abs(ch.by) >= x.md * 0.1) { hits.push((farmTe(x.c) || x.c) + ' ' + (ch.by > 0 ? '▲' : '▼') + ' ₹' + Math.abs(ch.by) + ' (' + x.mk + ')'); break; } } }
+        for (const c of u.gsFarm.crops) { const rows = R.filter((r) => farmCKey(r.x.c) === c).map((r) => r.x); for (const x of rows) { const ch = farmChange(S, x); if (ch && Math.abs(ch.by) >= x.md * 0.1) { hits.push((farmTe(x.c) || x.c) + ' ' + (ch.by > 0 ? '▲' : '▼') + ' ₹' + Math.abs(ch.by) + ' (' + x.mk + ')'); break; } } }
         if (!hits.length) continue; u.gsFarm.priceDay = today;
         pushTo(u, { type: 'msg', title: '📈 ' + 'మార్కెట్ ధర మారింది', body: hits.slice(0, 3).join(' · '), tag: 'farmprice', url: '/?gsfarm=prices' }).catch(() => {});
       }
@@ -6178,7 +6192,7 @@ function farmPriceAlerts(state) { // my crops moved 10%+ at my markets → one n
 }
 setInterval(() => { // prices come in during the day: refresh every 3 h between 10 am and 9 pm, for states that have a village with the corner on
   const h = gsIstHour(now()); if (h < 10 || h > 21 || !process.env.DATA_GOV_KEY) return;
-  const states = [...new Set(db.gsPanch.filter((p) => p.status === 'approved' && gsxOn(p, 'farm')).map((p) => p.state || 'Andhra Pradesh'))];
+  const states = farmStatesInUse();
   (async () => { for (const s of states) await farmMandiFetch(s).catch(() => {}); })();
 }, 30 * 60e3).unref?.();
 async function farmWxAlertTick() { try { // ⚠️ 7–8 am: weather warning for today / tomorrow → farmers who saved their crops (normal notification)
@@ -6204,16 +6218,28 @@ app.get('/api/gsx/farm', auth, async (req, res) => {
     me: { crops: (u.gsFarm && u.gsFarm.crops) || [], alerts: !(u.gsFarm && u.gsFarm.alerts === false), price: !(u.gsFarm && u.gsFarm.price === false) }, myQ: gsxIt().filter((x) => x.t === 'agq' && x.pid === p.id && x.userId === u.id && !x.removed).length,
     openQ: farmEditor(u, p) ? gsxIt().filter((x) => x.t === 'agq' && x.pid === p.id && !x.removed && x.status === 'open').length : 0 });
 });
-app.get('/api/gsx/farm/prices', auth, async (req, res) => {
-  const p = gsxGate(req, res, 'farm'); if (!p) return; const state = p.state || 'Andhra Pradesh';
-  const S = await farmMandiFetch(state).catch(() => farmMandi().states[state] || {});
-  if (!S || !(S.rows || []).length) return res.json({ ok: false, err: (S && S.err) || 'empty', markets: [], list: [] });
-  const mine = farmMarketsFor(p, S), want = String(req.query.market || ''), mk = want && S.rows.some((x) => x.mk === want) ? [want] : mine;
-  const rows = S.rows.filter((x) => mk.includes(x.mk)), crops = new Set(((req.user.gsFarm || {}).crops) || []);
-  const list = rows.map((x) => ({ c: x.c, key: farmCKey(x.c), te: farmTe(x.c), e: farmE(x.c), v: x.v, mk: x.mk, md: x.md, mn: x.mn, mx: x.mx, d: x.d, ch: farmChange(S, x), mine: crops.has(farmCKey(x.c)) }))
-    .sort((a, b) => (b.mine - a.mine) || a.c.localeCompare(b.c) || b.d.localeCompare(a.d));
-  res.json({ ok: true, at: S.at, latest: S.latest || '', err: S.err || '', markets: mine, market: mk.length === 1 ? mk[0] : '', allMarkets: farmEditor(req.user, p) ? [...new Set(S.rows.map((x) => x.mk + ' · ' + x.di))].sort().slice(0, 400) : [], list: list.slice(0, 300),
-    crops: [...new Map(S.rows.map((x) => [farmCKey(x.c), { key: farmCKey(x.c), c: x.c, te: farmTe(x.c), e: farmE(x.c) }])).values()].sort((a, b) => a.c.localeCompare(b.c)) });
+app.get('/api/gsx/farm/prices', auth, async (req, res) => { // v535: markets can be in any state; a price not sent today stays 7 days with its date
+  const p = gsxGate(req, res, 'farm'); if (!p) return; const home = farmHome(p);
+  const H = await farmMandiFetch(home).catch(() => farmMandi().states[home] || {});
+  const mine = farmMarketsFor(p), want = gsxStr(req.query.market, 120), mk = want ? [farmMkParse(want, home)] : mine;
+  for (const st of [...new Set(mk.map((m) => m.st))]) if (st !== home) await farmMandiFetch(st).catch(() => {});
+  const R = farmRowsAt(mk);
+  if (!R.length && !farmLive(H).length) return res.json({ ok: false, err: (H && H.err) || 'empty', markets: [], list: [] });
+  const crops = new Set(((req.user.gsFarm || {}).crops) || []), M = farmMandi();
+  const latest = [...new Set(mk.map((m) => m.st))].reduce((a, st) => { const l = (M.states[st] || {}).latest || ''; return l > a ? l : a; }, '') || (H && H.latest) || '';
+  const list = R.map(({ x, S }) => ({ c: x.c, key: farmCKey(x.c), te: farmTe(x.c), e: farmE(x.c), v: x.v, mk: x.mk, st: x.st || '', md: x.md, mn: x.mn, mx: x.mx, d: x.d, old: !!(x.d && S.latest && x.d < S.latest), ch: farmChange(S, x), mine: crops.has(farmCKey(x.c)) }))
+    .sort((a, b) => (b.mine - a.mine) || (a.old - b.old) || a.c.localeCompare(b.c) || b.d.localeCompare(a.d));
+  res.json({ ok: true, at: (H && H.at) || 0, latest, err: (H && H.err) || '', home, markets: mine.map((m) => ({ k: farmMkKey(m.st, m.mk), mk: m.mk, st: m.st, other: m.st !== home })),
+    market: want ? farmMkKey(mk[0].st, mk[0].mk) : '', browse: !!want && !mine.some((m) => m.st === mk[0].st && m.mk === mk[0].mk), mkName: want ? mk[0].mk : '', mkState: want ? mk[0].st : '', list: list.slice(0, 400), editor: farmEditor(req.user, p) });
+});
+app.get('/api/gsx/farm/markets', auth, async (req, res) => { // markets of one state (any farmer can look; the sarpanch / RSK staff save them)
+  const p = gsxGate(req, res, 'farm'); if (!p) return; const home = farmHome(p), st = req.query.state ? farmState(gsxStr(req.query.state, 40)) : home;
+  if (!FARM_STATES.includes(st) && st !== home) return res.status(400).json({ error: 'Unknown state.' });
+  const S = await farmMandiFetch(st).catch(() => farmMandi().states[st] || {});
+  const by = new Map(); for (const x of farmLive(S)) { const o = by.get(x.mk) || { mk: x.mk, di: x.di, n: 0 }; o.n++; by.set(x.mk, o); }
+  const states = FARM_STATES.includes(home) ? FARM_STATES : [home, ...FARM_STATES];
+  res.json({ ok: !!process.env.DATA_GOV_KEY, err: (S && S.err) || '', state: st, home, states, editor: farmEditor(req.user, p), chosen: farmMarketsFor(p).map((m) => farmMkKey(m.st, m.mk)),
+    markets: [...by.values()].sort((a, b) => a.di.localeCompare(b.di) || a.mk.localeCompare(b.mk)).slice(0, 800) });
 });
 app.post('/api/gsx/farm/me', auth, (req, res) => {
   const p = gsxGate(req, res, 'farm'); if (!p) return; const b = req.body || {}, f = (req.user.gsFarm = req.user.gsFarm || {});
@@ -6228,7 +6254,9 @@ app.post('/api/gsx/farm/loc', auth, (req, res) => {
 });
 app.post('/api/gsx/farm/markets', auth, (req, res) => {
   const p = gsxGate(req, res, 'farm'); if (!p) return; if (!farmEditor(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch / RSK staff.' });
-  farmP(p).markets = (Array.isArray(req.body?.markets) ? req.body.markets : []).map((x) => gsxStr(String(x).split(' · ')[0], 60)).filter(Boolean).slice(0, 6); save(); res.json({ markets: farmP(p).markets });
+  const home = farmHome(p); // v535: 'State|Market' (a plain name = the village's own state), up to 8
+  farmP(p).markets = [...new Set((Array.isArray(req.body?.markets) ? req.body.markets : []).map((x) => { const m = farmMkParse(String(x).split(' · ')[0], home), mk = gsxStr(m.mk, 60); return mk && (FARM_STATES.includes(m.st) || m.st === home) ? farmMkKey(m.st, mk) : ''; }).filter(Boolean))].slice(0, 8);
+  save(); (async () => { for (const st of new Set(farmMarketsFor(p).map((m) => m.st))) await farmMandiFetch(st).catch(() => {}); })(); res.json({ markets: farmP(p).markets });
 });
 app.post('/api/gsx/farm/rsk', auth, (req, res) => { // the RSK's name, phone, hours, place
   const p = gsxGate(req, res, 'farm'); if (!p) return; if (!farmEditor(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch / RSK staff.' });
@@ -6344,12 +6372,13 @@ app.post('/api/gsx/farm/q/:id/remove', auth, (req, res) => {
 });
 // Maata admin: is the price feed working?
 app.get('/admin/api/gsx/farm', adminAuth, (req, res) => {
-  const M = farmMandi(); res.json({ key: !!process.env.DATA_GOV_KEY, states: Object.entries(M.states).map(([s, S]) => ({ state: s, at: S.at || 0, tried: S.tried || 0, rows: (S.rows || []).length, latest: S.latest || '', err: S.err || '', markets: new Set((S.rows || []).map((x) => x.mk)).size })),
+  const M = farmMandi(); res.json({ key: !!process.env.DATA_GOV_KEY, states: Object.entries(M.states).map(([s, S]) => ({ state: s, at: S.at || 0, tried: S.tried || 0, rows: farmLive(S).length, today: (S.rows || []).filter((x) => x.d && x.d === S.latest).length, latest: S.latest || '', err: S.err || '', markets: new Set((S.rows || []).map((x) => x.mk)).size })),
     wx: [...FARM_WX.entries()].map(([pid, w]) => ({ village: (gsP(pid) || {}).name || '', at: w.at, ok: !!w.data && !w.err, err: w.err || '' })) });
 });
 app.post('/admin/api/gsx/farm/refresh', adminAuth, async (req, res) => {
-  const state = gsxStr(req.body?.state, 40) || 'Andhra Pradesh'; const S = await farmMandiFetch(state, true).catch((e) => ({ err: e.message }));
-  res.json({ state, rows: (S.rows || []).length, err: S.err || '', latest: S.latest || '' });
+  const one = gsxStr(req.body?.state, 40), states = one ? [farmState(one)] : (farmStatesInUse().length ? farmStatesInUse() : ['Andhra Pradesh']), out = []; // v535: every state a village uses
+  for (const st of states) { const S = await farmMandiFetch(st, true).catch((e) => ({ err: e.message })); out.push({ state: st, rows: farmLive(S).length, today: (S.rows || []).filter((x) => x.d && x.d === S.latest).length, err: S.err || '', latest: S.latest || '' }); }
+  res.json({ states: out, state: out[0].state, rows: out.reduce((a, x) => a + x.rows, 0), err: out.map((x) => x.err).filter(Boolean).join(' · '), latest: out.map((x) => x.latest).sort().pop() || '' });
 });
 // ==================== 🧾 v528 HOUSE TAX / WATER TAX: see dues · pay by UPI straight to the panchayat · secretary checks the UTR · Maata receipt ====================
 // Tick 'tax' per panchayat. Money never comes to Maata: the UPI app pays the panchayat's own UPI ID. This is a Maata receipt, not the official one;
