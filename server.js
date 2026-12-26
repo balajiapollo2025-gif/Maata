@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 539;
+const MAATA_VERSION = 540;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -4737,7 +4737,7 @@ function mrOut(r, viewer) {
   return {
     id: r.id, status: r.status, veh: r.veh, vehName: (MR_VEH[r.veh] || MR_VEH.auto).name, icon: (MR_VEH[r.veh] || MR_VEH.auto).icon,
     pickup: r.pickup, drop: r.drop, route: { km: Math.round(r.route.km * 10) / 10, min: Math.round(r.route.min) }, line: r.line || null,
-    fare: r.fare, pay: r.pay, paid: !!r.paid, pool: !!r.pool, parcel: r.parcel || null, forOther: r.forOther || null, note: r.note || '',
+    fare: r.fare, due: Math.max(0, (r.fare.final || r.fare.est) - (r.paid ? (r.fare.final || r.fare.est) : r.paidAmt || 0)), paidAmt: r.paidAmt || 0, dropOld: r.dropOld || null, pay: r.pay, paid: !!r.paid, pool: !!r.pool, parcel: r.parcel || null, forOther: r.forOther || null, note: r.note || '',
     when: r.when || null, createdAt: r.createdAt, acceptedAt: r.acceptedAt || null, arrivedAt: r.arrivedAt || null, startedAt: r.startedAt || null, endedAt: r.endedAt || null,
     otp: isRider ? r.otp || null : null, endOtp: isRider && r.parcel ? r.endOtp : null, share: isRider ? PUB() + '/r/' + r.share : null,
     rated: !!r.rating, rating: r.rating || null, cancelBy: r.cancelBy || null, cancelWhy: r.cancelWhy || '',
@@ -4761,7 +4761,9 @@ const MR_SAY = {
   drvcancel: { te: () => 'డ్రైవర్ రైడ్ రద్దు చేశారు. మరో డ్రైవర్ కోసం వెతుకుతున్నాం.', hi: () => 'ड्राइवर ने सवारी रद्द कर दी. दूसरा ड्राइवर ढूंढ रहे हैं.', en: () => 'The driver cancelled. Maata is finding another driver for you.' },
   searching: { te: (r) => `మీ ${MR_VW.te[r.veh]} కోసం వెతుకుతున్నాం.`, hi: (r) => `आपके ${MR_VW.hi[r.veh]} के लिए ढूंढ रहे हैं.`, en: (r) => `Finding your ${MR_VW.en[r.veh]} now.` },
   safety: { te: () => 'అంతా బాగుందా? మీరు సురక్షితంగా ఉంటే బటన్ నొక్కండి. లేకపోతే ఎస్ ఓ ఎస్ నొక్కండి.', hi: () => 'सब ठीक है? सुरक्षित हैं तो बटन दबाएं, नहीं तो एस ओ एस दबाएं.', en: () => 'Is everything OK? Tap I am safe, or press SOS.' },
+  fareadj: { te: (r) => `మీరు బుక్ చేసిన చోటు కాకుండా వేరే చోట దిగారు. ప్రయాణించిన దూరం ప్రకారం ఛార్జ్ ${r.fare.final} రూపాయలు.`, hi: (r) => `आप बुक की गई जगह के बजाय दूसरी जगह उतरे. तय की गई दूरी के हिसाब से किराया ${r.fare.final} रुपये है.`, en: (r) => `You got down at a different place than booked. By the distance travelled, the fare is ${r.fare.final} rupees.` },
   // to the driver
+  dropchg: { te: (r) => `కస్టమర్ డ్రాప్ మార్చారు. కొత్త చోటు ${r.drop.text || ''}. కొత్త ఛార్జ్ ${r.fare.est} రూపాయలు.`, hi: (r) => `ग्राहक ने ड्रॉप बदला. नई जगह ${r.drop.text || ''}. नया किराया ${r.fare.est} रुपये.`, en: (r) => `The customer changed the drop to ${r.drop.text || 'a new place'}. New fare ${r.fare.est} rupees.` },
   ridercancel: { te: () => 'కస్టమర్ రైడ్ రద్దు చేశారు.', hi: () => 'ग्राहक ने सवारी रद्द कर दी.', en: () => 'The customer cancelled the ride.' },
   approved: { te: () => 'అభినందనలు. మీరు మాట కెప్టెన్ అయ్యారు. ఆన్‌లైన్ కి వెళ్ళి రైడ్స్ తీసుకోండి.', hi: () => 'बधाई हो. आप माटा कैप्टन बन गए. ऑनलाइन होकर सवारी लें.', en: () => 'Congratulations. You are a Maata Captain. Go online to get rides.' },
 };
@@ -6881,11 +6883,46 @@ app.post('/api/mr/rides/:id/start', auth, (req, res) => {
   r.status = 'started'; r.startedAt = now(); r.minDrop = r.driverId && mrDriver(r.driverId).loc ? mrKm(mrDriver(r.driverId).loc, r.drop) : r.route.km; r.lastMoveAt = now(); save();
   mrVoice(r.userId, 'started', '🟢 Ride started', 'Going to ' + (r.drop.text || 'your drop') + '. Share the live trip with family from the ride screen.', r); res.json(mrOut(r, req.user));
 });
-app.post('/api/mr/rides/:id/end', auth, (req, res) => {
+// v540: fare like Uber / Rapido — the upfront price holds when the ride ends at the booked drop (within 500 m).
+// Ends somewhere else (wrong pin, went further, got down earlier) → fare from pickup to where it really ended, same rates. The GPS trail must back it up.
+const MR_END_TOL = 0.5;
+function mrPathKm(r) { const p = [[r.pickup.lat, r.pickup.lng, 0], ...(r.path || []).filter((x) => x[2] >= (r.startedAt || 0))]; let k = 0; /* the trip starts at the pickup */ for (let i = 1; i < p.length; i++) k += mrKm({ lat: p[i - 1][0], lng: p[i - 1][1] }, { lat: p[i][0], lng: p[i][1] }); return k; }
+async function mrFinalFare(r, body) {
+  const d = mrDriver(r.driverId), lp = (r.path || []).filter((x) => x[2] >= (r.startedAt || 0)).pop(); // the driver's own GPS only — never a point sent in the request
+  const end = d && d.loc && now() - d.loc.at < 180000 ? { lat: d.loc.lat, lng: d.loc.lng } : lp ? { lat: lp[0], lng: lp[1] } : null;
+  if (!end || r.parcel) return null;
+  const off = mrKm(end, r.drop); if (off <= MR_END_TOL) return null;
+  const rt = await mrRoute(r.pickup, end), f = mrFare(r.veh, rt.km, rt.min, { at: r.when || r.createdAt, pool: r.pool });
+  const trail = mrPathKm(r), x = { endPt: { lat: end.lat, lng: end.lng }, offKm: Math.round(off * 10) / 10, bookedKm: Math.round(r.route.km * 10) / 10, km: Math.round(rt.km * 10) / 10, trailKm: Math.round(trail * 10) / 10, booked: r.fare.est, fare: f.est };
+  const pts = (r.path || []).filter((p) => p[2] >= (r.startedAt || 0)).length;
+  if (f.est > r.fare.est && (pts < 2 || trail < rt.km * 0.5)) { x.held = 'gps'; x.fare = r.fare.est; } // GPS trail too short to back a higher fare: keep the booked price, admin can look
+  return x;
+}
+app.post('/api/mr/rides/:id/end', auth, async (req, res) => {
   const r = mrMyRide(req, res); if (!r) return; if (r.status !== 'started') return res.status(400).json({ error: 'Not now.' });
   if (r.parcel && String(req.body?.otp || '').trim() !== r.endOtp) return res.status(400).json({ error: 'Wrong delivery code. Ask the receiver for the code the sender gave them.' });
-  const d = mrDriver(r.driverId); r.status = 'completed'; r.endedAt = now(); r.fare.final = r.fare.est; if (d) d.rides = (d.rides || 0) + 1; save();
-  mrVoice(r.userId, 'completed', '✅ You reached · ₹' + r.fare.final, r.pay === 'upi' ? 'Pay the driver by UPI from the ride screen, then rate your ride.' : 'Pay ₹' + r.fare.final + ' cash to the driver, then rate your ride.', r);
+  const adj = await mrFinalFare(r, req.body).catch(() => null); if (r.status !== 'started') return res.status(400).json({ error: 'Not now.' });
+  const d = mrDriver(r.driverId); r.status = 'completed'; r.endedAt = now(); r.fare.final = adj ? adj.fare : r.fare.est; if (adj) r.fare.adj = adj; if (d) d.rides = (d.rides || 0) + 1;
+  if (r.paid && r.paidAmt != null && r.fare.final > r.paidAmt) { r.paid = false; r.riderSaysPaid = false; } // paid the booked fare on the way: the rest is still due
+  save();
+  if (adj && adj.fare !== adj.booked) mrVoice(r.userId, 'fareadj', '💰 Fare ₹' + r.fare.final + ' (booked ₹' + adj.booked + ')', 'You got down ' + adj.offKm + ' km from the booked drop. Fare by the distance travelled: ' + adj.km + ' km.', r); else mrVoice(r.userId, 'completed', '✅ You reached · ₹' + r.fare.final, r.pay === 'upi' ? 'Pay the driver by UPI from the ride screen, then rate your ride.' : 'Pay ₹' + r.fare.final + ' cash to the driver, then rate your ride.', r);
+  res.json(mrOut(r, req.user));
+});
+// v540: customer changes the drop during the ride — new upfront fare (shown first, saved when confirmed); the driver hears it
+app.post('/api/mr/rides/:id/drop', auth, async (req, res) => {
+  const r = mrRide(req.params.id); if (!r || r.userId !== req.user.id) return res.status(404).json({ error: 'Ride not found.' });
+  if (!['accepted', 'arrived', 'started'].includes(r.status)) return res.status(400).json({ error: 'The drop can be changed only during the ride.' });
+  if (r.parcel) return res.status(400).json({ error: 'A parcel drop cannot be changed.' });
+  const p = mrPt(req.body?.drop); if (!p) return res.status(400).json({ error: 'Choose the new drop.' });
+  if (mrKm(r.pickup, p) < 0.15) return res.status(400).json({ error: 'The new drop is too close to the pickup.' });
+  if (mrKm(r.pickup, p) > 150) return res.status(400).json({ error: 'Maata Ride is for trips up to 150 km.' });
+  if ((r.dropChanges || 0) >= 5) return res.status(429).json({ error: 'The drop was changed too many times.' });
+  const rt = await mrRoute(r.pickup, p), f = mrFare(r.veh, rt.km, rt.min, { at: r.when || r.createdAt, pool: r.pool });
+  if (!req.body.confirm) return res.json({ quote: { old: r.fare.est, est: f.est, km: Math.round(rt.km * 10) / 10, min: Math.round(rt.min) } });
+  if (!['accepted', 'arrived', 'started'].includes(r.status)) return res.status(400).json({ error: 'The drop can be changed only during the ride.' });
+  r.dropOld = r.dropOld || r.drop; r.drop = p; r.route = { km: rt.km, min: rt.min }; r.line = rt.line; r.fare = { ...f, booked: r.fare.booked ?? r.fare.est }; r.dropChanges = (r.dropChanges || 0) + 1;
+  const d = r.driverId ? mrDriver(r.driverId) : null; if (r.status === 'started') r.minDrop = d && d.loc ? mrKm(d.loc, r.drop) : r.route.km; save();
+  if (r.driverId) mrVoice(r.driverId, 'dropchg', '📍 New drop · ₹' + r.fare.est, (p.text || 'New place') + ' · ' + Math.round(rt.km * 10) / 10 + ' km from pickup', r); else mrPushRide(r);
   res.json(mrOut(r, req.user));
 });
 // v293: captain shows a UPI QR with the fare, the customer scans it with any UPI app
@@ -6895,7 +6932,7 @@ app.get('/api/mr/rides/:id/upi.svg', auth, async (req, res) => {
   const amount = Math.round(Number(r.fare.final || r.fare.est) || 0), link = upiLink(d.upi, d.name, amount * 100, 'Maata Ride');
   res.json({ svg: await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }), link, upi: d.upi, amount, name: d.name });
 });
-app.post('/api/mr/rides/:id/paid', auth, (req, res) => { const r = mrRide(req.params.id); if (!r || (r.driverId !== req.user.id && r.userId !== req.user.id)) return res.status(404).json({ error: 'Ride not found.' }); if (r.driverId === req.user.id) { r.paid = true; r.paidBy = req.body?.method === 'upi' ? 'upi' : 'cash'; } else r.riderSaysPaid = true; save(); mrPushRide(r); res.json(mrOut(r, req.user)); });
+app.post('/api/mr/rides/:id/paid', auth, (req, res) => { const r = mrRide(req.params.id); if (!r || (r.driverId !== req.user.id && r.userId !== req.user.id)) return res.status(404).json({ error: 'Ride not found.' }); if (r.driverId === req.user.id) { r.paid = true; r.paidBy = req.body?.method === 'upi' ? 'upi' : 'cash'; r.paidAmt = r.fare.final || r.fare.est; } else r.riderSaysPaid = true; save(); mrPushRide(r); res.json(mrOut(r, req.user)); });
 app.post('/api/mr/rides/:id/rate', auth, (req, res) => {
   const r = mrRide(req.params.id); if (!r || r.userId !== req.user.id || r.status !== 'completed') return res.status(404).json({ error: 'Ride not found.' });
   if (r.rating) return res.status(400).json({ error: 'Already rated.' });
