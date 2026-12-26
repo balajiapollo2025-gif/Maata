@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 531;
+const MAATA_VERSION = 534;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -2736,12 +2736,12 @@ const FEST = (() => {
   function hijri(y, hm, hd) { const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
     for (let d = Date.UTC(y, 0, 1); d < Date.UTC(y + 1, 0, 1); d += 864e5) { const p = Object.fromEntries(f.formatToParts(new Date(d)).map((x) => [x.type, x.value])); if (+p.month === hm && +p.day === hd) return new Date(d + 864e5).toISOString().slice(0, 10); } return null; } // India: usually one day after the Umm al-Qura date
   // dates checked against Drik Panchang / central government holiday lists (Dec 2026)
-  const VER = { 2027: { ugadi: '2027-04-07', vinayaka: '2027-09-04', dasara: '2027-10-09', deepavali: '2027-10-29', eid: '2027-03-10', bakrid: '2027-05-17' },
-    2028: { ugadi: '2028-03-27', vinayaka: '2028-08-23', dasara: '2028-09-27', deepavali: '2028-10-17', eid: '2028-02-27' },
-    2029: { ugadi: '2029-04-14', vinayaka: '2029-09-11', dasara: '2029-10-16', deepavali: '2029-11-05' },
-    2030: { ugadi: '2030-04-03', vinayaka: '2030-09-01', dasara: '2030-10-06', deepavali: '2030-10-26' },
+  const VER = { 2026: { janmashtami: '2026-09-04' }, 2027: { janmashtami: '2027-08-25', ugadi: '2027-04-07', vinayaka: '2027-09-04', dasara: '2027-10-09', deepavali: '2027-10-29', eid: '2027-03-10', bakrid: '2027-05-17' },
+    2028: { janmashtami: '2028-08-13', ugadi: '2028-03-27', vinayaka: '2028-08-23', dasara: '2028-09-27', deepavali: '2028-10-17', eid: '2028-02-27' },
+    2029: { janmashtami: '2029-09-01', ugadi: '2029-04-14', vinayaka: '2029-09-11', dasara: '2029-10-16', deepavali: '2029-11-05' },
+    2030: { janmashtami: '2030-08-21', ugadi: '2030-04-03', vinayaka: '2030-09-01', dasara: '2030-10-06', deepavali: '2030-10-26' },
     2031: { vinayaka: '2031-09-20', dasara: '2031-10-24', deepavali: '2031-11-14' } };
-  const AUTO = { ugadi: (y) => panchang(y, 0, 0, 6.2), vinayaka: (y) => panchang(y, 5, 3, 12.3), dasara: (y) => panchang(y, 6, 9, 14.5), deepavali: (y) => panchang(y, 6, 29, 18.6), sankranti, eid: (y) => hijri(y, 10, 1), bakrid: (y) => hijri(y, 12, 10) };
+  const AUTO = { janmashtami: (y) => panchang(y, 4, 22, 6.2) /* v533 Shravana Krishna Ashtami at sunrise (amanta) — matches AP 2024–2030 */, ugadi: (y) => panchang(y, 0, 0, 6.2), vinayaka: (y) => panchang(y, 5, 3, 12.3), dasara: (y) => panchang(y, 6, 9, 14.5), deepavali: (y) => panchang(y, 6, 29, 18.6), sankranti, eid: (y) => hijri(y, 10, 1), bakrid: (y) => hijri(y, 12, 10) };
   const cache = new Map();
   function date(key, y, own) { if (own && own[y] && own[y][key]) return { d: own[y][key], src: 'admin' }; if (VER[y] && VER[y][key]) return { d: VER[y][key], src: 'checked' };
     const ck = key + y; if (!cache.has(ck)) { let d = null; try { d = AUTO[key] ? AUTO[key](y) : null; } catch (e) { console.error('[fest]', key, y, e.message); } cache.set(ck, d); } return { d: cache.get(ck), src: 'auto' }; }
@@ -2750,18 +2750,19 @@ const FEST = (() => {
 
 // the festivals: which theme, how to find the day, and how many days before / after it the theme stays on
 const FEST_LIST = [
-  { k: 'newyear', theme: 'newyear', te: 'నూతన సంవత్సరం', en: 'New Year', day: (y) => y + '-01-01', from: -1, to: 0, fromHour: 18 },
-  { k: 'sankranti', theme: 'sankranti', te: 'సంక్రాంతి', en: 'Sankranti', day: (y, o) => FEST.date('sankranti', y, o), from: -2, to: 1 },
+  { k: 'newyear', theme: 'newyear', te: 'నూతన సంవత్సరం', en: 'New Year', day: (y) => y + '-01-01', from: 0, to: 0 },
+  { k: 'sankranti', theme: 'sankranti', te: 'సంక్రాంతి', en: 'Sankranti', day: (y, o) => FEST.date('sankranti', y, o), from: 0, to: 0 },
   { k: 'republic', theme: 'independence', text: 'republic', te: 'గణతంత్ర దినోత్సవం', en: 'Republic Day', day: (y) => y + '-01-26', from: 0, to: 0 },
-  { k: 'ugadi', theme: 'ugadi', te: 'ఉగాది', en: 'Ugadi', day: (y, o) => FEST.date('ugadi', y, o), from: -1, to: 0 },
-  { k: 'eid', theme: 'eid', te: 'రంజాన్', en: 'Eid al-Fitr', day: (y, o) => FEST.date('eid', y, o), from: -1, to: 1 },
-  { k: 'bakrid', theme: 'eid', text: 'bakrid', te: 'బక్రీద్', en: 'Bakrid', day: (y, o) => FEST.date('bakrid', y, o), from: -1, to: 1 },
-  { k: 'independence', theme: 'independence', te: 'స్వాతంత్ర్య దినోత్సవం', en: 'Independence Day', day: (y) => y + '-08-15', from: -1, to: 0 },
-  { k: 'vinayaka', theme: 'vinayaka', te: 'వినాయక చవితి', en: 'Vinayaka Chavithi', day: (y, o) => FEST.date('vinayaka', y, o), from: -1, to: 2 },
-  { k: 'bathukamma', theme: 'bathukamma', te: 'బతుకమ్మ', en: 'Bathukamma', day: (y, o) => FEST.date('dasara', y, o), dk: 'dasara', from: -10, to: -1 },
-  { k: 'dasara', theme: 'bathukamma', text: 'dasara', te: 'విజయదశమి', en: 'Dasara', day: (y, o) => FEST.date('dasara', y, o), from: 0, to: 1 },
-  { k: 'deepavali', theme: 'deepavali', te: 'దీపావళి', en: 'Deepavali', day: (y, o) => FEST.date('deepavali', y, o), from: -2, to: 1 },
-  { k: 'christmas', theme: 'christmas', te: 'క్రిస్మస్', en: 'Christmas', day: (y) => y + '-12-25', from: -1, to: 1 },
+  { k: 'ugadi', theme: 'ugadi', te: 'ఉగాది', en: 'Ugadi', day: (y, o) => FEST.date('ugadi', y, o), from: 0, to: 0 },
+  { k: 'eid', theme: 'eid', te: 'రంజాన్', en: 'Eid al-Fitr', day: (y, o) => FEST.date('eid', y, o), from: 0, to: 0 },
+  { k: 'bakrid', theme: 'eid', text: 'bakrid', te: 'బక్రీద్', en: 'Bakrid', day: (y, o) => FEST.date('bakrid', y, o), from: 0, to: 0 },
+  { k: 'independence', theme: 'independence', te: 'స్వాతంత్ర్య దినోత్సవం', en: 'Independence Day', day: (y) => y + '-08-15', from: 0, to: 0 },
+  { k: 'janmashtami', theme: 'janmashtami', te: 'శ్రీ కృష్ణ జన్మాష్టమి', en: 'Krishna Janmashtami', day: (y, o) => FEST.date('janmashtami', y, o), from: 0, to: 0 },
+  { k: 'vinayaka', theme: 'vinayaka', te: 'వినాయక చవితి', en: 'Vinayaka Chavithi', day: (y, o) => FEST.date('vinayaka', y, o), from: 0, to: 0 },
+  { k: 'bathukamma', theme: 'bathukamma', te: 'బతుకమ్మ', en: 'Bathukamma', day: (y, o) => FEST.date('dasara', y, o), dk: 'dasara', from: -1, to: -1 },
+  { k: 'dasara', theme: 'bathukamma', text: 'dasara', te: 'విజయదశమి', en: 'Dasara', day: (y, o) => FEST.date('dasara', y, o), from: 0, to: 0 },
+  { k: 'deepavali', theme: 'deepavali', te: 'దీపావళి', en: 'Deepavali', day: (y, o) => FEST.date('deepavali', y, o), from: 0, to: 0 },
+  { k: 'christmas', theme: 'christmas', te: 'క్రిస్మస్', en: 'Christmas', day: (y) => y + '-12-25', from: 0, to: 0 },
 ];
 function festCfg() { return db.meta.find((m) => m.id === 'fest') || (() => { const m = { id: 'fest', on: true, off: {}, dates: {}, told: {} }; db.meta.push(m); return m; })(); }
 const festAdd = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
@@ -2770,7 +2771,7 @@ function festItems(y) { const c = festCfg(); return FEST_LIST.map((f) => { const
 function festActive(atMs) { // the theme for this moment (India time)
   const c = festCfg(); if (!c.on) return null; const now = atMs || Date.now(), today = FEST.ymd(now), Y = +today.slice(0, 4), hr = new Date(now + 5.5 * 36e5).getUTCHours();
   for (const y of [Y, Y + 1, Y - 1]) for (const it of festItems(y)) { if (it.off || today < it.from || today > it.to) continue; if (today === it.from && hr < it.fromHour) continue;
-    return { ...it, variant: y % 2, until: FEST.istMs(+it.to.slice(0, 4), +it.to.slice(5, 7), +it.to.slice(8, 10), 24) }; }
+    return { ...it, variant: y % 3, until: FEST.istMs(+it.to.slice(0, 4), +it.to.slice(5, 7), +it.to.slice(8, 10), 24) }; }
   return null;
 }
 app.get('/api/fest', (req, res) => { // public: the home screen asks once and keeps it
