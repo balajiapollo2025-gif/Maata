@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 530;
+const MAATA_VERSION = 531;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -5763,7 +5763,7 @@ const gsxVSig = (vid) => crypto.createHmac('sha256', JWT_SECRET).update('gsxv:' 
 app.get('/api/gs/xv/:vid', (req, res) => { // the recorded voice of a calendar event, for the phone's alert player (signed link)
   const vid = String(req.params.vid || ''), sig = String(req.query.s || '');
   if (!sig || sig.length !== 32 || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(gsxVSig(vid)))) return res.status(404).end();
-  const ev = gsxIt().find((x) => (x.t === 'ev' || x.t === 'poll') && x.voice && x.voice.id === vid && !x.removed); if (!ev) return res.status(404).end(); // v530 also a question's recorded voice
+  const ev = gsxIt().find((x) => (x.t === 'ev' || x.t === 'poll' || x.t === 'agadv') && x.voice && x.voice.id === vid && !x.removed); if (!ev) return res.status(404).end(); // v530 also a question's recorded voice
   const f = ev.voice; res.setHeader('Content-Type', f.mime); res.setHeader('Content-Length', f.size); res.setHeader('Cache-Control', 'private, max-age=86400');
   const st = chatFileStream(f.id, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
 });
@@ -5813,6 +5813,7 @@ setInterval(gsxRemindTick, 60000).unref?.(); setTimeout(gsxRemindTick, 20000); /
 function gsxNeedAwake() { // an event with a reminder in the next 2 days (or a question waiting for its 7 am voice) → keep the free server awake so it is not missed
   const today = gsxYmd(now()), end = gsxAddD(today, 2);
   if (gsxIt().some((x) => x.t === 'poll' && !x.removed && !x.told && !gsxPollShut(x) && (x.tellAt || now() - x.createdAt < 3 * 864e5))) return true;
+  if (gsxIt().some((x) => x.t === 'agadv' && !x.removed && x.tellAt && !x.told)) return true; // v531
   return gsxIt().some((ev) => ev.t === 'ev' && !ev.removed && ev.remind !== false && (() => { const p = gsP(ev.pid); return p && p.status === 'approved' && gsxOn(p, 'cal'); })() && gsxEvDates(ev, today, end).length);
 }
 app.post('/api/gsx/cal/:id/remind', auth, (req, res) => { // the sarpanch: "remind everyone now"
@@ -6270,8 +6271,27 @@ app.post('/api/gsx/farm/staff', auth, (req, res) => { // the sarpanch adds the R
 const farmStaffView = (p) => (farmP(p).staff || []).map((id) => { const x = userById(id); return { userId: id, name: x ? x.name || '' : '', phone: x ? x.phone || '' : '' }; });
 app.get('/api/gsx/farm/staff', auth, (req, res) => { const p = gsxGate(req, res, 'farm'); if (!p) return; if (!gsxCanEdit(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch or secretary.' }); res.json({ staff: farmStaffView(p) }); });
 // advice from the agriculture officer / RSK (voice or text) — everyone in the village sees it
-function farmAdvView(x) { return { id: x.id, text: x.text || '', voice: gsxFile(x.voice), dur: x.dur || 0, crop: x.crop || '', by: gsxName(x.by), at: x.createdAt }; }
-app.get('/api/gsx/farm/adv', auth, (req, res) => { const p = gsxGate(req, res, 'farm'); if (!p) return; res.json({ editor: farmEditor(req.user, p), list: gsxIt().filter((x) => x.t === 'agadv' && x.pid === p.id && !x.removed).sort((a, b) => b.createdAt - a.createdAt).slice(0, 40).map(farmAdvView) }); });
+function farmAdvView(x, ed) { return { id: x.id, text: x.text || '', voice: gsxFile(x.voice), dur: x.dur || 0, crop: x.crop || '', by: gsxName(x.by), at: x.createdAt, ...(ed ? { told: x.told ? { at: x.told.at, n: x.told.n } : null, waiting: !!x.tellAt && !x.told } : {}) }; }
+function farmAdvTell(p, x) { // 🔊 v531 the same phone voice path as announcements: ring + Telugu line (+ the officer's own voice), even with Maata closed
+  const audio = x.voice ? PUB() + '/api/gs/xv/' + x.voice.id + '?s=' + gsxVSig(x.voice.id) : '';
+  const say = p.name + ' రైతు సేవా కేంద్రం నుండి వ్యవసాయ సలహా. ' + (x.crop ? (farmTe(x.crop) || x.crop) + ' పంట రైతులకు. ' : '') + (x.text ? x.text + ' ' : '') + (x.voice ? 'ఇప్పుడు వారి మాట వినండి.' : '');
+  const sayEn = 'Farm advice from ' + p.name + (x.crop ? ' for ' + x.crop : '') + '. ' + (x.text || '');
+  const list = db.users.filter((y) => y.gs && y.gs.pid === p.id && y.id !== x.by && !y.deleted && (!x.crop || ((y.gsFarm || {}).crops || []).includes(farmCKey(x.crop)) || !((y.gsFarm || {}).crops || []).length));
+  const told = (x.told = { at: now(), n: 0 }); delete x.tellAt; let i = 0;
+  const step = () => {
+    for (const u of list.slice(i, i + 40)) {
+      if (!hasPush(u)) continue; told.n++; const title = '🧑‍🌾 వ్యవసాయ సలహా · ' + p.name, body = x.text || '🎤 వాయిస్ సలహా';
+      if (u.voiceAlerts === false) pushTo(u, { type: 'msg', title, body, tag: 'farmadv-' + x.id, url: '/?gsfarm=adv' }).catch(() => {});
+      else pushTo(u, { type: 'order_alert', kind: 'gsbc', title, body, tag: 'farmadv-' + x.id, url: '/?gsfarm=adv', say, sayEn, lang: 'te', audio }, { urgency: 'high', ttl: 6 * 3600 }).catch(() => {});
+    }
+    i += 40; if (i < list.length) setTimeout(step, 250); else save();
+  };
+  step(); return list.filter(hasPush).length;
+}
+setInterval(() => { // advice sent at night → the voice goes at 7 am
+  try { if (!gsxPollDay()) return; for (const x of gsxIt()) { if (x.t !== 'agadv' || x.removed || !x.tellAt || x.told) continue; const p = gsP(x.pid); if (!p || p.status !== 'approved' || !gsxOn(p, 'farm')) continue; farmAdvTell(p, x); } } catch (e) { console.error('[farm adv tell]', e.message); }
+}, 60000).unref?.();
+app.get('/api/gsx/farm/adv', auth, (req, res) => { const p = gsxGate(req, res, 'farm'); if (!p) return; const ed = farmEditor(req.user, p); res.json({ editor: ed, list: gsxIt().filter((x) => x.t === 'agadv' && x.pid === p.id && !x.removed).sort((a, b) => b.createdAt - a.createdAt).slice(0, 40).map((x) => farmAdvView(x, ed)) }); });
 app.post('/api/gsx/farm/adv', auth, (req, res) => {
   const p = gsxGate(req, res, 'farm'); if (!p) return; if (!farmEditor(req.user, p)) return res.status(403).json({ error: 'Only the sarpanch / RSK staff.' });
   const b = req.body || {}, text = gsxStr(b.text, 300), voice = b.voice ? gsFileOk(b.voice, req.user, ['audio/']) : null;
@@ -6279,8 +6299,8 @@ app.post('/api/gsx/farm/adv', auth, (req, res) => {
   if (gsxIt().filter((x) => x.t === 'agadv' && x.pid === p.id && now() - x.createdAt < 864e5).length >= 5) return res.status(429).json({ error: 'Up to 5 a day.' });
   const x = { id: newId(), t: 'agadv', pid: p.id, by: req.user.id, text, crop: gsxStr(b.crop, 30), ...(voice ? { voice, dur: Math.max(0, Math.min(60, Math.round(Number(b.dur) || 0))) } : {}), createdAt: now() };
   gsxIt().push(x); save(); let told = 0;
-  if (b.notify) { const h = gsIstHour(now()); if (h >= 7 && h < 21) for (const u of db.users.filter((y) => y.gs && y.gs.pid === p.id && y.id !== req.user.id && (!x.crop || ((y.gsFarm || {}).crops || []).includes(farmCKey(x.crop)) || !((y.gsFarm || {}).crops || []).length))) { if (!hasPush(u)) continue; told++; pushTo(u, { type: 'msg', title: '🧑‍🌾 వ్యవసాయ సలహా · ' + p.name, body: text || '🎤 వాయిస్ సలహా', tag: 'farmadv-' + x.id, url: '/?gsfarm=adv' }).catch(() => {}); } }
-  res.json({ ...farmAdvView(x), told });
+  if (b.notify) { if (gsxPollDay()) told = farmAdvTell(p, x); else { x.tellAt = 1; save(); } } // v531 voice to the farmers now — at night it waits till 7 am
+  res.json({ ...farmAdvView(x, true), told });
 });
 app.post('/api/gsx/farm/adv/:id/remove', auth, (req, res) => {
   const p = gsxGate(req, res, 'farm'); if (!p) return; const x = gsxIt().find((y) => y.t === 'agadv' && y.id === req.params.id && y.pid === p.id); if (!x || !farmEditor(req.user, p)) return res.status(404).json({ error: 'Not found.' });
