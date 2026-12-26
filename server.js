@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 540;
+const MAATA_VERSION = 541;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -5814,6 +5814,7 @@ function gsxRemindTick() { // v529 ① evening before 6–9:30 pm ② on the day
 }
 setInterval(gsxRemindTick, 60000).unref?.(); setTimeout(gsxRemindTick, 20000); // every minute, and right after the server wakes up
 function gsxNeedAwake() { // an event with a reminder in the next 2 days (or a question waiting for its 7 am voice) → keep the free server awake so it is not missed
+  if (billNeedAwake()) return true; /* v541: 8–10 am so bill reminders go out on time */
   const today = gsxYmd(now()), end = gsxAddD(today, 2);
   if (gsxIt().some((x) => x.t === 'poll' && !x.removed && !x.told && !gsxPollShut(x) && (x.tellAt || now() - x.createdAt < 3 * 864e5))) return true;
   if (gsxIt().some((x) => x.t === 'agadv' && !x.removed && x.tellAt && !x.told)) return true; // v531
@@ -6546,6 +6547,69 @@ setInterval(() => { // 10 am on the 1st of every month, and every Monday in Marc
     for (const p of db.gsPanch) { if (p.status !== 'approved' || !gsxOn(p, 'tax')) continue; const C = taxCfg(p); if (!C.upi || C.remind === false || gsxYmd(C.remAt || 0) === d) continue; taxRemindSend(p); }
   } catch (e) { console.error('[tax remind]', e.message); }
 }, 20 * 60e3).unref?.();
+// 💡 v541 Bills — step 1: current-bill reminders only. No money passes through Maata: the voice reminder comes before the due date,
+// "Pay" opens the board's own site (or any UPI app's bill pay) with the service number copied. Up to 6 meters (house, shop, farm motor…).
+const BILL_BOARDS = ['APSPDCL', 'APCPDCL', 'APEPDCL', 'TGSPDCL', 'TGNPDCL', 'OTHER'];
+const billIt = (u) => (u.bills || (u.bills = []));
+function billDue(b, today) { // the next unpaid due date (an overdue one stays for 10 days)
+  const from = gsxAddD(today, -10);
+  if (b.due && b.due >= from && b.paidDue !== b.due) return b.due;
+  if (!b.day) return '';
+  let [y, m] = today.split('-').map(Number);
+  for (let k = 0; k < 3; k++) { const last = new Date(Date.UTC(y, m, 0)).getUTCDate(), d = y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(b.day, last)).padStart(2, '0');
+    if (d >= from && !(b.paidDue && d <= gsxAddD(b.paidDue, 20))) return d; /* a paid bill covers its month */ m++; if (m > 12) { m = 1; y++; } }
+  return '';
+}
+const billDays = (d, today) => Math.round((Date.parse(d + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 864e5);
+const billOut = (b, today) => { const due = billDue(b, today); return { id: b.id, board: b.board, sno: b.sno, name: b.name, day: b.day || 0, amt: b.due && b.due === due ? b.amt || 0 : 0, due, days: due ? billDays(due, today) : null, remind: b.remind !== false, paidDue: b.paidDue || '', paidAt: b.paidAt || 0, told: b.told || null }; };
+app.get('/api/bills', auth, (req, res) => { const today = gsxYmd(now()); res.json({ boards: BILL_BOARDS, list: billIt(req.user).map((b) => billOut(b, today)), today, voice: req.user.voiceAlerts !== false }); });
+app.post('/api/bills', auth, (req, res) => { // add or edit one meter
+  const L = billIt(req.user), b0 = req.body || {}, id = gsxStr(b0.id, 40);
+  const sno = String(b0.sno || '').replace(/\s+/g, '').slice(0, 20), board = BILL_BOARDS.includes(b0.board) ? b0.board : 'APSPDCL', day = Math.max(0, Math.min(31, parseInt(b0.day, 10) || 0));
+  if (!/^[0-9A-Za-z\-\/]{4,20}$/.test(sno)) return res.status(400).json({ error: 'Enter the service number printed on the bill.' });
+  let due = String(b0.due || ''); if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) due = ''; const amt = Math.max(0, Math.min(1e6, Math.round(Number(b0.amt) || 0)));
+  if (!day && !due) return res.status(400).json({ error: 'Enter the due day (or this bill\'s due date).' });
+  let b = id ? L.find((x) => x.id === id) : null;
+  if (!b) { if (L.length >= 6) return res.status(400).json({ error: 'Up to 6 meters.' }); if (L.some((x) => x.sno === sno)) return res.status(400).json({ error: 'This service number is already added.' }); b = { id: newId(), createdAt: now() }; L.push(b); }
+  Object.assign(b, { sno, board, day: day || (due ? +due.slice(8) : 0), name: gsxStr(b0.name, 40) || 'ఇల్లు', remind: b0.remind !== false });
+  if (!due && amt) due = billDue(b, gsxYmd(now())); /* an amount without a date belongs to the coming due day */
+  if (due) { b.due = due; b.amt = amt; if (b.paidDue === due) delete b.paidDue; } else if ('amt' in b0 && b.due) b.amt = amt;
+  save(); res.json(billOut(b, gsxYmd(now())));
+});
+app.post('/api/bills/:id/paid', auth, (req, res) => { // "I paid" → quiet until the next cycle
+  const b = billIt(req.user).find((x) => x.id === req.params.id); if (!b) return res.status(404).json({ error: 'Not found.' });
+  const today = gsxYmd(now()), due = billDue(b, today); if (!due) return res.status(400).json({ error: 'No bill due.' });
+  if (req.body && req.body.undo) { if (b.paidPrev !== undefined) { if (b.paidPrev) b.paidDue = b.paidPrev; else delete b.paidDue; } delete b.paidPrev; delete b.paidAt; }
+  else { b.paidPrev = b.paidDue || ''; b.paidDue = due; b.paidAt = now(); if (b.due === due) { delete b.due; delete b.amt; } }
+  save(); res.json(billOut(b, today));
+});
+app.post('/api/bills/:id/del', auth, (req, res) => { const L = billIt(req.user), i = L.findIndex((x) => x.id === req.params.id); if (i < 0) return res.status(404).json({ error: 'Not found.' }); L.splice(i, 1); save(); res.json({ ok: true }); });
+app.post('/api/bills/:id/test', auth, (req, res) => { const b = billIt(req.user).find((x) => x.id === req.params.id); if (!b) return res.status(404).json({ error: 'Not found.' }); if (!hasPush(req.user)) return res.status(400).json({ error: 'Notifications are off on this phone.' }); billTell(req.user, b, billDue(b, gsxYmd(now())) || gsxYmd(now()), true); res.json({ ok: true }); });
+function billSay(b, due, today) {
+  const n = billDays(due, today), when = n > 1 ? n + ' రోజుల్లో' : n === 1 ? 'రేపు' : n === 0 ? 'ఈ రోజే' : (-n) + ' రోజుల క్రితమే అయిపోయింది';
+  const whenEn = n > 1 ? 'in ' + n + ' days' : n === 1 ? 'tomorrow' : n === 0 ? 'today' : 'passed ' + (-n) + ' days ago';
+  const amt = b.due === due && b.amt ? ' మొత్తం ' + b.amt + ' రూపాయలు.' : '', amtEn = b.due === due && b.amt ? ' Amount ' + b.amt + ' rupees.' : '';
+  return { say: b.name + ' కరెంట్ బిల్లు. సర్వీస్ నంబర్ ' + b.sno.split('').join(' ') + '. కట్టడానికి చివరి తేదీ ' + when + '.' + amt + (n <= 0 ? ' ఆలస్య రుసుము, కరెంట్ కట్ కాకుండా వెంటనే కట్టండి.' : ''), sayEn: b.name + ' electricity bill, service number ' + b.sno + '. Last date ' + whenEn + '.' + amtEn, when, n };
+}
+function billTell(u, b, due, test) {
+  const today = gsxYmd(now()), S = billSay(b, due, today), title = '💡 ' + b.name + ' కరెంట్ బిల్లు · ' + (S.n < 0 ? 'గడువు దాటింది' : 'చివరి తేదీ ' + S.when), body = 'సర్వీస్ నం. ' + b.sno + (b.due === due && b.amt ? ' · ₹' + b.amt : '') + ' · కట్టాక "✅ కట్టాను" నొక్కండి';
+  if (u.voiceAlerts === false) pushTo(u, { type: 'msg', title, body, tag: 'bill-' + b.id, url: '/?bills=1' }).catch(() => {});
+  else pushTo(u, { type: 'order_alert', kind: 'gsbc', title, body, tag: 'bill-' + b.id, url: '/?bills=1', say: S.say, sayEn: S.sayEn, lang: 'te', audio: '' }, { urgency: 'high', ttl: 6 * 3600 }).catch(() => {});
+  if (!test) { b.told = { at: now(), k: due + '@' + S.n }; }
+}
+const BILL_STAGES = [3, 1, 0, -2]; // 3 days before, the day before, the last day, and once 2 days after
+function billTick() { // 9 am – 8 pm IST, each stage once (a server that slept at 9 still sends when it wakes)
+  const h = gsIstHour(now()); if (h < 9 || h >= 20) return; const today = gsxYmd(now()); let ch = false;
+  for (const u of db.users) { if (!u.bills || !u.bills.length || u.deleted || !hasPush(u)) continue;
+    for (const b of u.bills) { if (b.remind === false) continue; const due = billDue(b, today); if (!due) continue; const n = billDays(due, today);
+      const st = BILL_STAGES.filter((x) => x >= n).pop(); if (st === undefined || n < -2) continue; // the stage we are in now
+      const k = due + '@' + st; if (b.told && (b.told.k === k || (b.told.k && b.told.k.startsWith(due + '@') && +b.told.k.split('@')[1] <= st))) continue;
+      if (n > 3) continue; billTell(u, b, due); b.told.k = k; ch = true; } }
+  if (ch) save();
+}
+setInterval(billTick, 10 * 60e3); setTimeout(billTick, 30e3);
+function billNeedAwake() { const h = gsIstHour(now()); return h >= 8 && h < 10 && db.users.some((u) => u.bills && u.bills.some((b) => b.remind !== false)); }
+
 // Maata admin: every announcement, reported ones first; remove
 app.get('/admin/api/gs/bc', adminAuth, (req, res) => {
   res.json(db.gsBc.slice().sort((a, b) => ((b.reports || []).length - (a.reports || []).length) || b.createdAt - a.createdAt).slice(0, 300).map((x) => {
