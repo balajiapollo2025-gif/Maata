@@ -2663,7 +2663,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 536;
+const MAATA_VERSION = 537;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -6236,9 +6236,9 @@ app.get('/api/gsx/farm/markets', auth, async (req, res) => { // markets of one s
   const p = gsxGate(req, res, 'farm'); if (!p) return; const home = farmHome(p), st = req.query.state ? farmState(gsxStr(req.query.state, 40)) : home;
   if (!FARM_STATES.includes(st) && st !== home) return res.status(400).json({ error: 'Unknown state.' });
   const S = await farmMandiFetch(st).catch(() => farmMandi().states[st] || {});
-  const by = new Map(); for (const x of farmLive(S)) { const o = by.get(x.mk) || { mk: x.mk, di: x.di, n: 0 }; o.n++; by.set(x.mk, o); }
+  const by = new Map(); for (const x of farmLive(S)) { const o = by.get(x.mk) || { mk: x.mk, di: x.di, n: 0, t: 0 }; o.n++; if (x.d && x.d === S.latest) o.t++; by.set(x.mk, o); }
   const states = FARM_STATES.includes(home) ? FARM_STATES : [home, ...FARM_STATES];
-  res.json({ ok: !!process.env.DATA_GOV_KEY, err: (S && S.err) || '', state: st, home, states, editor: farmEditor(req.user, p), chosen: farmMarketsFor(p).map((m) => farmMkKey(m.st, m.mk)),
+  res.json({ ok: !!process.env.DATA_GOV_KEY, err: (S && S.err) || '', state: st, home, district: p.district || '', latest: (S && S.latest) || '', states, editor: farmEditor(req.user, p), chosen: farmMarketsFor(p).map((m) => farmMkKey(m.st, m.mk)),
     markets: [...by.values()].sort((a, b) => a.di.localeCompare(b.di) || a.mk.localeCompare(b.mk)).slice(0, 800) });
 });
 app.post('/api/gsx/farm/me', auth, (req, res) => {
