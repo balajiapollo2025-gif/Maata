@@ -44,6 +44,8 @@ class MaataMessagingService : FirebaseMessagingService() {
             "secure_found" -> { SecureAlarm.stop(this); Notifier.showMessage(this, d["title"] ?: "Maata Secure", d["body"] ?: "", "maata-secure", d["url"] ?: "/") }
             else -> Notifier.showMessage(this, d["title"] ?: "Maata", d["body"] ?: "", d["tag"] ?: (d["type"] ?: "maata"), d["url"] ?: "/")
         }
+        // ✓✓ v543: like WhatsApp — tell the server this message reached the phone (Maata may be closed) → the sender sees two grey ticks
+        d["mid"]?.let { if (it.isNotEmpty()) Notifier.ackDelivered(this, it) }
         // 📥 v507: a photo / video came — save it into the Gallery now, like WhatsApp (also when Maata is closed)
         if (!d["gm"].isNullOrEmpty()) GallerySaver.fromPush(this, d)
     }

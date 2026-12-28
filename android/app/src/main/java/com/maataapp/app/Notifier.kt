@@ -81,6 +81,19 @@ object Notifier {
         val p = prefs(ctx); return p.getString("ended", null) == callId && System.currentTimeMillis() - p.getLong("endedAt", 0) < 120_000
     }
     /** Tell the Maata server "this phone is ringing", so the caller sees "Ringing…" (like WhatsApp). */
+    fun ackDelivered(ctx: Context, mid: String) { // v543: two grey ticks for the sender
+        val token = token(ctx); if (token.isEmpty()) return
+        Thread {
+            try {
+                val c = java.net.URL(BuildConfig.APP_URL + "/api/push/delivered").openConnection() as java.net.HttpURLConnection
+                c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 8000; c.readTimeout = 8000
+                c.setRequestProperty("Content-Type", "application/json")
+                c.outputStream.use { it.write(org.json.JSONObject().put("fcm", token).put("mids", org.json.JSONArray().put(mid)).toString().toByteArray()) }
+                c.responseCode; c.disconnect()
+            } catch (_: Exception) { }
+        }.start()
+    }
+
     fun ackRinging(ctx: Context, callId: String) {
         val token = token(ctx); if (token.isEmpty()) return
         Thread {
