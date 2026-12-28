@@ -491,6 +491,24 @@ app.post('/api/push/ringing', (req, res) => {
   if (!pr.rang) { pr.rang = true; io.to('user:' + pr.from).emit('call:ringing', { callId, ...tuneOf(u) }); }
   res.json({ ok: true, live: true });
 });
+// ✓✓ v543: like WhatsApp — the phone got the notification (Maata closed, internet on) → "delivered" (two grey ticks) at once, not only when Maata is next opened
+function msgDeliveredBy(u, ids) {
+  const byFrom = {}; let ch = false, i = db.messages.length - 1; const want = new Set(ids), left = new Set(ids);
+  for (; i >= 0 && left.size; i--) { const m = db.messages[i]; if (!want.has(m.id)) continue; left.delete(m.id); if (m.deleted || m.from === u.id) continue;
+    if (m.group) { const g = groupById(m.group); if (!gMember(g, u.id)) continue; m.deliveredBy = m.deliveredBy || {}; if (m.deliveredBy[u.id]) continue; m.deliveredBy[u.id] = now(); ch = true;
+      if (m.status === 'sent' && g.members.every((x) => x.id === m.from || m.deliveredBy[x.id] || (m.readBy || {})[x.id])) { m.status = 'delivered'; m.deliveredAt = now(); (byFrom[m.from] = byFrom[m.from] || []).push(m.id); } }
+    else if (m.to === u.id && m.status === 'sent') { m.status = 'delivered'; m.deliveredAt = now(); ch = true; (byFrom[m.from] = byFrom[m.from] || []).push(m.id); } }
+  if (ch) save();
+  for (const [from, list] of Object.entries(byFrom)) io.to('user:' + from).emit('msg:status', { ids: list, status: 'delivered' });
+  return Object.values(byFrom).reduce((a, x) => a + x.length, 0);
+}
+app.post('/api/push/delivered', (req, res) => { // the Android app (FCM token) or the browser's service worker (push endpoint) says "this notification reached the phone"
+  const fcm = String(req.body?.fcm || ''), ep = String(req.body?.ep || ''), ids = (Array.isArray(req.body?.mids) ? req.body.mids : [req.body?.mid]).map((x) => String(x || '')).filter((x) => x.length > 4 && x.length < 80).slice(0, 50);
+  if (!ids.length || (!fcm && !ep)) return res.json({ ok: false });
+  const u = db.users.find((x) => (fcm && (x.fcmTokens || []).some((t) => t.token === fcm)) || (ep && (x.pushSubs || []).some((t) => t.endpoint === ep)));
+  if (!u) return res.json({ ok: false });
+  res.json({ ok: true, n: msgDeliveredBy(u, ids) });
+});
 // Message notifications for people who are not online right now
 function previewOf(m) {
   if (m.type === 'text') return m.text.slice(0, 120);
@@ -525,7 +543,7 @@ function voiceAlerts0(fromUser, m) { // returns the ids that got a spoken alert 
     const key = id + '|' + chat; if (now() - (vaLast.get(key) || 0) < 12000) continue; vaLast.set(key, now());
     const v = vaSayOf(u, fromUser, m, g), saved = contactsOf(u).find((c) => c.id === fromUser.id);
     // 'gsbc' + an audio link = the Android app says the line ONCE, then plays the voice note (no voice note: '-' → nothing to play)
-    pushTo(u, { type: 'order_alert', kind: 'gsbc', title: '🔊 ' + (g ? g.name : saved ? saved.name : fromUser.name), body: (g ? (saved ? saved.name : fromUser.name) + ': ' : '') + previewOf(m), tag: chat, url: '/#chat=' + chat, say: v.say, sayEn: v.sayEn, lang: v.lang, audio: v.audio || '-', ...gmFields(m) }, { urgency: 'high', ttl: 600 }).catch(() => {});
+    pushTo(u, { type: 'order_alert', kind: 'gsbc', mid: m.id, title: '🔊 ' + (g ? g.name : saved ? saved.name : fromUser.name), body: (g ? (saved ? saved.name : fromUser.name) + ': ' : '') + previewOf(m), tag: chat, url: '/#chat=' + chat, say: v.say, sayEn: v.sayEn, lang: v.lang, audio: v.audio || '-', ...gmFields(m) }, { urgency: 'high', ttl: 600 }).catch(() => {});
     done.add(id);
   }
   if (vaLast.size > 5000) for (const [k2, t] of vaLast) if (now() - t > 60000) vaLast.delete(k2);
@@ -572,12 +590,12 @@ function notifyOffline(fromUser, m, skip) {
       if (x.id === fromUser.id || isOnline(x.id) || (skip && skip.has(x.id))) continue;
       const u = userById(x.id); if (!u || (u.muted || []).includes('g:' + g.id)) continue;
       const saved = contactsOf(u).find((c) => c.id === fromUser.id);
-      pushTo(u, { type: 'msg', title: g.name, body: (saved ? saved.name : fromUser.name) + ': ' + body, tag: 'g:' + g.id, url: '/#chat=g:' + g.id, ...gmFields(m) });
+      pushTo(u, { type: 'msg', title: g.name, body: (saved ? saved.name : fromUser.name) + ': ' + body, tag: 'g:' + g.id, url: '/#chat=g:' + g.id, mid: m.id, ...gmFields(m) });
     }
   } else {
     const u = userById(m.to); if (!u || isOnline(u.id) || (u.muted || []).includes(fromUser.id) || (skip && skip.has(u.id))) return;
     const saved = contactsOf(u).find((c) => c.id === fromUser.id);
-    pushTo(u, { type: 'msg', title: saved ? saved.name : fromUser.name + ' (' + fromUser.phone + ')', body, tag: fromUser.id, url: '/#chat=' + fromUser.id, ...gmFields(m) });
+    pushTo(u, { type: 'msg', title: saved ? saved.name : fromUser.name + ' (' + fromUser.phone + ')', body, tag: fromUser.id, url: '/#chat=' + fromUser.id, mid: m.id, ...gmFields(m) });
   }
 }
 // Calls to someone whose app is closed: wake the phone with a push, keep the call waiting ~40 s
@@ -753,7 +771,8 @@ self.addEventListener('push', (e) => {
   const opts = { body: d.body || '', icon: '/icons/icon-192.png?v=5', badge: '/icons/badge-96.png', tag: d.tag || d.type || 'maata', renotify: true, data: { url: d.url || '/', type: d.type, callId: d.callId },
     vibrate: call ? [800, 400, 800, 400, 800, 400, 800] : [150, 80, 150], requireInteraction: call, silent: false, timestamp: Date.now(), image: undefined,
     actions: call ? [{ action: 'answer', title: '📞 Answer' }, { action: 'decline', title: '✖ Decline' }] : [{ action: 'open', title: 'Open' }] };
-  e.waitUntil(self.registration.showNotification(d.title || 'Maata', opts));
+  const ack = d.mid ? self.registration.pushManager.getSubscription().then((sub) => sub && fetch('/api/push/delivered', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ep: sub.endpoint, mids: [d.mid] }) })).catch(() => {}) : null; // v543 ✓✓
+  e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'Maata', opts), ack]));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
@@ -2663,7 +2682,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 542;
+const MAATA_VERSION = 543;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -13225,9 +13244,12 @@ io.on('connection', (socket) => {
   pushLive();
 
   const bySender = {};
+  const gSent = [], myG = new Set((db.groups || []).filter((g) => gMember(g, me)).map((g) => g.id));
   for (const m of db.messages) {
     if (m.to === me && m.status === 'sent') { m.status = 'delivered'; m.deliveredAt = now(); (bySender[m.from] = bySender[m.from] || []).push(m.id); }
+    else if (m.group && m.status === 'sent' && myG.has(m.group) && m.from !== me && !(m.deliveredBy && m.deliveredBy[me])) gSent.push(m.id); // v543: group ticks too
   }
+  if (gSent.length) setTimeout(() => { try { const u0 = userById(me); if (u0) for (let k = 0; k < gSent.length; k += 50) msgDeliveredBy(u0, gSent.slice(k, k + 50)); } catch (e) { console.error('[grp delivered]', e.message); } }, 50);
   if (Object.keys(bySender).length) {
     save();
     for (const [sender, ids] of Object.entries(bySender)) io.to(room(sender)).emit('msg:status', { ids, status: 'delivered' });
