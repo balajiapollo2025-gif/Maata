@@ -254,7 +254,9 @@ function sessKeepOnly(u, sid) {
 const SESS_IDLE_DAYS = [1, 3, 7, 14, 30];
 const tokenSid = (token) => { try { return jwt.decode(token)?.sid || null; } catch { return null; } };
 function findUserByToken(token) {
-  const p = jwt.verify(token, JWT_SECRET);
+  // v544: like WhatsApp — a phone stays logged in for ever while its login is in "Logged-in devices". The 30-day date inside the token no longer logs
+  // anyone out: a login session (sid) lives until it is logged out, the password changes, or (browser / computer only) it is not used for 30 days.
+  let p; try { p = jwt.verify(token, JWT_SECRET); } catch (e) { if (e.name !== 'TokenExpiredError') throw e; p = jwt.verify(token, JWT_SECRET, { ignoreExpiration: true }); if (!p.sid || p.did) throw e; }
   if (!p.sub) return null;
   const u = userById(p.sub);
   if (!u || u.status === 'blocked' || (u.tokenVersion || 0) !== (p.tv || 0)) return null;
@@ -2682,7 +2684,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 543;
+const MAATA_VERSION = 544;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
