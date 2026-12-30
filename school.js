@@ -1,4 +1,4 @@
-/* 🏫 Maata School (v475 · tab order v545 · box gaps v546-547) — loaded only when someone opens School, so the main app page stays small.
+/* 🏫 Maata School (v475 · tab order v545 · box gaps v546-547 · receipt print, dues format v548) — loaded only when someone opens School, so the main app page stays small.
    Uses the app's helpers: el, $, api, toast, odPage, gT, vaSpeak, secPos, loadLeaflet, token. */
 (() => {
   if (window.SCH && window.SCH.v) return;
@@ -339,7 +339,7 @@
     const f = el('div', 'ln'); f.style.marginTop = '8px'; f.append(el('small', null, T('ఆఫీస్: ', 'Office: ') + p.by + ' · Maata ద్వారా'), sealEl(p)); f.style.alignItems = 'flex-end'; b.append(f);
     body.append(r); const row = el('div', 'sc-row sc-noprint'); row.style.marginTop = '10px';
     const busy = (fn) => async (ev) => { const b0 = ev.currentTarget; b0.disabled = true; try { await fn(); } catch (e) { toast(T('మళ్ళీ ప్రయత్నించండి', 'Try again')); } finally { b0.disabled = false; } };
-    row.append(btn('sc-b', '📄 PDF', busy(() => rcptPdf(p))), btn('sc-b g', '📤 ' + T('షేర్ (WhatsApp)', 'Share (WhatsApp)'), busy(() => rcptShare(p))));
+    row.append(btn('sc-b', '🖨️ ' + T('ప్రింట్', 'Print'), busy(() => rcptPrint(p))), btn('sc-b', '📄 PDF', busy(() => rcptPdf(p))), btn('sc-b g', '📤 ' + T('షేర్ (WhatsApp)', 'Share (WhatsApp)'), busy(() => rcptShare(p))));
     body.append(row);
   };
 
@@ -378,6 +378,35 @@
     if (typeof nativeShareText === 'function' && nativeShareText(t, T('రసీదు షేర్', 'Share receipt'))) return;
     if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = rcptName(p, '.png'); document.body.append(a); a.click(); a.remove(); toast(T('రసీదు బొమ్మ డౌన్‌లోడ్ అయింది', 'Receipt picture downloaded'));
+  }
+  // v548 🖨️ print the receipt: in the Maata app → Android print (Wi-Fi / any printer) or the shop's receipt printer (Maata Print setup); in a browser → the browser's print
+  async function rcptPrint(p) {
+    const A = window.MaataAndroid;
+    if (!(A && A.docPrintEnd && A.shareFileStart && typeof pdfFromPages === 'function' && typeof PRD !== 'undefined')) { window.print(); return; }
+    let thermal = false; try { const c = typeof prCfg === 'function' ? prCfg() : null; thermal = !!(c && typeof prReady === 'function' && prReady(c)); } catch {}
+    const go = async (way) => {
+      toast('🖨️ ' + T('ప్రింట్‌కి తయారు చేస్తున్నాం…', 'Getting it ready to print…'));
+      const blob = await pdfFromPages([rcptCanvas(p)]), name = rcptName(p, '.pdf');
+      if (!A.shareFileStart(name)) throw new Error('file');
+      const buf = new Uint8Array(await blob.arrayBuffer()), step = 768 * 1024;
+      for (let k = 0; k < buf.length; k += step) { let s2 = ''; const part = buf.subarray(k, k + step); for (let i = 0; i < part.length; i += 8192) s2 += String.fromCharCode.apply(null, part.subarray(i, i + 8192)); if (!A.shareFileChunk(btoa(s2))) throw new Error('file'); }
+      const id = 'r' + ++PRD.seq, job = { id, mode: way, mime: 'application/pdf', name: 'Maata receipt ' + (p.no || ''), color: true, duplex: false, copies: 1, range: '' };
+      if (way === 'thermal') { const c = prCfg(); Object.assign(job, { type: c.type, address: c.address, usbKey: c.usbKey, host: c.host, port: Number(c.port) || 9100, width: c.width, dark: c.dark, cut: c.cut !== false, slow: !!c.slow }); }
+      const t = setTimeout(() => PRD.cb.delete(id), way === 'thermal' ? 120000 : 20000);
+      PRD.cb.set(id, (st) => {
+        if (st === 'open') { clearTimeout(t); PRD.cb.delete(id); toast('🖨️ ' + T('పైన ప్రింటర్ ఎంచుకుని 🖨️ నొక్కండి', 'Pick the printer at the top, then tap 🖨️'), 6000); return; }
+        if (st === 'queued') return toast('🖨️ ' + T('ప్రింటర్‌కి పంపాం…', 'Sent to the printer…'));
+        if (st === 'done') { clearTimeout(t); PRD.cb.delete(id); return toast('✅ ' + T('ప్రింట్ అయింది', 'Printed')); }
+        if (st === 'cancelled') { PRD.cb.delete(id); return; }
+        clearTimeout(t); PRD.cb.delete(id); toast('❌ ' + (st === 'noprint' ? T('ఈ ఫోన్‌లో ప్రింట్ సర్వీస్ లేదు — PDF సేవ్ చేసి ప్రింట్ చేయండి', 'No print service on this phone — save the PDF and print it') : T('ప్రింట్ కాలేదు — ప్రింటర్ ఆన్‌లో ఉందా, అదే Wi-Fi లో ఉందా చూడండి', 'Could not print — check the printer is on and on the same Wi-Fi')), 7000);
+      });
+      A.docPrintEnd(JSON.stringify(job));
+    };
+    if (!thermal) return go('system');
+    const sh = el('div', 'sc-card'); sh.style.cssText = 'position:fixed;left:12px;right:12px;bottom:16px;z-index:9999;box-shadow:0 10px 40px rgba(0,0,0,.25)';
+    const x = (t, way) => btn('sc-b w', t, async () => { sh.remove(); try { await go(way); } catch { toast(T('మళ్ళీ ప్రయత్నించండి', 'Try again')); } });
+    sh.append(el('h3', null, '🖨️ ' + T('ఏ ప్రింటర్?', 'Which printer?')), x('🖨️ ' + T('మామూలు ప్రింటర్ (A4 / Wi-Fi)', 'Normal printer (A4 / Wi-Fi)'), 'system'), x('🧾 ' + T('రసీదు ప్రింటర్ (2 / 3 అంగుళాలు)', 'Receipt printer (2 / 3 inch)'), 'thermal'), btn('sc-b l w', T('వద్దు', 'Cancel'), () => sh.remove()));
+    document.body.append(sh);
   }
   async function rcptPdf(p) {
     if (typeof pdfFromPages !== 'function') return window.print(); // office computer page: the browser prints / saves PDF
@@ -676,7 +705,27 @@
       try { const p = await api('/api/sch/' + s.id + '/cash', { method: 'POST', body: JSON.stringify({ stu: pick.id, heads: H, mode }) }); toast('🧾 ' + p.no); S.receipt(p.id); } catch (e) { toast(e.message); } }));
     box.append(ca);
     const fr = card(); fr.append(el('h3', null, '🔔 ' + T('ఫీజు రిమైండర్ — బాకీ లిస్ట్ (Excel) అప్‌లోడ్', 'Fee reminder — upload the dues list (Excel)')), el('p', 'sc-note', T('కాలమ్‌లు: విద్యార్థి పేరు, తరగతి, (Roll), బాకీ, చివరి తేదీ. ప్రతి పేరెంట్‌కి వాళ్ళ పిల్లల పేరు, బాకీతో వేరే వాయిస్ వెళ్తుంది.', 'Columns: student name, class, (roll), due, last date. Each parent gets their own child’s name and amount.')));
-    fr.append(btn('sc-var', '⬇️ ' + T('టెంప్లేట్', 'Template'), () => csvDownload('fee-dues-template.csv', [['Student name', 'Class', 'Section', 'Roll', 'Due', 'Last date'], ['Ravi Kumar', '7', 'A', '8', '4500', '20-12-2026']])));
+    { // v548: show exactly how to type the Excel, and a template already filled with this school's students
+      const g = el('details', 'sc-fmt'); g.open = true; g.append(el('summary', null, '📋 ' + T('Excel ఇలా టైప్ చేయండి (ఉదాహరణ)', 'How to type the Excel (example)')));
+      const tb = el('table'); tb.style.cssText = 'width:100%;border-collapse:collapse;font-size:12.5px;margin:8px 0;background:#fff';
+      const R0 = [['Student name', 'Class', 'Section', 'Roll', 'Due', 'Last date'], ['Ravi Kumar', '7', 'A', '8', '4500', '20-01-2027'], ['Sita Devi', '7', 'A', '12', '3000', '20-01-2027'], ['Arjun', '5', 'B', '3', '6200', '31-01-2027']];
+      R0.forEach((r, i) => { const tr = el('tr'); r.forEach((v) => { const td = el(i ? 'td' : 'th', null, v); td.style.cssText = 'border:1px solid #D9C9A3;padding:5px 6px;text-align:left;' + (i ? '' : 'background:#0F766E;color:#fff;font-weight:700'); tr.append(td); }); tb.append(tr); });
+      const sc = el('div'); sc.style.overflowX = 'auto'; sc.append(tb); g.append(sc);
+      const ul = el('ul'); ul.style.cssText = 'margin:4px 0 10px;padding-left:20px;font-size:13px;line-height:1.6';
+      for (const t of [T('మొదటి వరుస (row 1) లో ఈ 6 పేర్లు ఇలాగే: Student name · Class · Section · Roll · Due · Last date', 'Row 1 = these 6 headings: Student name · Class · Section · Roll · Due · Last date'),
+        T('పేరు, తరగతి 👥 లిస్టులు లో ఉన్నట్టే రాయండి — లేదా తరగతి + Roll నంబర్ సరిపోతే చాలు', 'Name and class as in 👥 Lists — or class + roll number is enough'),
+        T('Due లో అంకెలు మాత్రమే: 4500 (₹, కామా అవసరం లేదు)', 'Due = numbers only: 4500 (no ₹ or commas needed)'),
+        T('Last date: 20-01-2027 లాగా (రోజు-నెల-సంవత్సరం). ఖాళీగా ఉంటే మెసేజ్‌లో తేదీ రాదు', 'Last date like 20-01-2027 (day-month-year). Empty → no date in the message'),
+        T('Section, Roll లేకపోతే ఖాళీ వదిలేయండి · ఒక్కో విద్యార్థికి ఒక్క వరుస', 'No section / roll? Leave it empty · one row per student'),
+        T('సేవ్ చేసేటప్పుడు Excel (.xlsx) లేదా CSV — రెండూ సరే', 'Save as Excel (.xlsx) or CSV — both work')]) ul.append(el('li', null, t));
+      g.append(ul); fr.append(g);
+      const tpl = btn('sc-var', '⬇️ ' + T('టెంప్లేట్ — మా విద్యార్థుల పేర్లతో', 'Template — with our students'), async () => {
+        let L = []; try { const d = await api('/api/sch/' + s.id + '/students'); L = (d.students || d || []).filter((x) => !x.left); } catch {}
+        const rows = [R0[0]]; for (const x of L) { const m = String(x.cls || '').match(/^(.*?)-([A-Za-z0-9]+)$/); rows.push([x.name, m ? m[1] : x.cls, m ? m[2] : '', x.roll || '', x.due || '', x.dueDate || '']); }
+        if (rows.length === 1) rows.push(...R0.slice(1));
+        csvDownload('fee-dues-' + (s.code || 'school') + '.csv', rows); toast('⬇️ ' + (L.length ? L.length + T(' మంది విద్యార్థులతో — Due, Last date నింపి అప్‌లోడ్ చేయండి', ' students — fill Due and Last date, then upload') : T('ఉదాహరణ టెంప్లేట్', 'Example template')), 6000); });
+      fr.append(tpl);
+    }
     const f = el('input'); f.type = 'file'; f.accept = '.xlsx,.xls,.csv'; const mb = el('div'); fr.append(f, mb); let getRows = null;
     const tx = el('textarea', 'sc-ta'); tx.value = 'నమస్కారం. {విద్యార్థి} గారి తల్లిదండ్రులకు, ' + s.name + ' నుండి. {బాకీ} ఫీజు బాకీ ఉంది. దయచేసి {తేదీ} లోపు కట్టండి.';
     const vars = el('div', 'sc-chips'); for (const v of ['{విద్యార్థి}', '{తరగతి}', '{బాకీ}', '{తేదీ}']) vars.append(btn('sc-var', v, () => { tx.setRangeText(v, tx.selectionStart, tx.selectionEnd, 'end'); tx.focus(); }));
