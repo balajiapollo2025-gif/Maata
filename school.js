@@ -1,4 +1,4 @@
-/* 🏫 Maata School (v475 · tab order v545 · box gaps v546-547 · receipt print, dues format v548) — loaded only when someone opens School, so the main app page stays small.
+/* 🏫 Maata School (v475 · tab order v545 · box gaps v546-547 · receipt print, dues format v548 · teacher attendance tab v549) — loaded only when someone opens School, so the main app page stays small.
    Uses the app's helpers: el, $, api, toast, odPage, gT, vaSpeak, secPos, loadLeaflet, token. */
 (() => {
   if (window.SCH && window.SCH.v) return;
@@ -618,9 +618,9 @@
     const tabs = el('div', 'sc-tabs sc-tabs-top'), box = el('div'); pg.insertBefore(tabs, body); body.append(box);
     const money = role === 'principal' || (role === 'office' && s.officePay);
     // v545: same order as the printed guide (brochure) — each tab carries its guide number, so "tab 8 · Fees" matches the guide
-    const TABS = [['set', '⚙️ ' + T('సెట్టింగ్స్', 'Settings')], ['lists', '👥 ' + T('లిస్టులు', 'Lists')], ['msg', '📢 ' + T('మెసేజ్', 'Message'), F(s, 'msg')], ['att', '📋 ' + T('హాజరు', 'Attendance'), F(s, 'att')], ['live', '📊 ' + T('ఈరోజు', 'Today')], ['fees', '💰 ' + T('ఫీజు', 'Fees'), F(s, 'fees') || F(s, 'feeplan')], ['pay', '💵 ' + T('జీతాలు', 'Salaries'), F(s, 'payroll') && money], ['book', '📒 ' + T('డేబుక్', 'Daybook'), F(s, 'book')], ['bus', '🚌 ' + T('బస్సులు', 'Buses'), F(s, 'bus')], ['rep', '📈 ' + T('రిపోర్టులు', 'Reports'), F(s, 'reports') || F(s, 'adv')]].filter((x) => x[2] !== false);
-    const GNO = { set: 2, lists: 3, msg: 4, att: 5, live: 7, fees: 8, pay: 9, book: 10, bus: 11, rep: 12 };
-    const show = (k) => { tabs.querySelectorAll('.sc-chip').forEach((b) => b.classList.toggle('on', b.dataset.k === k)); box.innerHTML = ''; S.liveDraw = null; S.busDraw = null; ({ live: tLive, msg: tMsg, fees: tFees, att: tAtt, lists: tLists, pay: tPay, book: tBook, bus: tBus, rep: tRep, set: tSet })[k](box, s, role); body.scrollTop = 0; const on = tabs.querySelector('.sc-chip.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); };
+    const TABS = [['set', '⚙️ ' + T('సెట్టింగ్స్', 'Settings')], ['lists', '👥 ' + T('లిస్టులు', 'Lists')], ['msg', '📢 ' + T('మెసేజ్', 'Message'), F(s, 'msg')], ['att', '📋 ' + T('హాజరు', 'Attendance'), F(s, 'att')], ['tatt', '👩‍🏫 ' + T('టీచర్ హాజరు', 'Teacher attendance'), F(s, 'tatt') && role !== 'teacher'], ['live', '📊 ' + T('ఈరోజు', 'Today')], ['fees', '💰 ' + T('ఫీజు', 'Fees'), F(s, 'fees') || F(s, 'feeplan')], ['pay', '💵 ' + T('జీతాలు', 'Salaries'), F(s, 'payroll') && money], ['book', '📒 ' + T('డేబుక్', 'Daybook'), F(s, 'book')], ['bus', '🚌 ' + T('బస్సులు', 'Buses'), F(s, 'bus')], ['rep', '📈 ' + T('రిపోర్టులు', 'Reports'), F(s, 'reports') || F(s, 'adv')]].filter((x) => x[2] !== false);
+    const GNO = { set: 2, lists: 3, msg: 4, att: 5, tatt: 6, live: 7, fees: 8, pay: 9, book: 10, bus: 11, rep: 12 };
+    const show = (k) => { tabs.querySelectorAll('.sc-chip').forEach((b) => b.classList.toggle('on', b.dataset.k === k)); box.innerHTML = ''; S.liveDraw = null; S.busDraw = null; S.deskShow = show; ({ live: tLive, msg: tMsg, fees: tFees, att: tAtt, tatt: tTatt, lists: tLists, pay: tPay, book: tBook, bus: tBus, rep: tRep, set: tSet })[k](box, s, role); body.scrollTop = 0; const on = tabs.querySelector('.sc-chip.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); };
     for (const [k, l] of TABS) { if (k === 'set' && role !== 'principal') continue; const b = btn('sc-chip', '', () => show(k)); const n = el('b', 'sc-gno', String(GNO[k])); n.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;margin-right:6px;border-radius:10px;background:#0F766E;color:#fff;font-size:11.5px;font-weight:800;line-height:1'; b.append(n, document.createTextNode(l)); b.dataset.k = k; tabs.append(b); }
     show(TABS.some((x) => x[0] === tab) ? tab : 'live');
   };
@@ -739,6 +739,30 @@
     send.hidden = true; fr.append(prev, send); box.append(fr);
     const td = card(); td.append(el('h3', null, '📅 ' + T('ఈరోజు వసూలు', 'Collected today'))); box.append(td);
     api('/api/sch/' + s.id + '/pay?state=ok&day=' + day()).then((L) => { td.append(el('b', null, rs(L.reduce((a, p) => a + p.amount, 0)) + ' · ' + L.length + T(' రసీదులు', ' receipts'))); for (const p of L) { const r = el('div', 'sc-li'); r.style.cursor = 'pointer'; r.append(el('span', 'sc-ic', '🧾'), el('div', 't')); r.lastChild.append(el('b', null, p.no + ' · ' + rs(p.amount)), el('small', null, p.stu + ' · ' + p.cls + ' · ' + p.mode)); r.onclick = () => S.receipt(p.id); td.append(r); } }).catch(() => {});
+  }
+  // ---- 👩‍🏫 6 · teachers' GPS attendance (v549: its own tab, same number as the guide) ----
+  async function tTatt(box, s, role) {
+    const pl = card(); pl.append(el('h3', null, '📍 ' + T('స్కూల్ ప్రదేశం (GPS హాజరు కోసం)', 'School place (for GPS attendance)')));
+    if (s.lat != null) pl.append(el('div', 'sc-note', '✅ ' + T('సేవ్ అయింది · పరిధి ', 'Saved · area ') + (s.radius || 150) + T(' మీటర్లు — ఈ పరిధి లోపల ఉంటేనే టీచర్ IN నొక్కగలరు.', ' metres — teachers can tap IN only inside this area.')));
+    else pl.append(el('div', 'sc-note', '⚠️ ' + T('ఇంకా సేవ్ చేయలేదు — టీచర్లు IN నొక్కలేరు. స్కూల్‌లో నిలబడి 2 ⚙️ సెట్టింగ్స్ లో సేవ్ చేయండి.', 'Not saved yet — teachers cannot tap IN. Stand at the school and save it in 2 ⚙️ Settings.')));
+    if (role === 'principal') pl.append(btn('sc-b l w', '⚙️ ' + T('2 · సెట్టింగ్స్‌లో మార్చు', 'Change in 2 · Settings'), () => S.deskShow && S.deskShow('set')));
+    box.append(pl);
+    const td = card(); td.append(el('h3', null, '📅 ' + T('ఈరోజు టీచర్ల హాజరు', 'Teachers today'))); box.append(td);
+    try { const d = await api('/api/sch/' + s.id + '/live'); const c = (st) => d.teachers.filter((x) => x.st === st).length;
+      const k = el('div', 'sc-kpi'); k.innerHTML = `<div style="background:#DDF3E6"><b>${c('in')}</b>✅ ${T('వచ్చారు', 'In')}</div><div style="background:#FFF0C8"><b>${c('late')}</b>🟠 ${T('లేట్', 'Late')}</div><div style="background:#E1EAFB"><b>${c('leave')}</b>🔵 ${T('సెలవు', 'Leave')}</div><div style="background:#FDE0DC"><b>${c('absent')}</b>🔴 ${T('రాలేదు', 'Not in')}</div>`; td.append(k);
+      const ord = { absent: 0, late: 1, leave: 2, in: 3 };
+      for (const x of d.teachers.slice().sort((a, b) => ord[a.st] - ord[b.st] || a.name.localeCompare(b.name))) { const r = el('div', 'sc-li'); r.append(el('span', 'sc-ic', { in: '✅', late: '🟠', leave: '🔵', absent: '🔴' }[x.st]), el('div', 't'));
+        r.lastChild.append(el('b', null, x.name + (x.subject ? ' · ' + x.subject : '')), el('small', null, (x.in ? '👆 IN ' + hm(x.in) + (x.st === 'late' ? ' (' + T('లేట్', 'late') + ')' : '') + (x.out ? ' · 👋 OUT ' + hm(x.out) : '') : x.st === 'leave' ? '🙏 ' + (x.leave || T('సెలవు', 'Leave')) : T('ఇంకా IN నొక్కలేదు', 'Has not tapped IN yet')) + (x.cls.length ? ' · ' + x.cls.join(', ') : ''))); td.append(r); }
+      if (!d.teachers.length) td.append(el('div', 'sc-note', T('ముందు 3 👥 లిస్టులు లో టీచర్లను చేర్చండి.', 'First add teachers in 3 👥 Lists.')));
+    } catch (e) { td.append(el('div', 'sc-note', e.message)); }
+    const rg = card(); rg.append(el('h3', null, '🗓️ ' + T('నెలవారీ రిజిస్టర్ — హాజరు రోజులు, లేట్‌లు, సెలవులు', 'Monthly register — days present, late, leave')));
+    const mon = inp('', new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 7), 'month'), out = el('div');
+    const load = async () => { out.innerHTML = ''; try { const d = await api('/api/sch/' + s.id + '/report?type=tatt&mon=' + mon.value); const t = el('table', 'sc-tbl'); t.innerHTML = '<tr>' + d.head.map((h) => '<th>' + h + '</th>').join('') + '</tr>'; for (const row of d.rows) { const tr = el('tr'); for (const v of row) tr.append(el('td', null, String(v ?? ''))); t.append(tr); } const w = el('div'); w.style.overflowX = 'auto'; w.append(t); out.append(d.rows.length ? w : el('div', 'sc-note', T('ఈ నెల ఇంకా హాజరు లేదు.', 'No attendance this month yet.'))); } catch (e) { out.append(el('div', 'sc-note', e.message)); } };
+    mon.onchange = load; rg.append(mon, out, btn('sc-b', '⬇️ Excel', () => authDownload('/api/sch/' + s.id + '/report?type=tatt&mon=' + mon.value + '&csv=1', 'teachers-attendance-' + mon.value + '.csv'))); box.append(rg); load();
+    const how = card(); how.append(el('h3', null, '📱 ' + T('టీచర్ తన ఫోన్‌లో ఎలా వేయాలి', 'How a teacher marks it on their phone')));
+    const ol = el('ol'); ol.style.cssText = 'margin:4px 0;padding-left:20px;line-height:1.7;font-size:14px';
+    for (const t of [T('Maata → 🏫 స్కూల్ → స్కూల్ పేరు కింద "తెరవండి"', 'Maata → 🏫 School → "Open" under the school name'), T('ఫోన్‌లో లొకేషన్ (GPS) ఆన్ చేసి, స్కూల్‌కి రాగానే పెద్ద "👆 IN" నొక్కాలి', 'Turn on location (GPS); on reaching school tap the big "👆 IN"'), T('స్కూల్ సమయం దాటి వస్తే 🟠 లేట్ అని పడుతుంది', 'After the school start time it is marked 🟠 late'), T('వెళ్ళేటప్పుడు "👋 OUT" · సెలవుకి "🙏 నాకు సెలవు కావాలి"', 'Leaving: "👋 OUT" · leave: "🙏 I need leave"'), T('లొకేషన్ IN / OUT నొక్కినప్పుడు మాత్రమే — రోజంతా ట్రాక్ చేయం', 'Location only when tapping IN / OUT — never tracked all day')]) ol.append(el('li', null, t));
+    how.append(ol); box.append(how);
   }
   // ---- 📋 attendance ----
   async function tAtt(box, s) {
