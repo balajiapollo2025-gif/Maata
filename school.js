@@ -1,4 +1,4 @@
-/* 🏫 Maata School (v475 · tab order v545 · box gaps v546-547 · receipt print, dues format v548 · teacher attendance tab v549) — loaded only when someone opens School, so the main app page stays small.
+/* 🏫 Maata School (v475 · tab order v545 · box gaps v546-547 · receipt print, dues format v548 · teacher attendance tab v549 · dues total, next installment v550) — loaded only when someone opens School, so the main app page stays small.
    Uses the app's helpers: el, $, api, toast, odPage, gT, vaSpeak, secPos, loadLeaflet, token. */
 (() => {
   if (window.SCH && window.SCH.v) return;
@@ -336,6 +336,7 @@
     ln(T('ఎలా', 'Mode'), p.mode.toUpperCase() + (p.utr ? ' · ' + p.utr : ''), 'sub');
     ln(T('మిగిలిన బాకీ', 'Balance due'), p.balance ? rs(p.balance) : '₹0 ✓', 'tot ' + (p.balance ? 'due' : 'clear'));
     if (p.before != null && p.amount > p.before) ln(T('ముందస్తుగా కట్టింది', 'Paid in advance'), rs(p.amount - p.before), 'sub');
+    if (p.next) ln('📅 ' + T('తర్వాతి వాయిదా', 'Next installment') + ' · ' + p.next.n, rs(p.next.a) + ' · ' + p.next.d.split('-').reverse().join('-'), 'sub');
     const f = el('div', 'ln'); f.style.marginTop = '8px'; f.append(el('small', null, T('ఆఫీస్: ', 'Office: ') + p.by + ' · Maata ద్వారా'), sealEl(p)); f.style.alignItems = 'flex-end'; b.append(f);
     body.append(r); const row = el('div', 'sc-row sc-noprint'); row.style.marginTop = '10px';
     const busy = (fn) => async (ev) => { const b0 = ev.currentTarget; b0.disabled = true; try { await fn(); } catch (e) { toast(T('మళ్ళీ ప్రయత్నించండి', 'Try again')); } finally { b0.disabled = false; } };
@@ -349,7 +350,7 @@
     const W = 1240, M = 90, F = (w, sz) => w + ' ' + sz + 'px system-ui, Roboto, "Noto Sans Telugu", sans-serif';
     const lines = [[T('రసీదు నం.', 'Receipt no.'), p.no], [T('తేదీ', 'Date'), new Date(p.at).toLocaleDateString('en-IN')], [T('విద్యార్థి', 'Student'), p.stu], [T('తరగతి', 'Class') + (p.roll ? ' / Roll' : ''), p.cls + (p.roll ? ' · ' + p.roll : '')]];
     const heads = (p.heads || []).map((h) => [h.name, rs(h.amt)]);
-    const H = 420 + lines.length * 74 + heads.length * 74 + (5 + (p.plan ? 4 : 0)) * 74 + 360;
+    const H = 420 + lines.length * 74 + heads.length * 74 + (5 + (p.plan ? 4 : 0) + (p.next ? 1 : 0)) * 74 + 360;
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#1A3E8C'; g.fillRect(0, 0, W, 230);
     g.fillStyle = '#fff'; g.font = F(700, 58); g.fillText('🏫 ' + p.school, M, 105, W - 2 * M); g.font = F(400, 36); g.globalAlpha = .9; g.fillText((p.place || '') + (p.phone ? ' · 📞 ' + p.phone : ''), M, 170, W - 2 * M); g.globalAlpha = 1;
@@ -365,6 +366,7 @@
     g.strokeStyle = '#1A3E8C'; g.lineWidth = 5; g.beginPath(); g.moveTo(M, y - 40); g.lineTo(W - M, y - 40); g.stroke(); y += 24;
     { const due = p.balance; g.textAlign = 'left'; g.fillStyle = '#1d1b16'; g.font = F(800, 46); g.fillText(T('మిగిలిన బాకీ', 'Balance due'), M, y, 560); g.textAlign = 'right'; g.fillStyle = due ? '#B3261E' : '#1F9D55'; g.font = F(800, 52); g.fillText(due ? rs(due) : '₹0 ✓', W - M, y, W - 2 * M - 580); g.textAlign = 'left'; y += 84; }
     if (p.before != null && p.amount > p.before) ln(T('ముందస్తుగా కట్టింది', 'Paid in advance'), rs(p.amount - p.before));
+    if (p.next) ln('📅 ' + T('తర్వాతి వాయిదా', 'Next installment') + ' · ' + p.next.n, rs(p.next.a) + ' · ' + p.next.d.split('-').reverse().join('-'));
     g.fillStyle = '#5b5348'; g.font = F(400, 32); g.fillText(T('ఆఫీస్: ', 'Office: ') + (p.by || '') + ' · Maata ద్వారా', M, H - 120, 700);
     sealDraw(g, p, W - M - 150, H - 175, 140, F);
     g.fillStyle = '#1F9D55'; g.font = F(700, 28); g.fillText('maataapp.com', M, H - 55);
@@ -845,7 +847,7 @@
     const sf = card(); sf.append(el('h3', null, '👩‍🏫 ' + T('స్టాఫ్ — టీచర్లు, ఆఫీస్, డ్రైవర్లు, వర్కర్లు', 'Staff — teachers, office, drivers, workers'))); box.append(sf);
     const lst = el('div'); sf.append(lst); const drawStaff = (L) => { lst.innerHTML = ''; for (const m of L) { const r = el('div', 'sc-li'); r.append(el('span', 'sc-ic', m.role === 'worker' ? (WT[m.wtype] || WT.other)[0] : (ROLE[m.role] || ROLE.teacher)[0]), el('div', 't')); r.lastChild.append(el('b', null, m.name + (m.subject ? ' · ' + m.subject : '') + (m.salary ? ' · 💵 ' + rs(m.salary) : '')), el('small', null, (m.phone || '—') + ' · ' + (m.role === 'worker' ? T((WT[m.wtype] || WT.other)[1], (WT[m.wtype] || WT.other)[2]) : T((ROLE[m.role] || ROLE.teacher)[1], (ROLE[m.role] || ROLE.teacher)[2])) + (m.cls.length ? ' · ' + m.cls.join(', ') : '') + (m.busId ? ' · 🚌 ' + ((s.buses || []).find((b) => b.id === m.busId) || {}).name : '') + ' · ' + (m.joined ? '✅ Maata' : '⏳ ' + T('Maata లో ఇంకా లేరు', 'not on Maata yet')))); r.append(btn('sc-b l', '🗑️', async () => { if (!confirm(T('తీసేయాలా?', 'Remove?'))) return; drawStaff(await api('/api/sch/' + s.id + '/staff/' + m.id, { method: 'DELETE' })); })); lst.append(r); } };
     api('/api/sch/' + s.id + '/staff').then(drawStaff).catch(() => {});
-    const nm = inp(T('పేరు', 'Name')), ph = inp(T('Maata నంబర్', 'Maata number'), '', 'tel'), cls = inp(T('తరగతులు (ఉదా: 7-A, 7-B)', 'Classes (e.g. 7-A, 7-B)')), sub = inp(T('సబ్జెక్ట్', 'Subject')), salI = inp(T('నెల జీతం ₹ (ఐచ్ఛికం)', 'Monthly salary ₹ (optional)'), '', 'number'); let role = 'teacher', bus = '', wtype = 'ayah';
+    const nm = inp(T('పేరు', 'Name')), ph = inp(T('మొబైల్ నంబర్', 'Mobile number'), '', 'tel'), cls = inp(T('తరగతులు (ఉదా: 7-A, 7-B)', 'Classes (e.g. 7-A, 7-B)')), sub = inp(T('సబ్జెక్ట్', 'Subject')), salI = inp(T('నెల జీతం ₹ (ఐచ్ఛికం)', 'Monthly salary ₹ (optional)'), '', 'number'); let role = 'teacher', bus = '', wtype = 'ayah';
     const wc = chips(Object.entries(WT).map(([k, v]) => [k, v[0] + ' ' + T(v[1], v[2])]), wtype, (k) => { wtype = k; }); wc.hidden = true; salI.hidden = !(F(s, 'payroll') && (S.deskRole === 'principal' || s.officePay));
     const rc = el('div', 'sc-chips'), bc = el('div', 'sc-chips'); bc.hidden = true;
     for (const k of ['teacher', 'office', 'driver', 'worker']) { const b = btn('sc-chip' + (k === role ? ' on' : ''), ROLE[k][0] + ' ' + T(ROLE[k][1], ROLE[k][2]), () => { role = k; rc.querySelectorAll('.sc-chip').forEach((x) => x.classList.toggle('on', x === b)); bc.hidden = k !== 'driver'; cls.hidden = sub.hidden = k !== 'teacher'; wc.hidden = k !== 'worker'; ph.placeholder = k === 'worker' ? T('ఫోన్ నంబర్ (ఉంటే)', 'Phone number (if any)') : T('Maata నంబర్', 'Maata number'); }); rc.append(b); }
@@ -955,6 +957,18 @@
   };
   // ---- 📈 reports ----
   async function tRep(box, s) {
+    if (F(s, 'fees') || F(s, 'feeplan')) { // v550: the whole school's dues at a glance, class by class
+      const dc = card(); dc.append(el('h3', null, '⏳ ' + T('మొత్తం ఫీజు బాకీ — స్కూల్ అందరు విద్యార్థులు', 'Total fee due — all students'))); box.append(dc);
+      api('/api/sch/' + s.id + '/students').then((d) => { const L = (d.students || []).filter((x) => !x.left), tot = L.reduce((a, x) => a + (x.due || 0), 0), n = L.filter((x) => (x.due || 0) > 0).length;
+        const k = el('div', 'sc-kpi'); k.style.gridTemplateColumns = 'repeat(2,1fr)'; k.innerHTML = `<div style="background:#FDE0DC"><b>${rs(tot)}</b>⏳ ${T('మొత్తం బాకీ', 'Total due')}</div><div style="background:#FFF0C8"><b>${n} / ${L.length}</b>🧒 ${T('బాకీ ఉన్న విద్యార్థులు', 'Students with dues')}</div>`; dc.append(k);
+        const by = {}; for (const x of L) { const o = by[x.cls] || (by[x.cls] = { due: 0, n: 0, all: 0 }); o.all++; if ((x.due || 0) > 0) { o.due += x.due; o.n++; } }
+        const t = el('table', 'sc-tbl'); t.innerHTML = '<tr><th>' + T('తరగతి', 'Class') + '</th><th>' + T('బాకీ ఉన్నవారు', 'With dues') + '</th><th>' + T('బాకీ', 'Due') + '</th></tr>';
+        for (const [cl, o] of Object.entries(by).sort((a, b) => a[0].localeCompare(b[0], 'en', { numeric: true }))) { const tr = el('tr'); tr.append(el('td', null, cl), el('td', null, o.n + ' / ' + o.all), el('td', null, rs(o.due))); t.append(tr); }
+        const w = el('div'); w.style.overflowX = 'auto'; w.style.marginTop = '10px'; w.append(t); dc.append(w);
+        if (!L.length) dc.append(el('div', 'sc-note', T('ముందు 3 👥 లిస్టులు లో విద్యార్థులను చేర్చండి.', 'First add students in 3 👥 Lists.')));
+        else dc.append(el('div', 'sc-note', T('పేర్లతో పూర్తి లిస్ట్ (Excel / PDF): కింద "⏳ ఫీజు బాకీల లిస్ట్".', 'Full list with names (Excel / PDF): "⏳ Fee dues list" below.')));
+      }).catch((e) => dc.append(el('div', 'sc-note', e.message)));
+    }
     if (F(s, 'adv')) { const c = card(); c.append(el('h3', null, '📊 ' + T('అన్ని రిపోర్ట్స్ — Excel · PDF · WhatsApp', 'All reports — Excel · PDF · WhatsApp'))); for (const [k, l] of REP2) c.append(btn('sc-b l w', l, () => S.report2(s, k))); c.querySelectorAll('.sc-b').forEach((b) => { b.style.textAlign = 'left'; b.style.marginTop = '6px'; }); box.append(c); }
     if (!F(s, 'reports')) return;
     const mon = inp('', day().slice(0, 7), 'month'); box.append(lab(T('నెల', 'Month')), mon); const sum = card(); box.append(sum);

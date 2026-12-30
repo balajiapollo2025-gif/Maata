@@ -2684,7 +2684,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 544;
+const MAATA_VERSION = 550;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -11682,12 +11682,13 @@ app.post('/api/sch/msg/:id/reply', auth, (req, res) => {
 });
 
 // ---- 💳 fees: parent "I paid" → office confirms → 🧾 receipt (voice + PDF) ----
-function schRcptOut(p) { const s = sch(p.sid) || {}, k = db.schStudents.find((x) => x.id === p.stu) || {}; return { id: p.id, no: p.no || '', school: s.name, place: [s.village, s.district].filter(Boolean).join(', '), phone: s.phone, stu: k.name, cls: k.cls, roll: k.roll || '', amount: p.amount, heads: p.heads || [], mode: p.mode, utr: p.utr || '', at: p.okAt || p.at, state: p.state, by: p.okBy ? (userById(p.okBy) || {}).name || '' : '', balance: p.balance ?? (k.due || 0), before: p.before ?? (p.balance != null ? p.balance + p.amount : null), plan: p.plan || null, year: p.year || '', why: p.why || '' }; }
+function schRcptOut(p) { const s = sch(p.sid) || {}, k = db.schStudents.find((x) => x.id === p.stu) || {}; return { next: p.next || null, id: p.id, no: p.no || '', school: s.name, place: [s.village, s.district].filter(Boolean).join(', '), phone: s.phone, stu: k.name, cls: k.cls, roll: k.roll || '', amount: p.amount, heads: p.heads || [], mode: p.mode, utr: p.utr || '', at: p.okAt || p.at, state: p.state, by: p.okBy ? (userById(p.okBy) || {}).name || '' : '', balance: p.balance ?? (k.due || 0), before: p.before ?? (p.balance != null ? p.balance + p.amount : null), plan: p.plan || null, year: p.year || '', why: p.why || '' }; }
 function schReceipt(p, s, k, byId) {
   s.rcpt = (s.rcpt || 0) + 1; p.no = s.code + '-' + schIst().slice(0, 4) + '-' + String(s.rcpt).padStart(5, '0');
   schFeeSync(s, k.id); const f0 = schFeeOf(s, k); p.year = schYear(s);
   p.state = 'ok'; p.okAt = now(); p.okBy = byId; p.before = k.due || 0; k.due = Math.max(0, (k.due || 0) - p.amount); schFeeSync(s, k.id); p.balance = k.due; // v484: the receipt shows due before − paid = balance
   if (f0.plan) p.plan = { total: f0.total, conc: f0.conc, prev: f0.prev, earlier: f0.paid + f0.open }; // v486 fee structure
+  { const T = (s.fee && s.fee.terms) || [], td = schIst(); if (f0.plan && k.due > 0) for (let i = 0; i < T.length; i++) { if (!T[i].d || T[i].d < td) continue; const a = schTermDue(s, k, i); if (a > 0) { p.next = { n: T[i].n, d: T[i].d, a }; break; } } } // v550: the next installment, on the receipt
   const parents = schParentsOf(k);
   const m = { id: newId(), sid: s.id, by: byId, kind: 'receipt', title: 'Fee receipt ' + p.no, text: k.name + ' ఫీజు ' + schTeWords(p.amount) + ' అందింది. ధన్యవాదాలు.' + (k.due ? ' ఇంకా బాకీ ' + schTeWords(k.due) + '.' : ''), to: parents.map((u) => ({ u: u.id, s: k.id })), v: { k: 'rcpt', n: k.name, a: p.amount, d: k.due || 0 }, rcpt: p.id, heard: [], resp: {}, at: now(), sent: true, again: now() };
   db.schMsgs.push(m); schSend(m);
@@ -12245,7 +12246,7 @@ app.post('/api/sch/:sid/remind-all', auth, (req, res) => { // fee structure: rem
   db.schMsgs.push(m); if (to.length) schSend(m); save(); res.json({ sent: to.length, n: ks.length });
 });
 setInterval(() => { // 🔔 a term's last date is 3 days away → voice reminder to parents who are behind (once per term)
-  const t = now(), mins = schMin(t); if (mins < 630 || mins > 690) return; const today = schIst(t);
+  const t = now(), mins = schMin(t); if (mins < 630 || mins > 1200) return; const today = schIst(t); // v550: 10:30 am – 8 pm (was 10:30–11:30: a sleeping server missed the day)
   for (const s of db.schools) {
     if (s.status !== 'approved' || !schF(s, 'feeplan') || !s.fee || !(s.fee.terms || []).length) continue; s.fee.sent = s.fee.sent || {};
     s.fee.terms.forEach((tm, i) => {
