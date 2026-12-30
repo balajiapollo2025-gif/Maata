@@ -1,4 +1,4 @@
-/* 🏫 Maata School (v475 · tab order v545 · box gaps v546-547 · receipt print, dues format v548 · teacher attendance tab v549 · dues total, next installment v550) — loaded only when someone opens School, so the main app page stays small.
+/* 🏫 Maata School (v475 · tab order v545 · box gaps v546-547 · receipt print, dues format v548 · teacher attendance tab v549 · dues total, next installment v550 · pay alert, screenshot view v552) — loaded only when someone opens School, so the main app page stays small.
    Uses the app's helpers: el, $, api, toast, odPage, gT, vaSpeak, secPos, loadLeaflet, token. */
 (() => {
   if (window.SCH && window.SCH.v) return;
@@ -687,6 +687,18 @@
     const l = card(); l.append(el('h3', null, '📨 ' + T('పంపినవి', 'Sent'))); box.append(l);
     try { const L = await api('/api/sch/' + s.id + '/sent'); if (!L.length) l.append(el('div', 'sc-note', '—')); for (const x of L) l.append(msgRow(x)); } catch {}
   }
+  function shotView(src, cap) { // v552: the payment screenshot fits the screen (it opened huge before); pinch to zoom, tap ✕ / outside to close
+    const ov = el('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:14px;gap:10px';
+    const im = el('img'); im.src = src; im.alt = ''; im.style.cssText = 'max-width:100%;max-height:calc(100vh - 120px);width:auto;height:auto;object-fit:contain;border-radius:10px;background:#fff;touch-action:pinch-zoom';
+    const t = el('div', null, cap || ''); t.style.cssText = 'color:#fff;font-size:14px;text-align:center';
+    const x = btn('sc-b', '✕ ' + T('మూసేయి', 'Close'), () => ov.remove()); ov.onclick = (e) => { if (e.target === ov) ov.remove(); };
+    ov.append(im, t, x); document.body.append(ov);
+  }
+  S.payOpen = async (sid) => { // v552: from the "parent paid" notification → straight to Payments to confirm
+    if (!S.me) S.me = await api('/api/sch/me').catch(() => null); const m = S.me || { own: [], staff: [] };
+    const role = m.own.some((x) => x.id === sid) ? 'principal' : ((m.staff.find((x) => x.id === sid) || {}).role || 'office');
+    S.payJump = true; await S.desk(sid, role, 'fees');
+  };
   // ---- 💰 fees ----
   async function tFees(box, s) {
     if (F(s, 'feeplan')) feePlanCard(box, s);
@@ -694,9 +706,9 @@
     const cl = card(); cl.append(el('h3', null, '⏳ ' + T('నిర్ధారించాల్సిన చెల్లింపులు', 'Payments to confirm'))); box.append(cl);
     const drawCl = async () => { cl.querySelectorAll('.sc-li,.sc-note').forEach((x) => x.remove()); const L = await api('/api/sch/' + s.id + '/pay?state=claimed').catch(() => []); if (!L.length) cl.append(el('div', 'sc-note', '✅ ' + T('ఏమీ లేవు', 'Nothing to confirm')));
       for (const p of L) { const r = el('div', 'sc-li'); const t = el('div', 't'); t.append(el('b', null, p.stu + ' · ' + p.cls + ' · ' + rs(p.amount)), el('small', null, 'UPI · UTR ' + (p.utr || '—') + ' · ' + p.parent + ' · ' + when(p.at))); r.append(el('span', 'sc-ic', '💳'), t);
-        if (p.shot) { const a = el('a', 'sc-tag sc-bl', '📷'); a.href = p.shot; a.target = '_blank'; r.append(a); }
+        if (p.shot) { const a = btn('sc-tag sc-bl', '📷', () => shotView(p.shot, p.stu + ' · ' + rs(p.amount) + ' · UTR ' + (p.utr || '—'))); r.append(a); }
         r.append(btn('sc-b g', '✅', async () => { try { await api('/api/sch/' + s.id + '/pay/' + p.id, { method: 'POST', body: JSON.stringify({ ok: true }) }); toast('🧾 ' + T('రసీదు పంపాం', 'Receipt sent')); drawCl(); } catch (e) { toast(e.message); } }), btn('sc-b r', '❌', async () => { const why = prompt(T('కారణం', 'Reason'), T('డబ్బు స్కూల్ ఖాతాకి ఇంకా రాలేదు', 'Money has not reached the school account yet')); if (why === null) return; await api('/api/sch/' + s.id + '/pay/' + p.id, { method: 'POST', body: JSON.stringify({ ok: false, why }) }).catch((e) => toast(e.message)); drawCl(); })); cl.append(r); } };
-    drawCl();
+    drawCl().then(() => { if (S.payJump) { S.payJump = false; setTimeout(() => cl.scrollIntoView({ block: 'start', behavior: 'smooth' }), 200); } });
     const ca = card(); ca.append(el('h3', null, '💵 ' + T('క్యాష్ / చెక్ — రసీదు ఇవ్వండి', 'Cash / cheque — give a receipt'))); const q = inp(T('విద్యార్థి పేరు వెతకండి', 'Search student')), res = el('div'); let pick = null; ca.append(q, res);
     const studs = (await api('/api/sch/' + s.id + '/students').catch(() => ({ students: [] }))).students;
     const heads = el('div'), addH = (n = '', a = '') => { const r = el('div', 'sc-row'); r.style.marginTop = '6px'; r.append(inp(T('ఫీజు రకం (ఉదా: ట్యూషన్ Term 2)', 'Fee type (e.g. Tuition Term 2)'), n), inp('₹', a, 'number')); r.lastChild.style.flex = '0 0 100px'; heads.append(r); };

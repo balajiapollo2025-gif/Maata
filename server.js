@@ -2684,7 +2684,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 551;
+const MAATA_VERSION = 552;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -11702,6 +11702,13 @@ app.post('/api/sch/pay/claim', auth, (req, res) => {
   db.schPay.push(p); save();
   for (const m of db.schStaff.filter((x) => x.sid === k.sid && x.role === 'office' && x.userId && x.status === 'active')) io.to('user:' + m.userId).emit('sch:pay', { sid: k.sid });
   io.to('user:' + (sch(k.sid) || {}).ownerId).emit('sch:pay', { sid: k.sid });
+  { // v552: voice + notification to the principal (and office staff who handle money) — before this only an open app heard it
+    const s = sch(k.sid) || {}, amt = schTeWords(amount), who = new Set([s.ownerId]);
+    for (const m of db.schStaff) if (m.sid === k.sid && m.userId && m.status === 'active' && (m.role === 'office' && s.officePay || schIsHead(m))) who.add(m.userId);
+    const cv = { te: s.name + '. ' + k.name + ' పేరెంట్ ' + amt + ' ఫీజు UPI ద్వారా కట్టినట్టు పంపారు. బ్యాంక్‌లో డబ్బు వచ్చిందో చూసి నిర్ధారించండి.', en: s.name + '. ' + k.name + "'s parent says they paid " + amount + ' rupees by UPI. Check your bank and confirm.' };
+    for (const id of who) { const h = userById(id); if (!h || h.deleted || !hasPush(h)) continue;
+      pushTo(h, { type: 'order_alert', kind: 'gsbc', title: '💳 ' + s.name + ' · ' + 'UPI ₹' + amount, body: k.name + ' (' + k.cls + ') · UTR ' + (utr || '—') + (p.shot ? ' · 📷' : '') + ' · బ్యాంక్‌లో చూసి ✅ నొక్కండి', tag: 'sch-pay-' + p.id, url: '/?schpay=' + k.sid, ...vPick(h, cv), audio: '' }, { urgency: 'high', ttl: 12 * 3600 }).catch(() => {}); }
+  }
   res.json(schRcptOut(p));
 });
 app.get('/api/sch/:sid/pay', auth, (req, res) => {
