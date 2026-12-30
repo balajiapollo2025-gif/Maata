@@ -1,4 +1,4 @@
-/* 🏫 Maata School (v475 · tab order v545) — loaded only when someone opens School, so the main app page stays small.
+/* 🏫 Maata School (v475 · tab order v545 · box gaps v546) — loaded only when someone opens School, so the main app page stays small.
    Uses the app's helpers: el, $, api, toast, odPage, gT, vaSpeak, secPos, loadLeaflet, token. */
 (() => {
   if (window.SCH && window.SCH.v) return;
@@ -21,7 +21,7 @@
   {
     const st = document.createElement('style'); st.id = 'scCss';
     st.textContent = `.sc .bz-body{padding:12px 12px 90px}.sc-card{background:var(--panel,#fff);border:1px solid var(--line,#E7DCC0);border-radius:16px;padding:12px 14px;margin:0 0 10px}
-.sc-card h3{margin:0 0 6px;font-size:16px}.sc-lb{font-weight:700;font-size:14px;margin:12px 0 6px}.sc-in,.sc-sel,.sc-ta{width:100%;box-sizing:border-box;border:1.5px solid var(--line,#E2D3AE);border-radius:12px;padding:10px 12px;font:inherit;background:var(--bg,#fff);color:inherit}
+.sc-card h3{margin:0 0 6px;font-size:16px}.sc-lb{font-weight:700;font-size:14px;margin:12px 0 6px}.sc-in,.sc-sel,.sc-ta{width:100%;box-sizing:border-box;border:1.5px solid var(--line,#E2D3AE);border-radius:12px;padding:10px 12px;font:inherit;background:var(--bg,#fff);color:inherit}.sc-in,.sc-sel,.sc-ta{margin:0 0 10px}.sc-row>.sc-in,.sc-row>.sc-sel,.sc-row>.sc-ta{margin-bottom:0}.sc-row:has(>.sc-in),.sc-row:has(>.sc-sel){margin-bottom:10px}
 .sc-ta{min-height:70px}.sc-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.sc-row>*{flex:1;min-width:0}
 .sc-b{border:0;border-radius:12px;padding:11px 14px;font-weight:700;font:inherit;font-weight:700;background:#1A3E8C;color:#fff;cursor:pointer}.sc-b.g{background:#1DA05A}.sc-b.r{background:#D7263D}.sc-b.l{background:#E6ECF8;color:#1A3E8C}.sc-b.o{background:#E8A317;color:#1d1d1d}.sc-b.w{width:100%;margin-top:8px}.sc-b:disabled{opacity:.5}
 .sc-chips{display:flex;flex-wrap:wrap;gap:6px}.sc-chip{border:1.5px solid var(--line,#E2D3AE);background:transparent;color:inherit;border-radius:20px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer}.sc-chip.on{background:#1A3E8C;color:#fff;border-color:#1A3E8C}
