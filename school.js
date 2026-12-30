@@ -1,4 +1,4 @@
-/* 🏫 Maata School (v475) — loaded only when someone opens School, so the main app page stays small.
+/* 🏫 Maata School (v475 · tab order v545) — loaded only when someone opens School, so the main app page stays small.
    Uses the app's helpers: el, $, api, toast, odPage, gT, vaSpeak, secPos, loadLeaflet, token. */
 (() => {
   if (window.SCH && window.SCH.v) return;
@@ -588,9 +588,11 @@
     const obs = new MutationObserver(() => { if (!document.body.contains(pg)) { obs.disconnect(); S.deskSid = null; S.liveDraw = null; S.busDraw = null; } }); obs.observe(document.body, { childList: true });
     const tabs = el('div', 'sc-tabs sc-tabs-top'), box = el('div'); pg.insertBefore(tabs, body); body.append(box);
     const money = role === 'principal' || (role === 'office' && s.officePay);
-    const TABS = [['live', '📊 ' + T('ఈరోజు', 'Today')], ['msg', '📢 ' + T('మెసేజ్', 'Message'), F(s, 'msg')], ['fees', '💰 ' + T('ఫీజు', 'Fees'), F(s, 'fees') || F(s, 'feeplan')], ['att', '📋 ' + T('హాజరు', 'Attendance'), F(s, 'att')], ['lists', '👥 ' + T('లిస్టులు', 'Lists')], ['pay', '💵 ' + T('జీతాలు', 'Salaries'), F(s, 'payroll') && money], ['book', '📒 ' + T('డేబుక్', 'Daybook'), F(s, 'book')], ['bus', '🚌 ' + T('బస్సులు', 'Buses'), F(s, 'bus')], ['rep', '📈 ' + T('రిపోర్టులు', 'Reports'), F(s, 'reports') || F(s, 'adv')], ['set', '⚙️ ' + T('సెట్టింగ్స్', 'Settings')]].filter((x) => x[2] !== false);
+    // v545: same order as the printed guide (brochure) — each tab carries its guide number, so "tab 8 · Fees" matches the guide
+    const TABS = [['set', '⚙️ ' + T('సెట్టింగ్స్', 'Settings')], ['lists', '👥 ' + T('లిస్టులు', 'Lists')], ['msg', '📢 ' + T('మెసేజ్', 'Message'), F(s, 'msg')], ['att', '📋 ' + T('హాజరు', 'Attendance'), F(s, 'att')], ['live', '📊 ' + T('ఈరోజు', 'Today')], ['fees', '💰 ' + T('ఫీజు', 'Fees'), F(s, 'fees') || F(s, 'feeplan')], ['pay', '💵 ' + T('జీతాలు', 'Salaries'), F(s, 'payroll') && money], ['book', '📒 ' + T('డేబుక్', 'Daybook'), F(s, 'book')], ['bus', '🚌 ' + T('బస్సులు', 'Buses'), F(s, 'bus')], ['rep', '📈 ' + T('రిపోర్టులు', 'Reports'), F(s, 'reports') || F(s, 'adv')]].filter((x) => x[2] !== false);
+    const GNO = { set: 2, lists: 3, msg: 4, att: 5, live: 7, fees: 8, pay: 9, book: 10, bus: 11, rep: 12 };
     const show = (k) => { tabs.querySelectorAll('.sc-chip').forEach((b) => b.classList.toggle('on', b.dataset.k === k)); box.innerHTML = ''; S.liveDraw = null; S.busDraw = null; ({ live: tLive, msg: tMsg, fees: tFees, att: tAtt, lists: tLists, pay: tPay, book: tBook, bus: tBus, rep: tRep, set: tSet })[k](box, s, role); body.scrollTop = 0; const on = tabs.querySelector('.sc-chip.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' }); };
-    for (const [k, l] of TABS) { if (k === 'set' && role !== 'principal') continue; const b = btn('sc-chip', l, () => show(k)); b.dataset.k = k; tabs.append(b); }
+    for (const [k, l] of TABS) { if (k === 'set' && role !== 'principal') continue; const b = btn('sc-chip', '', () => show(k)); const n = el('b', 'sc-gno', String(GNO[k])); n.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;margin-right:6px;border-radius:10px;background:#0F766E;color:#fff;font-size:11.5px;font-weight:800;line-height:1'; b.append(n, document.createTextNode(l)); b.dataset.k = k; tabs.append(b); }
     show(TABS.some((x) => x[0] === tab) ? tab : 'live');
   };
   async function tLive(box, s) {
