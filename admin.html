@@ -1055,8 +1055,8 @@ function gsBcSendForm(el, P) { // 📢 v553: Maata admin → the village's peopl
     <label style="display:block;margin:2px 0"><input type="radio" name="as-${P.id}" value="sarpanch"> 🏛️ Sarpanch (${esc(P.spName || 'sarpanch')}) <small style="opacity:.75">— only when the sarpanch asked you</small></label>
     <label data-okb style="display:none;margin:4px 0 0 22px;font-size:13px"><input type="checkbox" data-ok> The sarpanch asked me to send this (recorded in the audit log)</label>
     <div style="margin:10px 0 4px;font-size:13px">About</div>
-    <select data-cat style="width:100%;padding:9px;border-radius:10px;border:1px solid rgba(127,127,127,.4);margin-bottom:10px">${cats.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
-    <textarea data-tx maxlength="160" rows="3" placeholder="Message (text) — the phone reads it out loud · up to 160 letters" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid rgba(127,127,127,.4);margin-bottom:10px"></textarea>
+    <select data-cat style="width:100%;background:#fff;color:#0f172a;padding:9px;border-radius:10px;border:1px solid rgba(127,127,127,.4);margin-bottom:10px">${cats.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+    <textarea data-tx maxlength="160" rows="3" placeholder="Message (text) — the phone reads it out loud · up to 160 letters" style="width:100%;background:#fff;color:#0f172a;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid rgba(127,127,127,.4);margin-bottom:10px"></textarea>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
       <button type="button" data-rec style="background:#DC2626;color:#fff">🎙️ Record voice</button>
       <label style="cursor:pointer;padding:8px 12px;border-radius:10px;background:rgba(127,127,127,.15)">📁 Voice file<input type="file" accept="audio/*" data-vf hidden></label>
