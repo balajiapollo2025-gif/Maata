@@ -2684,7 +2684,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 552;
+const MAATA_VERSION = 553;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -5454,6 +5454,28 @@ app.post('/admin/api/gs/:id/people/:uid/remove', adminAuth, (req, res) => {
   pushTo(u, { type: 'msg', title: '🏛️ Grama Seva', body: 'Please choose your village again in Grama Seva.', tag: 'gs-rejoin', url: '/?gs=1' }).catch(() => {});
   res.json({ ok: true });
 });
+// 📢 v553: Maata admin sends a voice / text announcement to a village's people — as "Maata team", or in the sarpanch's name when the sarpanch asked for it
+app.post('/admin/api/gs/upload', adminAuth, express.raw({ type: ['audio/*', 'video/webm'], limit: '8mb' }), async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Record or choose the voice first.' });
+  const mime = String(req.headers['content-type'] || '').split(';')[0].trim().replace('video/webm', 'audio/webm').slice(0, 60); if (!/^audio\//.test(mime)) return res.status(400).json({ error: 'Only voice can be added here.' });
+  const id = newId(); try { await saveChatFile(id, req.body, mime); } catch (e) { return res.status(500).json({ error: 'Could not save. Try again.' }); }
+  gsUploads.set(id, { by: 'admin:' + req.admin, mime, size: req.body.length, at: now() }); res.json({ id });
+});
+app.post('/admin/api/gs/:id/bc', adminAuth, (req, res) => {
+  const p = gsP(req.params.id); if (!p || p.status !== 'approved') return res.status(404).json({ error: 'Only an approved village can get announcements.' });
+  const b = req.body || {}, cat = GS_BC_CATS[b.cat] ? b.cat : 'other', as = b.as === 'sarpanch' ? 'sarpanch' : 'maata';
+  if (as === 'sarpanch' && !b.okBySarpanch) return res.status(400).json({ error: 'Tick that the sarpanch asked you to send it.' });
+  const text = String(b.text || '').trim().replace(/\s+/g, ' ').slice(0, 160);
+  let voice = null; if (b.voice) { const f = gsUploads.get(String(b.voice)); if (f && f.by === 'admin:' + req.admin && f.mime.startsWith('audio/')) { gsUploads.delete(String(b.voice)); voice = { id: String(b.voice), mime: f.mime, size: f.size }; } }
+  if (!voice && text.length < 3) return res.status(400).json({ error: 'Record a voice or write the message.' });
+  if (voice && voice.size > 2.5 * 1024 * 1024) return res.status(400).json({ error: 'The voice is too long. Up to 60 seconds.' });
+  const h = gsIstHour(now()); if (cat !== 'urgent' && (h >= 21 || h < 6)) return res.status(400).json({ error: 'Not sent between 9 pm and 6 am, so people can sleep (choose 🚨 Urgent for an emergency).' });
+  const to = gsBcAudience(p), spm = (p.members || []).find((m) => m.status === 'active' && GS_HEAD.includes(m.role)), sp = spm ? userById(spm.userId) : null;
+  const bc = { id: newId(), pid: p.id, by: as === 'sarpanch' && sp ? sp.id : 'admin', admin: req.admin, role: as === 'sarpanch' ? 'sarpanch' : 'maata', byRole: 'admin', cat, text, ...(voice ? { voice } : {}), dur: Math.max(0, Math.min(60, Math.round(Number(b.dur) || 0))), to, heard: [], pushed: 0, reports: [], createdAt: now() };
+  db.gsBc.push(bc); save(); gsBcSend(bc, p, to);
+  audit(req.admin, 'gs-admin-announce', p.name + ' · as ' + as + ' · ' + cat + ' · ' + (voice ? 'voice ' : '') + (text ? '"' + text.slice(0, 60) + '"' : '') + ' → ' + to.length);
+  res.json({ ok: true, to: to.length, id: bc.id });
+});
 app.post('/admin/api/gs/:id/:act', adminAuth, (req, res) => {
   const p = gsP(req.params.id); if (!p) return res.status(404).json({ error: 'Not found.' });
   const act = req.params.act;
@@ -5512,7 +5534,7 @@ const gsIstDay0 = (t) => { const d = new Date(t + 5.5 * 3600000); return Date.UT
 function gsBcView(bc, u) {
   const p = gsP(bc.pid), c = gsBcCat(bc.cat), by = userById(bc.by), mine = !!(u && gsMember(u, p || {}));
   return { id: bc.id, pid: bc.pid, pname: p ? p.name : '', kind: p ? p.kind || 'village' : 'village', cat: bc.cat, e: c[0], te: c[1], en: c[2], text: bc.text || '', dur: bc.dur || 0,
-    voice: bc.voice ? { id: bc.voice.id, mime: bc.voice.mime } : null, at: bc.createdAt, by: bc.role === 'mpdo' ? bc.who || 'MPDO' : by ? (p && bc.role === 'sarpanch' && p.spName ? p.spName : by.name || '') : '', role: bc.role,
+    voice: bc.voice ? { id: bc.voice.id, mime: bc.voice.mime } : null, at: bc.createdAt, admin: !!bc.admin, by: bc.role === 'mpdo' ? bc.who || 'MPDO' : bc.role === 'maata' ? 'Maata టీమ్' : bc.admin ? (p && p.spName) || '' : by ? (p && bc.role === 'sarpanch' && p.spName ? p.spName : by.name || '') : '', role: bc.role,
     heard: !!(u && (bc.heard || []).includes(u.id)),
     ...(mine ? { stats: { to: (bc.to || []).length, pushed: bc.pushed || 0, heard: (bc.heard || []).length, reminded: !!bc.reminded, reports: (bc.reports || []).length } } : {}) };
 }
@@ -5523,6 +5545,7 @@ function gsBcSay(bc, p, again) { // v373: what the phone says out loud — the s
     const say = (again ? 'గుర్తు చేస్తున్నాం. ' : '') + 'ఎం పి డి ఓ కార్యాలయం నుండి ' + c[1] + ' ప్రకటన. ' + (bc.text ? String(bc.text).slice(0, 140) + '. ' : '') + (bc.voice ? 'ఇప్పుడు వారి మాట వినండి.' : '');
     return { say, sayEn: (again ? 'Reminder. ' : '') + 'An announcement about ' + c[2].toLowerCase() + ' from the MPDO office.' + (bc.voice ? ' Listen to the message.' : ''), town, mpdo: true };
   }
+  if (bc.role === 'maata') { const say = (again ? 'గుర్తు చేస్తున్నాం. ' : '') + p.name + ' ప్రజలకు Maata టీమ్ నుండి ' + c[1] + ' ప్రకటన. ' + (bc.text ? String(bc.text).slice(0, 140) + '. ' : '') + (bc.voice ? 'ఇప్పుడు మెసేజ్ వినండి.' : ''); return { say, sayEn: (again ? 'Reminder. ' : '') + 'An announcement about ' + c[2].toLowerCase() + ' for ' + p.name + ' from the Maata team.' + (bc.voice ? ' Listen to the message.' : ''), town }; } // v553
   const who = town ? p.name + ' వార్డ్ ' + (p.ward || '') + ' కౌన్సిలర్ గారు' : p.name + ' గ్రామ ' + (bc.role === 'secretary' ? 'కార్యదర్శి గారు' : 'సర్పంచ్ గారు');
   const whoEn = town ? 'The councillor of ' + p.name + ' ward ' + (p.ward || '') : 'The ' + (bc.role === 'secretary' ? 'secretary' : 'sarpanch') + ' of ' + p.name + ' village';
   const say = (again ? 'గుర్తు చేస్తున్నాం. ' : '') + who + ' కొత్త నోటిఫికేషన్ పెట్టారు. విషయం: ' + c[1] + '. ' + (bc.text ? String(bc.text).slice(0, 140) + '. ' : '') + (bc.voice ? 'ఇప్పుడు ' + (town ? 'కౌన్సిలర్' : bc.role === 'secretary' ? 'కార్యదర్శి' : 'సర్పంచ్') + ' గారి మాట వినండి.' : '');
@@ -5531,7 +5554,7 @@ function gsBcSay(bc, p, again) { // v373: what the phone says out loud — the s
 }
 const GS_BC_CAT_L = { water: ['पानी', 'ನೀರು', 'தண்ணீர்'], power: ['बिजली', 'ವಿದ್ಯುತ್', 'மின்சாரம்'], meeting: ['ग्राम सभा', 'ಗ್ರಾಮ ಸಭೆ', 'கிராம சபை'], health: ['स्वास्थ्य', 'ಆರೋಗ್ಯ', 'சுகாதாரம்'], scheme: ['योजनाएँ', 'ಯೋಜನೆಗಳು', 'திட்டங்கள்'], urgent: ['आपातकालीन', 'ತುರ್ತು', 'அவசரம்'], other: ['सूचना', 'ಮಾಹಿತಿ', 'தகவல்'] };
 function gsBcSayL(bc, p, again, L) { // v483: the same announcement in Hindi · English · Kannada · Tamil (Telugu stays gsBcSay)
-  const base = gsBcSay(bc, p, again); if (L === 'te') return base.say;
+  const base = gsBcSay(bc, p, again); if (L === 'te') return base.say; if (bc.role === 'maata') return base.sayEn;
   const c = gsBcCat(bc.cat), town = p.kind === 'town', i = { hi: 0, kn: 1, ta: 2 }[L], cn = L === 'en' ? c[2].toLowerCase() : (GS_BC_CAT_L[bc.cat] || GS_BC_CAT_L.other)[i], tx = vTxt(bc.text ? String(bc.text).slice(0, 140) : '', L);
   const R = { hi: ['याद दिला रहे हैं। ', 'एमपीडीओ कार्यालय', town ? p.name + ' वार्ड ' + (p.ward || '') + ' के पार्षद' : p.name + ' गाँव के ' + (bc.role === 'secretary' ? 'सचिव' : 'सरपंच'), ' ने नई सूचना दी है। विषय: ', 'अब उनकी बात सुनिए।'],
     en: ['Reminder. ', 'The MPDO office', town ? 'The councillor of ' + p.name + ' ward ' + (p.ward || '') : 'The ' + (bc.role === 'secretary' ? 'secretary' : 'sarpanch') + ' of ' + p.name + ' village', ' has posted a new announcement. Subject: ', 'Now listen to the message.'],
@@ -5540,12 +5563,12 @@ function gsBcSayL(bc, p, again, L) { // v483: the same announcement in Hindi · 
   return (again ? R[0] : '') + (bc.role === 'mpdo' ? R[1] : R[2]) + R[3] + cn + '. ' + (tx ? tx + '. ' : '') + (bc.voice ? R[4] : '');
 }
 function gsBcSend(bc, p, ids, again) { // push in small batches so a big village does not block the server
-  const c = gsBcCat(bc.cat), { say, sayEn, town } = gsBcSay(bc, p, again), who = bc.role === 'mpdo' ? '🏛️ MPDO కార్యాలయం' : town ? 'కౌన్సిలర్' : bc.role === 'secretary' ? 'కార్యదర్శి' : 'సర్పంచ్';
+  const c = gsBcCat(bc.cat), { say, sayEn, town } = gsBcSay(bc, p, again), who = bc.role === 'mpdo' ? '🏛️ MPDO కార్యాలయం' : bc.role === 'maata' ? 'Maata టీమ్' : town ? 'కౌన్సిలర్' : bc.role === 'secretary' ? 'కార్యదర్శి' : 'సర్పంచ్';
   const title = (again ? '🔁 ' : bc.cat === 'urgent' ? '🚨 ' : bc.role === 'mpdo' ? '' : '📢 ') + who + ' ప్రకటన · ' + p.name;
   const body = c[0] + ' ' + (bc.text || c[1]) + (bc.voice ? ' · ▶ ' + Math.max(1, bc.dur || 0) + 's ' + 'వాయిస్' : '');
   // v373: the phone plays the sarpanch's own recorded voice after the spoken line (new app); a signed link, no login needed, gone with the file after 30 days
   const audio = bc.voice ? PUB() + '/api/gs/bcv/' + bc.voice.id + '?s=' + gsBcSig(bc.voice.id) : '';
-  const list = ids.map((id) => userById(id)).filter((x) => x && x.id !== bc.by), SAYL = {};
+  const list = ids.map((id) => userById(id)).filter((x) => x && (x.id !== bc.by || bc.admin)), SAYL = {}; // v553: when the Maata team sends in the sarpanch's name, the sarpanch hears it too
   let i = 0;
   const step = () => {
     for (const u of list.slice(i, i + 40)) {

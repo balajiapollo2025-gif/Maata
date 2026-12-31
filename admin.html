@@ -768,7 +768,7 @@ async function loadGsX() { // 🧰 v526 per-panchayat feature ticks
 }
 async function loadGsAdmin() {
   loadGsOff(); loadGsX();
-  const d = await api('/admin/api/gs');
+  const d = await api('/admin/api/gs'); window.GSP = Object.fromEntries((d.panch || []).map((p) => [p.id, p]));
   $('#gsStats').innerHTML = `<div><b>${d.stats.pending}</b>Waiting for check</div><div><b>${d.stats.live}</b>Live villages</div><div><b>${d.stats.complaints}</b>Complaints</div>`;
   $('#gsCount').textContent = d.stats.pending; $('#gsCount').hidden = !d.stats.pending; loadGsBcAdmin();
   $('#gsList').innerHTML = d.panch.length ? d.panch.map((p) => `<div class="c ${esc(p.status)}"><div class="h">${p.photoUrl ? `<span class="gsPh"><img src="${esc(p.photoUrl)}?token=${encodeURIComponent(token)}" alt="" onload="if(this.naturalHeight>this.naturalWidth*1.2)this.classList.add('tall')"></span>` : '<span class="gsPh"></span>'}<div><b>${esc(p.name)}</b><small>${p.kind === 'town' ? '🏙️ Municipality · <b style="font-size:13px">ward ' + esc(p.ward) + '</b>' : '🏛️ Gram Panchayat · ' + p.wards + ' wards'} · ${esc([p.mandal, p.district, p.state].filter(Boolean).join(', '))} · code ${esc(p.code)}</small><small>${p.kind === 'town' ? 'Councillor' : 'Sarpanch'}: <b style="font-size:13px">${esc(p.spName || (p.sarpanch && p.sarpanch.name) || '')}</b> · account: ${esc(p.sarpanch ? p.sarpanch.name + ' ' + p.sarpanch.phone : '—')}</small>${p.headLeft ? `<small style="color:#B45309;font-weight:700">⚠️ The ${p.kind === 'town' ? 'councillor' : 'sarpanch'} moved to another village — this panchayat has no head now (team 0).</small>` : ''}</div></div>
@@ -1043,7 +1043,53 @@ function gsBcWire(root) { root.querySelectorAll('[data-gsbcrm]').forEach((b) => 
 function gsBcOpen(pid, keep) { // 📢 v491: one panchayat's announcements, inside its own card
   const box = document.querySelector(`[data-gsbcbox="${pid}"]`); if (!box) return; if (!keep && !box.hidden) { box.hidden = true; return; }
   const l = GSBC.all.filter((x) => x.pid === pid); box.hidden = false;
-  box.innerHTML = `<div style="margin-top:10px;border-top:1px dashed rgba(127,127,127,.4);padding-top:8px"><b>📢 Voice announcements · ${l.length}</b>${l.length ? gsBcHtml(l) : '<p style="opacity:.7">No announcements yet.</p>'}</div>`; gsBcWire(box);
+  box.innerHTML = `<div style="margin-top:10px;border-top:1px dashed rgba(127,127,127,.4);padding-top:8px"><div data-gsbcsend></div><b>📢 Voice announcements · ${l.length}</b>${l.length ? gsBcHtml(l) : '<p style="opacity:.7">No announcements yet.</p>'}</div>`; gsBcWire(box);
+  const P = (window.GSP || {})[pid]; if (P && P.status === 'approved') gsBcSendForm(box.querySelector('[data-gsbcsend]'), P);
+}
+function gsBcSendForm(el, P) { // 📢 v553: Maata admin → the village's people: voice and / or text, as "Maata team" or in the sarpanch's name (only when the sarpanch asked)
+  const cats = [['other', '📢 Notice'], ['water', '💧 Water'], ['power', '⚡ Power'], ['meeting', '🏛️ Gram sabha'], ['health', '🏥 Health'], ['scheme', '📋 Schemes'], ['urgent', '🚨 Urgent']];
+  el.innerHTML = `<div style="background:rgba(30,58,138,.10);border:1px solid rgba(30,58,138,.35);border-radius:12px;padding:12px;margin:0 0 12px">
+    <b>📤 Send to ${esc(P.name)} people (${num(P.joined || 0)})</b>
+    <div style="margin:8px 0 4px;font-size:13px">From</div>
+    <label style="display:block;margin:2px 0"><input type="radio" name="as-${P.id}" value="maata" checked> 🟢 Maata team <small style="opacity:.75">— people hear “Maata టీమ్ నుండి ప్రకటన”</small></label>
+    <label style="display:block;margin:2px 0"><input type="radio" name="as-${P.id}" value="sarpanch"> 🏛️ Sarpanch (${esc(P.spName || 'sarpanch')}) <small style="opacity:.75">— only when the sarpanch asked you</small></label>
+    <label data-okb style="display:none;margin:4px 0 0 22px;font-size:13px"><input type="checkbox" data-ok> The sarpanch asked me to send this (recorded in the audit log)</label>
+    <div style="margin:10px 0 4px;font-size:13px">About</div>
+    <select data-cat style="width:100%;padding:9px;border-radius:10px;border:1px solid rgba(127,127,127,.4);margin-bottom:10px">${cats.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+    <textarea data-tx maxlength="160" rows="3" placeholder="Message (text) — the phone reads it out loud · up to 160 letters" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid rgba(127,127,127,.4);margin-bottom:10px"></textarea>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <button type="button" data-rec style="background:#DC2626;color:#fff">🎙️ Record voice</button>
+      <label style="cursor:pointer;padding:8px 12px;border-radius:10px;background:rgba(127,127,127,.15)">📁 Voice file<input type="file" accept="audio/*" data-vf hidden></label>
+      <span data-vs style="font-size:13px;opacity:.85">No voice (optional — up to 60 s)</span>
+    </div>
+    <audio data-pl controls hidden style="width:100%;margin-bottom:10px"></audio>
+    <button type="button" data-go style="background:#16A34A;color:#fff;width:100%;padding:12px;font-weight:800">📢 Send voice alert to ${num(P.joined || 0)} people</button>
+    <div style="font-size:12px;opacity:.75;margin-top:6px">Rings like the sarpanch’s announcements (voice alert, even with Maata closed). Not sent 9 pm – 6 am unless 🚨 Urgent.</div></div>`;
+  let blob = null, dur = 0, rec = null, t0 = 0, tick = 0;
+  const $q = (x) => el.querySelector(x), vs = $q('[data-vs]'), pl = $q('[data-pl]'), rb = $q('[data-rec]');
+  el.querySelectorAll(`[name="as-${P.id}"]`).forEach((r) => r.onchange = () => { $q('[data-okb]').style.display = r.value === 'sarpanch' && r.checked ? 'block' : 'none'; });
+  const setV = (b, d) => { blob = b; dur = d; pl.hidden = !b; if (b) { pl.src = URL.createObjectURL(b); vs.textContent = '🎤 Voice ready · ' + (d ? d + ' s' : '') ; } else vs.textContent = 'No voice'; };
+  $q('[data-vf]').onchange = (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 2.5 * 1024 * 1024) return toast('Voice file is too big (up to 60 s).'); const a = new Audio(URL.createObjectURL(f)); a.onloadedmetadata = () => setV(f, Math.round(a.duration || 0)); a.onerror = () => setV(f, 0); };
+  rb.onclick = async () => {
+    if (rec) { rec.stop(); return; }
+    let st; try { st = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { return toast('Allow the microphone to record.'); }
+    const ch = []; rec = new MediaRecorder(st); rec.ondataavailable = (e) => e.data.size && ch.push(e.data);
+    rec.onstop = () => { st.getTracks().forEach((t) => t.stop()); clearInterval(tick); rb.textContent = '🎙️ Record again'; setV(new Blob(ch, { type: rec.mimeType || 'audio/webm' }), Math.round((Date.now() - t0) / 1000)); rec = null; };
+    rec.start(); t0 = Date.now(); rb.textContent = '⏹️ Stop'; tick = setInterval(() => { const s2 = Math.round((Date.now() - t0) / 1000); vs.textContent = '🔴 Recording… ' + s2 + ' s'; if (s2 >= 60) rec && rec.stop(); }, 500);
+  };
+  $q('[data-go]').onclick = async (e) => {
+    const as = el.querySelector(`[name="as-${P.id}"]:checked`).value, text = $q('[data-tx]').value.trim(), cat = $q('[data-cat]').value;
+    if (!blob && text.length < 3) return toast('Record a voice or write the message.');
+    if (as === 'sarpanch' && !$q('[data-ok]').checked) return toast('Tick that the sarpanch asked you.');
+    if (!confirm('Send this to ' + (P.joined || 0) + ' people of ' + P.name + ' now?\nFrom: ' + (as === 'maata' ? 'Maata team' : 'Sarpanch'))) return;
+    const b = e.target; b.disabled = true; b.textContent = '⏳ Sending…';
+    try {
+      let voice = '';
+      if (blob) { const r = await fetch('/admin/api/gs/upload', { method: 'POST', headers: { 'Content-Type': (blob.type || 'audio/webm').split(';')[0], Authorization: 'Bearer ' + token }, body: blob }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Upload failed'); voice = d.id; }
+      const r = await api('/admin/api/gs/' + P.id + '/bc', { method: 'POST', body: JSON.stringify({ as, cat, text, voice, dur, okBySarpanch: $q('[data-ok]').checked }) });
+      toast('📢 Sent to ' + r.to + ' people'); await loadGsBcAdmin(); gsBcOpen(P.id, true);
+    } catch (err) { toast(err.message); b.disabled = false; b.textContent = '📢 Send voice alert'; }
+  };
 }
 async function gsCOpen(pid, keep) { // 📝 v492: people's complaints of this panchayat
   const box = document.querySelector(`[data-gscbox="${pid}"]`); if (!box) return; if (!keep && !box.hidden) { box.hidden = true; return; }
