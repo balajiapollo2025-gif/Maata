@@ -786,11 +786,14 @@ function gsHeadWire() {
   $$('[data-gscr]').forEach((b) => b.onclick = async () => { const why = prompt('Why not? (they will see it)', ''); if (why === null) return; try { await api('/admin/api/gs/' + b.dataset.gscr + '/claim-reject', { method: 'POST', body: JSON.stringify({ claim: b.dataset.claim, why }) }); toast('Done'); loadGsAdmin(); } catch (e) { toast(e.message); } });
   $$('[data-gsca]').forEach((b) => b.onclick = () => { const P = window.GSP[b.dataset.gsca], c = (P.claims || []).find((x) => x.id === b.dataset.claim); gsHeadForm(b.closest('.c'), P, c); });
 }
+function gsHeadClose(card) { card.querySelector('[data-gshbox]')?.remove(); const b = card.querySelector('[data-gshd]'); if (b) b.style.outline = ''; }
 function gsHeadForm(card, P, claim) {
-  card.querySelector('[data-gshbox]')?.remove(); const box = document.createElement('div'); box.dataset.gshbox = '1'; card.append(box);
+  if (!P || P.kind === 'town') return; card.querySelector('[data-gshbox]')?.remove();
+  card.querySelectorAll('[data-gsbcbox],[data-gscbox]').forEach((x) => { x.hidden = true; }); // only one panel open at a time
+  { const hb = card.querySelector('[data-gshd]'); if (hb) hb.style.outline = '3px solid #C4B5FD'; } const box = document.createElement('div'); box.dataset.gshbox = '1'; card.append(box);
   const yr = new Date().getFullYear(), st = 'width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid rgba(127,127,127,.4);margin:0 0 10px;background:#fff;color:#0f172a';
   box.innerHTML = `<div style="background:rgba(124,58,237,.10);border:1px solid rgba(124,58,237,.45);border-radius:12px;padding:12px;margin:10px 0">
-    <b>🔄 New sarpanch for ${esc(P.name)}</b>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>🔄 New sarpanch for ${esc(P.name)}</b><button data-x style="padding:6px 12px;background:rgba(127,127,127,.2);color:inherit">✖ Close</button></div>
     <p style="font-size:13px;margin:6px 0 10px">Now: <b>${esc(P.spName || '—')}</b>${P.sarpanch ? ' · 📱 ' + esc(P.sarpanch.phone) : ''}. All <b>${num(P.residents || P.joined || 0)}</b> people stay joined and move to the new sarpanch by themselves. Works, complaints and calendar stay with the village.</p>
     <label style="font-size:13px">New sarpanch's Maata mobile number</label><input data-ph inputmode="numeric" maxlength="13" style="${st}" value="${esc(claim ? claim.phone : '')}" placeholder="10-digit mobile">
     <label style="font-size:13px">Name people will see</label><input data-nm maxlength="60" style="${st}" value="${esc(claim ? claim.name : '')}" placeholder="e.g. K. Ramesh">
@@ -802,7 +805,7 @@ function gsHeadForm(card, P, claim) {
     <label style="display:block;margin:4px 0"><input type="checkbox" data-fo> Move anyway if this number is the head of another village</label>
     <button data-go style="background:#7C3AED;color:#fff;width:100%;padding:12px;font-weight:800;margin-top:8px">🔄 Make new sarpanch</button>
     <div style="font-size:12px;opacity:.75;margin-top:6px">The old sarpanch becomes an ordinary resident (kept under “Past sarpanches”). Their assistants leave. The secretary stays. You can undo this for 7 days.</div></div>`;
-  const q = (x) => box.querySelector(x); let pf = null;
+  const q = (x) => box.querySelector(x); let pf = null; q('[data-x]').onclick = () => gsHeadClose(card);
   q('[data-pf]') && (q('[data-pf]').onchange = (e) => { pf = e.target.files[0] || null; q('[data-pfs]').textContent = pf ? '✓ ' + pf.name : ''; });
   q('[data-go]').onclick = async (e) => {
     const phone = q('[data-ph]').value.replace(/\D/g, '').slice(-10), name = q('[data-nm]').value.trim();
@@ -829,7 +832,7 @@ async function loadGsAdmin() {
     <small>Status: <b style="font-size:13px">${esc(p.status)}</b>${p.why ? ' · ' + esc(p.why) : ''} · ${new Date(p.createdAt).toLocaleString('en-IN')}</small>
     <div class="act"><button data-gsp="${esc(p.id)}" style="background:#0F7A6E;color:#fff">👥 People (${num(p.residents || p.joined || 0)})</button><button data-gsbcn="${esc(p.id)}" style="background:#1E3A8A;color:#fff">📢 Announcements</button><button data-gscn="${esc(p.id)}" style="background:#9A3412;color:#fff">📝 Complaints (${num(p.complaints || 0)})</button>${p.kind === 'town' ? '' : `<button data-gshd="${esc(p.id)}" style="background:#7C3AED;color:#fff">🔄 Change sarpanch${(p.claims || []).length ? ' · 🙋 ' + p.claims.length : ''}</button>`}<button data-gsa="approve" data-id="${esc(p.id)}" style="background:#16A34A;color:#fff"${p.status === 'approved' ? ' disabled title="Already approved"' : ''}>✅ Approve</button><button data-gsa="reject" data-id="${esc(p.id)}" style="background:#FFE4E6;color:#9F1239"${p.status === 'rejected' ? ' disabled title="Already rejected"' : ''}>✕ Reject</button>${p.status === 'approved' ? `<button data-gsa="pause" data-id="${esc(p.id)}" style="background:#FEF3C7;color:#78350F">⏸ Pause</button>` : ''}${p.headLeft && p.sarpanch ? `<button data-gsa="restore-head" data-id="${esc(p.id)}" style="background:#DBEAFE;color:#1E3A8A">↩️ Restore ${p.kind === 'town' ? 'councillor' : 'sarpanch'}</button>` : ''}<button data-gsa="delete" data-id="${esc(p.id)}" data-name="${esc(p.name)}" data-n="${p.complaints}" style="background:#1F2937;color:#fff">🗑 Delete</button></div></div>`).join('') : '<p>No panchayat has signed up yet.</p>';
   $$('[data-gsp]').forEach((b) => b.onclick = () => gsPeople(b.dataset.gsp));
-  $$('[data-gshd]').forEach((b) => b.onclick = () => gsHeadForm(b.closest('.c'), window.GSP[b.dataset.gshd]));
+  $$('[data-gshd]').forEach((b) => b.onclick = () => { const c = b.closest('.c'); if (c.querySelector('[data-gshbox]')) return gsHeadClose(c); gsHeadForm(c, window.GSP[b.dataset.gshd]); }); // v557: tap again → closes
   gsHeadWire();
   $$('[data-gscn]').forEach((b) => { const card = b.closest('.c'), box = document.createElement('div'); box.dataset.gscbox = b.dataset.gscn; box.hidden = true; card.append(box); b.onclick = () => gsCOpen(b.dataset.gscn); });
   $$('[data-gsbcn]').forEach((b) => { const card = b.closest('.c'), box = document.createElement('div'); box.dataset.gsbcbox = b.dataset.gsbcn; box.hidden = true; card.append(box); b.onclick = () => gsBcOpen(b.dataset.gsbcn); });
@@ -1096,7 +1099,7 @@ function gsBcHtml(l) { const why = gsBcWhy; return l.map((x) => `<div class="c $
 function gsBcWire(root) { root.querySelectorAll('[data-gsbcrm]').forEach((b) => b.onclick = async () => { if (!confirm('Remove this announcement for everyone? The sender gets a notification.')) return; try { await api('/admin/api/gs/bc/' + b.dataset.gsbcrm + '/remove', { method: 'POST', body: '{}' }); toast('Removed'); await loadGsBcAdmin(); document.querySelectorAll('[data-gsbcbox]:not([hidden])').forEach((x) => gsBcOpen(x.dataset.gsbcbox, true)); } catch (e) { toast(e.message); } }); }
 function gsBcOpen(pid, keep) { // 📢 v491: one panchayat's announcements, inside its own card
   const box = document.querySelector(`[data-gsbcbox="${pid}"]`); if (!box) return; if (!keep && !box.hidden) { box.hidden = true; return; }
-  const l = GSBC.all.filter((x) => x.pid === pid); box.hidden = false;
+  const l = GSBC.all.filter((x) => x.pid === pid); box.hidden = false; if (!keep) gsHeadClose(box.closest('.c'));
   box.innerHTML = `<div style="margin-top:10px;border-top:1px dashed rgba(127,127,127,.4);padding-top:8px"><div data-gsbcsend></div><b>📢 Voice announcements · ${l.length}</b>${l.length ? gsBcHtml(l) : '<p style="opacity:.7">No announcements yet.</p>'}</div>`; gsBcWire(box);
   const P = (window.GSP || {})[pid]; if (P && P.status === 'approved') gsBcSendForm(box.querySelector('[data-gsbcsend]'), P);
 }
@@ -1147,7 +1150,7 @@ function gsBcSendForm(el, P) { // 📢 v553: Maata admin → the village's peopl
 }
 async function gsCOpen(pid, keep) { // 📝 v492: people's complaints of this panchayat
   const box = document.querySelector(`[data-gscbox="${pid}"]`); if (!box) return; if (!keep && !box.hidden) { box.hidden = true; return; }
-  box.hidden = false; box.innerHTML = '<p style="opacity:.7">⏳ Loading…</p>'; let l = [];
+  box.hidden = false; if (!keep) gsHeadClose(box.closest('.c')); box.innerHTML = '<p style="opacity:.7">⏳ Loading…</p>'; let l = [];
   try { l = await api('/admin/api/gs/' + pid + '/complaints'); } catch (e) { box.innerHTML = '<p>' + esc(e.message) + '</p>'; return; }
   const F = (c, f) => '/admin/api/gs/cfile/' + c.id + '/' + f + '?token=' + encodeURIComponent(token);
   const col = { new: '#DC2626', seen: '#D97706', assigned: '#2563EB', working: '#2563EB', solved: '#16A34A', rejected: '#64748B' };
