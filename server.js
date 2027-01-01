@@ -2684,7 +2684,7 @@ function geoLimit(req, res) {
   return true;
 }
 // ---------- Version: the same number is written in index.html, so the app can tell when both files are updated ----------
-const MAATA_VERSION = 554;
+const MAATA_VERSION = 556;
 // v498: one bad request must never stop the whole server (Node stops on an unhandled error → every phone sees "Something went wrong")
 process.on('unhandledRejection', (e) => console.error('[unhandled-rejection]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
 process.on('uncaughtException', (e) => console.error('[uncaught-exception]', e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e));
@@ -5038,6 +5038,7 @@ app.post('/api/gs/panch/bro', auth, (req, res) => { // v363: brochure title — 
 // who am I in Grama Seva
 app.get('/api/gs/me', auth, (req, res) => {
   if (!gsOn(res)) return;
+  try { gsInviteChk(req.user); } catch { /* v555 */ }
   gsTidy(req.user);
   const u = req.user, off0 = gsOfficial(u), home = u.gs ? gsP(u.gs.pid) : off0 && off0.p, off = off0; // v377: an official's home is their own panchayat
   const mine = db.gsPanch.filter((p) => (p.members || []).some((m) => m.userId === u.id && m.status !== 'removed'));
@@ -5047,6 +5048,7 @@ app.get('/api/gs/me', auth, (req, res) => {
     applications: mine.filter((p) => p.status !== 'approved' || (p.members || []).some((m) => m.userId === u.id && m.status === 'pending')).map((p) => ({ ...gsPub(p), myStatus: (p.members.find((m) => m.userId === u.id) || {}).status, why: p.why || '' })),
     cats: GS_CATS,
     officer: (() => { const o = gsOffOf(u); return o ? { who: gsOffWho(o), name: o.name } : null; })(), // v436 🏛️ MPDO desk
+    claims: db.gsPanch.filter((p) => (p.headClaims || []).some((c) => c.userId === u.id)).map(gsPub), // v555 ⏳ new-sarpanch request
     left: db.gsPanch.filter((p) => p.status !== 'rejected' && (p.members || []).some((m) => m.userId === u.id && m.role === 'sarpanch' && m.status === 'removed' && m.leftAt) && !gsMember(u, p)).map((p) => ({ ...gsPub(p), status: p.status })), // v379: "come back as sarpanch"
   });
 });
@@ -5107,6 +5109,65 @@ app.post('/api/gs/rejoin', auth, (req, res) => {
   try { feed('gs', '🏛️ ' + p.name + ': ' + (u.name || '') + ' came back as head → ' + p.status); } catch { /* optional */ }
   res.json({ ok: true, status: p.status });
 });
+// ==================== 🔄 v555 SARPANCH HANDOVER — after an election the new sarpanch takes over the same village ====================
+// The people stay joined to the VILLAGE (u.gs.pid), not to a person, so nobody has to join again. Works, complaints, calendar, polls stay with the village.
+// The old sarpanch becomes an ordinary resident (kept in "past sarpanches"); their assistants leave; ward members leave only when the Maata team says so.
+const gsLast10 = (x) => cleanMobile(x) || '';
+const gsNormName = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9\u0c00-\u0c7f]/g, '');
+const GS_TITLES = { sarpanch: ['Sarpanch', 'సర్పంచ్'], so: ['Special Officer', 'ప్రత్యేక అధికారి'], councillor: ['Councillor', 'కౌన్సిలర్'] };
+function gsHandover(p, nu, o = {}) {
+  const t = now(), town = p.kind === 'town', old = (p.members || []).filter((m) => m.role === 'sarpanch' && m.status === 'active' && m.userId !== nu.id);
+  const oldU = old.map((m) => userById(m.userId)).filter(Boolean);
+  p.heads = p.heads || [];
+  for (const m of old) { p.heads.push({ userId: m.userId, name: p.spName || '', title: p.spTitle || '', photo: p.photo || null, from: m.at || p.createdAt, to: t, term: p.term || null, by: o.by || '' }); m.status = 'former'; m.leftAt = t; }
+  if (p.heads.length > 20) p.heads = p.heads.slice(-20);
+  for (const m of p.members) if ((m.status === 'active' || m.status === 'pending') && m.userId !== nu.id && (m.role === 'assistant' || (o.wards && m.role === 'ward'))) { m.status = 'former'; m.leftAt = t; }
+  gsExitOthers(nu, p.id);
+  for (const m of p.members) if (m.userId === nu.id && (m.status === 'active' || m.status === 'pending')) { m.status = 'former'; m.leftAt = t; } // was a ward member here → now the head
+  p.members.push({ userId: nu.id, role: 'sarpanch', ward: '', status: 'active', at: t, via: 'handover' });
+  nu.gs = { pid: p.id, ward: town ? String(p.ward || '') : '', house: (nu.gs && nu.gs.pid === p.id && nu.gs.house) || '', at: t };
+  for (const u of oldU) if (!u.gs && !gsOfficial(u)) u.gs = { pid: p.id, ward: town ? String(p.ward || '') : '', house: '', at: t }; // stays in the village as a resident
+  const tk = GS_TITLES[o.title] ? o.title : town ? 'councillor' : 'sarpanch';
+  p.spName = String(o.name || nu.name || '').trim().slice(0, 60); p.spTitle = GS_TITLES[tk][0];
+  p.photo = o.photo ? { ...o.photo, v: ((p.photo && p.photo.v) || 1) + 1 } : null; // the old photo stays in p.heads
+  p.term = o.term && (o.term.from || o.term.to) ? { from: Number(o.term.from) || 0, to: Number(o.term.to) || 0 } : null;
+  delete p.headInvite; p.headClaims = (p.headClaims || []).filter((c) => c.userId !== nu.id);
+  p.lastHandover = { at: t, to: nu.id, from: old.map((m) => m.userId), wards: !!o.wards, by: o.by || '' };
+  for (const c of db.gsComplaints) if (c.pid === p.id && c.status !== 'solved' && oldU.some((u) => u.id === c.assignedTo)) delete c.assignedTo;
+  if (p.status === 'paused' && /moved to another panchayat/.test(p.why || '')) { p.status = 'approved'; p.why = ''; }
+  save();
+  const who = GS_TITLES[tk][1], n = p.spName;
+  pushTo(nu, { type: 'order_alert', kind: 'gsbc', title: '🏛️ ' + p.name + ' · ' + who, body: 'అభినందనలు! ' + p.name + ' ' + who + ' పేజీ ఇప్పుడు మీది.' + (p.photo ? '' : ' 📷 మీ ఫోటో పెట్టండి.'), tag: 'gs-hand-' + p.id, url: '/?gsdesk=1',
+    ...vPick(nu, { te: 'అభినందనలు ' + n + ' గారు. ' + p.name + ' ' + who + ' పేజీ ఇప్పుడు మీ ఫోన్‌లో ఉంది. గ్రామ ప్రజలు అందరూ మీకు కనెక్ట్ అయ్యారు.', en: 'Congratulations. The ' + p.name + ' ' + GS_TITLES[tk][0].toLowerCase() + ' desk is now on your phone. All the people of the village are connected to you.' }), audio: '' }, { urgency: 'high', ttl: 24 * 3600 }).catch(() => {});
+  for (const u of oldU) pushTo(u, { type: 'msg', title: '🙏 ' + p.name, body: 'మీ సేవకు ధన్యవాదాలు. ' + p.name + ' కొత్త ' + who + ' గా ' + n + ' గారు వచ్చారు. మీరు గ్రామంలో సాధారణ సభ్యుడిగా కొనసాగుతారు.', tag: 'gs-hand-' + p.id, url: '/?gs=1' }).catch(() => {});
+  io.to('user:' + nu.id).emit('gs:changed', { pid: p.id }); for (const u of oldU) io.to('user:' + u.id).emit('gs:changed', { pid: p.id });
+  if (o.announce !== false && p.status === 'approved') {
+    const to = gsBcAudience(p).filter((id) => id !== nu.id), txt = (p.name + ' కొత్త ' + who + ' గా ' + n + ' గారు బాధ్యతలు తీసుకున్నారు. ఫిర్యాదులు, సమాచారం ఇకపై వారికే వెళ్తాయి.').slice(0, 160);
+    const bc = { id: newId(), pid: p.id, by: 'admin', admin: o.by || 'maata', role: 'maata', byRole: 'admin', cat: 'other', text: txt, dur: 0, to, heard: [], pushed: 0, reports: [], createdAt: t, handover: true };
+    db.gsBc.push(bc); save(); gsBcSend(bc, p, to);
+  }
+  try { feed('gs', '🔄 ' + p.name + ': new ' + GS_TITLES[tk][0] + ' ' + n + (oldU.length ? ' (was ' + oldU.map((u) => u.name).join(', ') + ')' : '')); } catch { /* optional */ }
+  return { people: gsBcAudience(p).length, old: oldU.map((u) => u.name || '') };
+}
+// a new sarpanch who is not on Maata yet: saved by phone, and handed over the first time that phone opens Maata
+function gsInviteChk(u) {
+  const m = gsLast10(u && u.phone); if (!m) return;
+  for (const p of db.gsPanch) if (p.headInvite && p.headInvite.phone === m && p.status !== 'rejected') { const o = p.headInvite; gsHandover(p, u, { ...o, photo: o.photo || null }); }
+}
+app.get('/api/me', auth, (req, res, next) => { try { gsInviteChk(req.user); } catch (e) { console.error('[gs invite]', e.message); } next(); });
+// 🙋 v555: someone says "I am the NEW sarpanch of this village" (from sign-up) → the Maata team checks and approves
+app.post('/api/gs/headclaim', auth, (req, res) => {
+  if (!gsOn(res)) return;
+  const u = req.user, b = req.body || {}, p = gsP(String(b.pid || '')); if (!p || p.status === 'rejected') return res.status(404).json({ error: 'Village not found.' });
+  if ((p.members || []).some((m) => m.userId === u.id && m.role === 'sarpanch' && m.status === 'active')) return res.status(409).json({ error: 'You are already the head of this village.' });
+  const photo = b.photo ? gsFileOk(b.photo, u, ['image/']) : null, proof = b.proof ? gsFileOk(b.proof, u, ['image/']) : null;
+  if (!photo) return res.status(400).json({ error: 'Add your photo. People of the village will see it.' });
+  p.headClaims = (p.headClaims || []).filter((c) => c.userId !== u.id).slice(-4);
+  p.headClaims.push({ id: newId(), userId: u.id, name: String(b.spName || u.name || '').trim().slice(0, 60), title: GS_TITLES[b.title] ? b.title : '', photo, proof, note: String(b.note || '').trim().slice(0, 300), at: now() });
+  save();
+  try { feed('gs', '🙋 ' + p.name + ': ' + (u.name || '') + ' (' + (u.phone || '') + ') says they are the NEW sarpanch — check in Admin → Grama Seva'); } catch { /* optional */ }
+  res.json({ ok: true });
+});
 // sarpanch registers a new panchayat (Maata team checks before it goes live) · ward member asks to join one
 app.post('/api/gs/apply', auth, (req, res) => {
   if (!gsOn(res)) return;
@@ -5129,6 +5190,9 @@ app.post('/api/gs/apply', auth, (req, res) => {
   if (town ? name.length < 3 || !district : name.length < 3 || !mandal || !district) return res.status(400).json({ error: town ? 'Enter the municipality name and district.' : 'Enter the panchayat name, mandal and district.' });
   if (town && !cWard) return res.status(400).json({ error: 'Enter your ward number.' });
   if (town && db.gsPanch.some((x) => x.kind === 'town' && x.status !== 'rejected' && x.name.toLowerCase() === name.toLowerCase() && String(x.district || '').toLowerCase() === district.toLowerCase() && String(x.ward) === cWard)) return res.status(409).json({ error: 'Ward ' + cWard + ' of ' + name + ' is already registered.' });
+  if (!town && !b.newAnyway) { const nn = gsNormName(name), dd = gsNormName(district), mm = gsNormName(mandal); // v555: the village is already on Maata → "are you the new sarpanch?"
+    const ex = db.gsPanch.find((x) => x.kind !== 'town' && x.status !== 'rejected' && gsNormName(x.name) === nn && gsNormName(x.district) === dd && (!mm || !x.mandal || gsNormName(x.mandal) === mm));
+    if (ex && !(ex.members || []).some((m) => m.userId === u.id)) return res.status(409).json({ error: ex.name + ' is already on Maata.', exists: gsPub(ex) }); }
   if (!b.move && gsOthersErr(res, u, '')) return; // v377: already in a panchayat → the app asks, then the old one is left
   const wards = town ? 0 : Math.max(1, Math.min(60, Number(b.wards) || 1)), kind = town ? 'town' : 'village';
   const photo = b.photo ? gsFileOk(b.photo, u, ['image/']) : null;
@@ -5430,6 +5494,9 @@ app.get('/admin/api/gs', adminAuth, (req, res) => {
   res.json({ panch: db.gsPanch.slice().sort((a, b) => (a.status === 'pending' ? -1 : 0) - (b.status === 'pending' ? -1 : 0) || b.createdAt - a.createdAt).map((p) => {
     const sp = (p.members || []).find((m) => m.role === 'sarpanch' && m.status === 'active') || (p.members || []).find((m) => m.role === 'sarpanch'), u = sp && userById(sp.userId);
     return { ...gsPub(p), headLeft: !!(sp && sp.status !== 'active'), note: p.note || '', why: p.why || '', createdAt: p.createdAt, photoUrl: p.photo ? '/api/gs/pphoto/' + p.id : '', spName: p.spName || '', sarpanch: u ? { id: u.id, name: u.name, phone: u.phone || '' } : null, team: (p.members || []).filter((m) => m.status === 'active').length,
+      term: p.term || null, heads: (p.heads || []).slice().reverse().map((h) => ({ name: h.name, title: h.title, from: h.from, to: h.to, term: h.term, photo: h.photo ? h.photo.id : '' })),
+      invite: p.headInvite ? { phone: p.headInvite.phone, name: p.headInvite.name, at: p.headInvite.at } : null, canUndo: !!(p.lastHandover && now() - p.lastHandover.at < 7 * 864e5),
+      claims: (p.headClaims || []).map((c) => { const cu = userById(c.userId) || {}; return { id: c.id, name: c.name, phone: cu.phone || '', acct: cu.name || '', title: c.title, note: c.note, at: c.at, photo: c.photo ? c.photo.id : '', proof: c.proof ? c.proof.id : '' }; }),
       complaints: db.gsComplaints.filter((c) => c.pid === p.id).length, solved: db.gsComplaints.filter((c) => c.pid === p.id && c.status === 'solved').length, residents: db.users.filter((x) => x.gs && x.gs.pid === p.id).length, ...gsJoinStat(p) }; // v390 joined + joined this week
   }), stats: { pending: db.gsPanch.filter((p) => p.status === 'pending').length, live: db.gsPanch.filter((p) => p.status === 'approved').length, complaints: db.gsComplaints.length } });
 });
@@ -5455,9 +5522,9 @@ app.post('/admin/api/gs/:id/people/:uid/remove', adminAuth, (req, res) => {
   res.json({ ok: true });
 });
 // 📢 v553: Maata admin sends a voice / text announcement to a village's people — as "Maata team", or in the sarpanch's name when the sarpanch asked for it
-app.post('/admin/api/gs/upload', adminAuth, express.raw({ type: ['audio/*', 'video/webm'], limit: '8mb' }), async (req, res) => {
+app.post('/admin/api/gs/upload', adminAuth, express.raw({ type: ['audio/*', 'video/webm', 'image/jpeg', 'image/png', 'image/webp'], limit: '8mb' }), async (req, res) => {
   if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Record or choose the voice first.' });
-  const mime = String(req.headers['content-type'] || '').split(';')[0].trim().replace('video/webm', 'audio/webm').slice(0, 60); if (!/^audio\//.test(mime)) return res.status(400).json({ error: 'Only voice can be added here.' });
+  const mime = String(req.headers['content-type'] || '').split(';')[0].trim().replace('video/webm', 'audio/webm').slice(0, 60); if (!/^(audio\/|image\/(jpeg|png|webp))/.test(mime)) return res.status(400).json({ error: 'Only a voice or a photo can be added here.' });
   const id = newId(); try { await saveChatFile(id, req.body, mime); } catch (e) { return res.status(500).json({ error: 'Could not save. Try again.' }); }
   gsUploads.set(id, { by: 'admin:' + req.admin, mime, size: req.body.length, at: now() }); res.json({ id });
 });
@@ -5475,6 +5542,48 @@ app.post('/admin/api/gs/:id/bc', adminAuth, (req, res) => {
   db.gsBc.push(bc); save(); gsBcSend(bc, p, to);
   audit(req.admin, 'gs-admin-announce', p.name + ' · as ' + as + ' · ' + cat + ' · ' + (voice ? 'voice ' : '') + (text ? '"' + text.slice(0, 60) + '"' : '') + ' → ' + to.length);
   res.json({ ok: true, to: to.length, id: bc.id });
+});
+// 🔄 v555: Admin → change the sarpanch (new election / special officer). Old head → past sarpanches; people stay joined.
+app.post('/admin/api/gs/:id/head', adminAuth, (req, res) => {
+  const p = gsP(req.params.id); if (!p || p.status === 'rejected') return res.status(404).json({ error: 'Not found.' });
+  const b = req.body || {}, m = gsLast10(b.phone); if (!m) return res.status(400).json({ error: 'Enter the new sarpanch\'s 10-digit mobile number.' });
+  const name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 60); if (name.length < 2) return res.status(400).json({ error: 'Enter the name people will see.' });
+  let photo = null; if (b.photo) { const f = gsUploads.get(String(b.photo)); if (f && f.by === 'admin:' + req.admin && f.mime.startsWith('image/')) { gsUploads.delete(String(b.photo)); photo = { id: String(b.photo), mime: f.mime, size: f.size }; } }
+  const claim = b.claim ? (p.headClaims || []).find((c) => c.id === String(b.claim)) : null; if (!photo && claim && claim.photo) photo = claim.photo;
+  const yr = (x) => { const n = Math.round(Number(x) || 0); return n >= 2000 && n <= 2100 ? n : 0; };
+  const o = { name, title: GS_TITLES[b.title] ? b.title : '', photo, term: { from: yr(b.from), to: yr(b.to) }, wards: !!b.wards, announce: b.announce !== false, by: req.admin };
+  const nu = findByMobile(m), cur = (p.members || []).find((x) => x.role === 'sarpanch' && x.status === 'active');
+  if (nu && cur && cur.userId === nu.id) { p.spName = name; if (o.title) p.spTitle = GS_TITLES[o.title][0]; if (photo) p.photo = { ...photo, v: ((p.photo && p.photo.v) || 1) + 1 }; if (o.term.from || o.term.to) p.term = o.term; save(); audit(req.admin, 'gs-head-edit', p.name + ' · ' + name); return res.json({ ok: true, same: true }); }
+  if (nu) { const hp = gsHeadPanch(nu); if (hp && hp.id !== p.id && !b.force) return res.status(409).json({ error: (nu.name || m) + ' is the head of ' + hp.name + '. Tick "move anyway" to move them here.', other: hp.name }); }
+  if (!nu) { p.headInvite = { phone: m, ...o, at: now() }; save(); audit(req.admin, 'gs-head-invite', p.name + ' · ' + name + ' · ' + m); return res.json({ ok: true, invite: true }); }
+  const r = gsHandover(p, nu, o); audit(req.admin, 'gs-head-change', p.name + ' → ' + name + ' (' + m + ')' + (r.old.length ? ' · was ' + r.old.join(', ') : '') + (o.wards ? ' · ward members reset' : '') + ' · ' + r.people + ' people');
+  res.json({ ok: true, ...r });
+});
+app.post('/admin/api/gs/:id/head-cancel', adminAuth, (req, res) => { const p = gsP(req.params.id); if (!p) return res.status(404).json({ error: 'Not found.' }); delete p.headInvite; save(); audit(req.admin, 'gs-head-invite-cancel', p.name); res.json({ ok: true }); });
+app.post('/admin/api/gs/:id/claim-reject', adminAuth, (req, res) => {
+  const p = gsP(req.params.id); if (!p) return res.status(404).json({ error: 'Not found.' }); const c = (p.headClaims || []).find((x) => x.id === String(req.body?.claim || '')); if (!c) return res.status(404).json({ error: 'Not found.' });
+  p.headClaims = p.headClaims.filter((x) => x !== c); save(); const u = userById(c.userId);
+  if (u) pushTo(u, { type: 'msg', title: '🏛️ ' + p.name, body: 'కొత్త సర్పంచ్ request ఆమోదం కాలేదు.' + (req.body?.why ? ' ' + String(req.body.why).slice(0, 120) : '') + ' సందేహాలకు Maata team ని సంప్రదించండి.', tag: 'gs-claim', url: '/?gs=1' }).catch(() => {});
+  audit(req.admin, 'gs-claim-reject', p.name + ' · ' + c.name); res.json({ ok: true });
+});
+// ↩️ undo a wrong change within 7 days: the previous head comes back, the new one leaves
+app.post('/admin/api/gs/:id/head-undo', adminAuth, (req, res) => {
+  const p = gsP(req.params.id); if (!p) return res.status(404).json({ error: 'Not found.' }); const L = p.lastHandover;
+  if (!L || now() - L.at > 7 * 864e5) return res.status(400).json({ error: 'Only a change made in the last 7 days can be undone.' });
+  const prevId = (L.from || [])[0], h = [...(p.heads || [])].reverse().find((x) => x.userId === prevId && Math.abs(x.to - L.at) < 60000), pu = prevId && userById(prevId);
+  for (const m of p.members) if (m.userId === L.to && m.role === 'sarpanch' && m.status === 'active') { m.status = 'former'; m.leftAt = now(); }
+  if (pu) { const m = [...p.members].reverse().find((x) => x.userId === pu.id && x.role === 'sarpanch'); if (m) { m.status = 'active'; delete m.leftAt; } gsExitOthers(pu, p.id); pu.gs = { pid: p.id, ward: p.kind === 'town' ? String(p.ward || '') : '', house: '', at: now() }; }
+  for (const m of p.members) if (m.status === 'former' && m.leftAt && Math.abs(m.leftAt - L.at) < 60000 && m.role !== 'sarpanch') m.status = 'active';
+  if (h) { p.spName = h.name; p.spTitle = h.title; p.photo = h.photo; p.term = h.term; p.heads = p.heads.filter((x) => x !== h); }
+  delete p.lastHandover; save(); if (pu) io.to('user:' + pu.id).emit('gs:changed', { pid: p.id }); io.to('user:' + L.to).emit('gs:changed', { pid: p.id });
+  audit(req.admin, 'gs-head-undo', p.name + ' → back to ' + (h ? h.name : '?')); res.json({ ok: true, back: h ? h.name : '' });
+});
+// photos of a new-sarpanch request / past sarpanches (Maata team only)
+app.get('/admin/api/gs/:id/cfile/:fid', (req, res) => {
+  try { const a = jwt.verify(String(req.query.token || ''), JWT_SECRET); if (a.typ !== 'admin') throw 0; } catch { return res.status(401).end(); }
+  const p = gsP(req.params.id), fid = req.params.fid; if (!p) return res.status(404).end();
+  const f = [...(p.headClaims || []).flatMap((c) => [c.photo, c.proof]), ...(p.heads || []).map((h) => h.photo), p.headInvite && p.headInvite.photo].find((x) => x && x.id === fid); if (!f) return res.status(404).end();
+  res.setHeader('Content-Type', f.mime); res.setHeader('Cache-Control', 'private, max-age=86400'); const st = chatFileStream(f.id, 0, f.size - 1); st.on('error', () => res.destroy()); st.pipe(res);
 });
 app.post('/admin/api/gs/:id/:act', adminAuth, (req, res) => {
   const p = gsP(req.params.id); if (!p) return res.status(404).json({ error: 'Not found.' });
